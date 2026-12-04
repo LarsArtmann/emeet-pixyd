@@ -243,7 +243,19 @@ func TestResolveProductID(t *testing.T) {
 		{
 			name:      "fixed C950",
 			product:   ProductIDC950,
-			want:      DeviceProfile{Model: "EMEET C950", Family: FamilyFixedUVC},
+			want:      DeviceProfile{Model: ModelC950, Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
+			name:      "fixed C950 second enumeration",
+			product:   ProductIDC950B,
+			want:      DeviceProfile{Model: ModelC950, Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
+			name:      "fixed C950 third enumeration",
+			product:   ProductIDC950Old,
+			want:      DeviceProfile{Model: ModelC950, Family: FamilyFixedUVC},
 			wantKnown: true,
 		},
 		{
@@ -304,9 +316,9 @@ func TestProductIDs(t *testing.T) {
 			name:   "fixed-UVC family",
 			family: FamilyFixedUVC,
 			want: []USBProductID{
-				0x002d, 0x0034, 0x003c, 0x003f, 0x0050, 0x006e, 0x0073, 0x0078, 0x007c, 0x0093, 0x009b, 0x00a5,
-				0x00a7, 0x00ad, 0x00af, 0x00b3, 0x00b4, 0x00b6, 0x00b7, 0x00d2, 0x00e5, 0x00e6, 0x00eb, 0x00ec,
-				0x00ed, 0x00ef, 0x00f3, 0x1912, 0x2013, 0x2015,
+				0x002c, 0x002d, 0x0034, 0x003c, 0x003f, 0x0050, 0x006e, 0x0073, 0x0078, 0x007c, 0x0093, 0x009b,
+				0x00a5, 0x00a7, 0x00ad, 0x00af, 0x00b3, 0x00b4, 0x00b6, 0x00b7, 0x00ba, 0x00d2, 0x00e5, 0x00e6,
+				0x00eb, 0x00ec, 0x00ed, 0x00ef, 0x00f3, 0x1912, 0x2013, 0x2015,
 			},
 		},
 		{
