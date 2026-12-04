@@ -60,7 +60,7 @@ Paths below are relative to the repo root unless absolute.
 ### 1. Error context is never attached (P2, effort M, risk low)
 
 - What: no error carries `ErrorContext()`. Device paths, command heads and axes are folded into the message with `%s`/`%x` (`hid.go:127,139,163,186`, `identity.go:70,80,96`, `motor.go:120`).
-- Why it matters: `LogError` (`/home/lars/projects/go-error-family/log.go:45-77`) emits `family`, `code`, `retryable`, `exit_code` and every context key as a structured `context.*` attribute. Today the daemon exit log gets four attributes and a blob message. Context also powers `diagnose` rules and `AssertContext`.
+- Why it matters: `LogError` (`/home/lars/projects/go-error-family/log.go:45-71`) emits `family`, `code`, `retryable`, `exit_code` and every context key as a structured `context.*` attribute. Today the daemon exit log gets four attributes and a blob message. Context also powers `diagnose` rules and `AssertContext`.
 - Proposed change: at the 6-8 highest-value wrap sites (hidraw path, command head, axis, socket path) attach `.WithContext("path", h.path)` / `.WithContextf("axis", ...)` via `errors.AsType[*errorfamily.Error]` or by switching those sites to `Wrap*` constructors, which return `*Error`. The existing `slog` call sites that log `err` with extra keys can then drop the duplicated keys.
 - Why only P2: the message already contains the values, so nothing is lost today; this is structured-log quality, not a defect. Do it incrementally when touching a file, not as a sweep.
 
@@ -87,7 +87,7 @@ Paths below are relative to the repo root unless absolute.
 ### 5. `HTTPHandler` not adopted (WONT)
 
 - What: `handlers.go:438,464` write `http.Error(w, err.Error(), HTTPStatus(err))`.
-- Why not: AGENTS.md scopes DataStar action handlers to "200 + SSE patch + toast" and `HTTPHandler` writes a JSON body `{family, code, message}` with no message unless a template is registered (`/home/lars/projects/go-error-family/http.go:65-108`). The MJPEG endpoints need plain-text bodies for ffmpeg/curl clients. The current use of `HTTPStatus` with custom writers is exactly the "custom response shape" pattern the library README recommends.
+- Why not: AGENTS.md scopes DataStar action handlers to "200 + SSE patch + toast" and `HTTPHandler` writes a JSON body `{family, code, message}` with no message unless a template is registered (`/home/lars/projects/go-error-family/http.go:65-99`). The MJPEG endpoints need plain-text bodies for ffmpeg/curl clients. The current use of `HTTPStatus` with custom writers is exactly the "custom response shape" pattern the library README recommends.
 
 ### 6. `WrapOnce` not needed (WONT)
 
