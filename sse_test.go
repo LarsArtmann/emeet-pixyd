@@ -223,29 +223,12 @@ func handleEventsGoroutineCount(t *testing.T) int {
 	return strings.Count(buf.String(), "handleEvents")
 }
 
-func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
-	t.Parallel()
-
-	d := testDaemonNoDevice(t)
-	server := httptest.NewServer(newWebMux(&webServer{daemon: d}))
-	t.Cleanup(server.Close)
-
-	// With WriteTimeout at 0 nothing on the server side ever ends the stream,
-	// so request-context cancellation on client disconnect is the only thing
-	// that lets the handler return. If it leaked, every reconnect would pile up
-	// another goroutine and broadcaster subscriber forever.
-	baseline := handleEventsGoroutineCount(t)
-
-	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
-	reader := bufio.NewReader(resp.Body)
-
-	// Consume the whole initial event (lines until the blank separator).
-	for line := readSSELine(t, reader); line != "\n"; line = readSSELine(t, reader) {
-	}
-
-	if err := resp.Body.Close(); err != nil {
-		t.Fatalf("close sse body: %v", err)
-	}
+// waitHandleEventsGoroutineExit polls the goroutine profile until the SSE
+// handler goroutine count returns to baseline after a client disconnect: it
+// passes once the count is exactly baseline, and fails the test if the count
+// drops below baseline or stays above baseline past the deadline.
+func waitHandleEventsGoroutineExit(t *testing.T, baseline int) {
+	t.Helper()
 
 	deadline := time.Now().Add(3 * time.Second)
 	for {
@@ -264,6 +247,34 @@ func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonNoDevice(t)
+	server := httptest.NewServer(newWebMux(&webServer{daemon: d}))
+	t.Cleanup(server.Close)
+
+	// With WriteTimeout at 0 nothing on the server side ever ends the stream,
+	// so request-context cancellation on client disconnect is the only thing
+	// that lets the handler return. If it leaked, every reconnect would pile up
+	// another goroutine and broadcaster subscriber forever.
+	baseline := handleEventsGoroutineCount(t)
+
+	// Body closed via t.Cleanup in openSSEStream.
+	resp := openSSEStream(t, server)
+	reader := bufio.NewReader(resp.Body)
+
+	// Consume the whole initial event (lines until the blank separator).
+	for line := readSSELine(t, reader); line != "\n"; line = readSSELine(t, reader) {
+	}
+
+	if err := resp.Body.Close(); err != nil {
+		t.Fatalf("close sse body: %v", err)
+	}
+
+	waitHandleEventsGoroutineExit(t, baseline)
 }
 
 func TestBroadcaster_SubscribeBroadcastReceive(t *testing.T) {
