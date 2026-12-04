@@ -3,9 +3,9 @@ title: Supported Devices
 description: Which EMEET devices emeet-pixyd controls, which it recognizes, and how to onboard new PIXY variants
 ---
 
-emeet-pixyd automates the **EMEET PIXY family** — the only EMEET webcams with a
-vendor control surface worth automating. Here is exactly what that means for
-your hardware.
+emeet-pixyd automates the **EMEET PIXY family** (PIXY, PIXY 2K, Piko Dual) — the
+only EMEET webcams with a vendor control surface worth automating. Here is
+exactly what that means for your hardware.
 
 ## Compatibility matrix
 
@@ -13,6 +13,7 @@ your hardware.
 | -------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | EMEET PIXY           | `328f:00c0`                             | **Full support** — tracking, privacy, audio, PTZ, presets, battery                                  |
 | EMEET PIXY 2K        | `328f:0118`                             | **Full support** — same protocol as the original PIXY                                              |
+| EMEET Piko Dual | `328f:0101` | **Experimental** — same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified |
 | EMEET C960 / C960 2K | `328f:003f` / `328f:2013` / `328f:007c` | **Recognized** — fixed UVC camera, nothing to automate                                              |
 | EMEET C950 / C970    | `328f:0073` / `328f:002d`               | **Recognized** — fixed UVC camera                                                                   |
 | EMEET S600L          | `328f:00ef`                             | **Recognized** — fixed UVC camera                                                                   |

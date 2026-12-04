@@ -30,6 +30,25 @@ func TestProbeVideo4linux_PIXY2KFound(t *testing.T) {
 	})
 }
 
+func TestProbeVideo4linux_PikoDualFound(t *testing.T) {
+	t.Parallel()
+
+	// EMEET Piko Dual (328f:0101), community-reported in issue #26.
+	root := t.TempDir()
+	createFakeVideo4linux(t, root, []fakeVideoDev{
+		{name: testVideoDev0, product: "328f/101/0100", index: "0"},
+	})
+
+	result, model, unsupported := probeVideo4linux(root, nil)
+	if result != testVideoDev || model != pixy.ModelPikoDual {
+		t.Errorf("probeVideo4linux = (%s, %q), want (%s, %q)", result, model, testVideoDev, pixy.ModelPikoDual)
+	}
+
+	if unsupported != "" {
+		t.Errorf("unexpected unsupported-device hint: %q", unsupported)
+	}
+}
+
 func TestProbeVideo4linux_PIXYOnlyCaptureNode(t *testing.T) {
 	t.Parallel()
 

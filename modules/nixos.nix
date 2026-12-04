@@ -94,10 +94,10 @@ in
   config = lib.mkIf cfg.enable {
     services.udev.extraRules = ''
       # EMEET PIXY HID access for camera control (tracking, audio, gesture, privacy).
-      # 00c0 = PIXY, 0118 = PIXY 2K (issue #6).
-      KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0118", GROUP="video", MODE="0660", TAG+="uaccess"
+      # 00c0 = PIXY, 0118 = PIXY 2K (issue #6), 0101 = Piko Dual (issue #26).
+      KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0118|0101", GROUP="video", MODE="0660", TAG+="uaccess"
       # EMEET PIXY video device access
-      SUBSYSTEM=="video4linux", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0118", GROUP="video", MODE="0660", TAG+="uaccess"
+      SUBSYSTEM=="video4linux", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0118|0101", GROUP="video", MODE="0660", TAG+="uaccess"
     '';
 
     systemd.tmpfiles.rules = [

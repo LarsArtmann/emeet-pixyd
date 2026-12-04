@@ -21,7 +21,9 @@ func FuzzParseUevent(f *testing.F) {
 		"ACTION=add\nSUBSYSTEM=video4linux\nPRODUCT=328f/11c0/100",
 		"PRODUCT=328f/00c0/100",
 		"PRODUCT=328f/0118/100",
+		"PRODUCT=328f/0101/100",
 		"HID_ID=0003:0000328F:00000118",
+		"HID_ID=0003:0000328F:00000101",
 		"HID_ID=0003:0000328F:000000C0",
 		"PRODUCT=328f/00c0",
 		"DRIVER=usbhid\nHID_ID=0003:0000328F:00000118\nHID_NAME=EMEET Pixy",
@@ -54,7 +56,8 @@ func FuzzParseUevent(f *testing.F) {
 			t.Fatalf("model %q reported with isPixy=false for %q", model, data)
 		}
 
-		if isPixy && model != pixy.ModelOriginal && model != pixy.Model2K {
+		if isPixy && model != pixy.ModelOriginal && model != pixy.Model2K &&
+			model != pixy.ModelPikoDual {
 			t.Fatalf("isPixy=true with unknown model %q for %q", model, data)
 		}
 	})

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- Nothing yet.
+- **EMEET Piko Dual support (`328f:0101`, #26)**: the Piko Dual joins the controllable PIXY family — device probing (`pixyFamilyProfiles` in `internal/pixy/model.go`, model name `Piko Dual`), the NixOS udev rules (`ATTRS{idProduct}=="00c0|0118|0101"`, still exactly one hidraw and one video4linux rule), and every doc surface that lists supported devices. Classified on static evidence only: the official EMEET STUDIO app drives its Piko/PikoDual device classes through the same HID control surface as the Pixy (`docs/emeet-studio-official-app-comparison.md` section 2.2), and the product ID is community-reported in #26. **Not hardware-verified yet**: each surface (HID control, V4L2 PTZ, audio, battery) degrades by omission or logged failure if the classification is wrong, and the fallback is demoting the PID back to unrecognized (decision record: `docs/adr/2026-12-04_piko-dual-pixy-family-classification.md`).
 
 ### Changed
 

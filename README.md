@@ -5,7 +5,7 @@
 </h1>
 
 <p align="center">
-  <strong>A great AI webcam, dumb on Linux — until now. Works with the PIXY and PIXY 2K:</strong>
+  <strong>A great AI webcam, dumb on Linux — until now. Works with the PIXY and PIXY 2K (Piko Dual experimental):</strong>
   <br>
   face tracking on call start · privacy mode on call end · audio switching · DataStar web UI
 </p>
@@ -60,7 +60,7 @@ No setup per app. No browser extension. Works with anything that opens `/dev/vid
 
 Skip this daemon if:
 
-- You don't own a PIXY-family device — the automation targets the EMEET PIXY (`328f:00c0`) and PIXY 2K (`328f:0118`). Other EMEET webcams (C960, C950, S600, …) are standard UVC cameras that the Linux kernel already drives completely; the daemon recognizes them and says so, but has nothing to automate. See [Supported Devices](#supported-devices). For general webcam tooling, reach for [webcamoid](https://webcamoid.github.io/) instead.
+- You don't own a PIXY-family device — the automation targets the EMEET PIXY (`328f:00c0`), PIXY 2K (`328f:0118`), and Piko Dual (`328f:0101`, experimental). Other EMEET webcams (C960, C950, S600, …) are standard UVC cameras that the Linux kernel already drives completely; the daemon recognizes them and says so, but has nothing to automate. See [Supported Devices](#supported-devices). For general webcam tooling, reach for [webcamoid](https://webcamoid.github.io/) instead.
 - You're on **macOS or Windows** — this is Linux-only by design (HID hidraw, V4L2, `/proc`, netlink uevents).
 - The camera's own tracking toggle is enough for you — if you never forget to enable it, you don't need a daemon.
 - You want **cloud or AI features** — this is fully local, no network calls, no telemetry.
@@ -72,6 +72,7 @@ Skip this daemon if:
 | --------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
 | EMEET PIXY            | `328f:00c0`             | **Full** — tracking, privacy, audio, PTZ, presets, battery                                          |
 | EMEET PIXY 2K         | `328f:0118`             | **Full** — same protocol as the PIXY                                                                |
+| EMEET Piko Dual | `328f:0101` | **Experimental** — same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified |
 | EMEET C960 / C960 2K  | `328f:003f` / `328f:2013` / `328f:007c` | Recognized — fixed UVC camera, fully driven by the standard kernel driver; nothing to automate |
 | EMEET C950 / C970     | `328f:0073` / `328f:002d` | Recognized — fixed UVC camera                                                                       |
 | EMEET S600L           | `328f:00ef`             | Recognized — fixed UVC camera                                                                       |
@@ -354,7 +355,7 @@ static/             Frontend assets (DataStar, app.js, style.css) — go:embed
 | Problem                           | Solution                                                                                                                |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `PIXY not connected`              | Check USB connection, run `lsusb \| grep 328f`. Ensure udev rules are loaded.                                           |
-| `Permission denied` on hidraw     | Verify udev rules match vendor `328f`, product `00c0` (PIXY) or `0118` (PIXY 2K). Run `udevadm control --reload-rules`. |
+| `Permission denied` on hidraw | Verify udev rules match vendor `328f`, product `00c0` (PIXY), `0118` (PIXY 2K), or `0101` (Piko Dual). Run `udevadm control --reload-rules`. |
 | `v4l2-ctl: command not found`     | Install `v4l-utils` (provided by NixOS module).                                                                         |
 | No audio switching                | Check `wpctl status` shows a PIXY source. `wpctl` must be in PATH.                                                      |
 | Camera not detected after plug-in | Daemon auto-detects via netlink uevents. Check `emeet-pixyd probe` output.                                               |

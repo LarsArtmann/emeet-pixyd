@@ -1,6 +1,8 @@
 # emeet-pixyd — TODO List
 
-**Updated:** 2026-11-07b (type-safety sweep executed per `docs/planning/2026-11-07_07-16_pareto-type-safety-and-layout-plan.md`: DesiredCameraMode compile-time intent split (T3, save-side normalization deleted — the load shim STAYS as the v1 wire migration), DisplayCameraState collapse single-source (T1), USBProductID (T2), TrackModePref + DegradedReason (T4), PresetMap.Set (T5), additive batteryPercent/batteryCharging in /api/status (T6); review finding I8 (AxisValues merge) rejected; deferred rows recorded in ROADMAP — findings I1–I7 landed, rows pruned to CHANGELOG at the next release)
+**Updated:** 2026-12-04 (Piko Dual `328f:0101` registered as PIXY-family on static evidence — GitHub issue #26, ADR `docs/adr/2026-12-04_piko-dual-pixy-family-classification.md`; new row #206 tracks the hardware verification)
+
+**Previous:** 2026-11-07b (type-safety sweep executed per `docs/planning/2026-11-07_07-16_pareto-type-safety-and-layout-plan.md`: DesiredCameraMode compile-time intent split (T3, save-side normalization deleted — the load shim STAYS as the v1 wire migration), DisplayCameraState collapse single-source (T1), USBProductID (T2), TrackModePref + DegradedReason (T4), PresetMap.Set (T5), additive batteryPercent/batteryCharging in /api/status (T6); review finding I8 (AxisValues merge) rejected; deferred rows recorded in ROADMAP — findings I1–I7 landed, rows pruned to CHANGELOG at the next release)
 
 **Previous:** 2026-11-07 (PR triage: #19 + #12 merged via the local CI-parity battery — GitHub Actions creates no runs repo-wide since 2026-11-05, see #204; #203 placeholder-hash gate guard from the PR #18 external report)
 
@@ -42,6 +44,7 @@
 | 166 | 🚫 BLOCKED | Hardware-verification bundle — one wired session closes #138/#139/#140/#141/#150 + #129                           | HIGH   | M      | checklist below; `integration_hardware_test.go`                |
 | 200 | 🚫 BLOCKED | Execute the accessibility + real-device checklists; flip the two 🟡 FEATURES rows — needs a graphical session with Orca running against the daemon UI (this host is tty-only: no Orca, no at-spi), NVDA/VoiceOver machines for the other readers, and physical phone/iPad for the responsive matrix | MED | M | `docs/accessibility-audit.md`; FEATURES 🟡 rows; plan `2026-09-28_23-53` M18 |
 | 204 | ✅ DONE (2026-11-07) | GitHub Actions creates no runs repo-wide since 2026-11-05 23:25 UTC — RESOLVED without intervention: runs flow again (verified 2026-11-07: dozens of green runs across all four workflows, incl. the first tag release 42349405669); root cause never surfaced (transient GitHub-side). Original evidence kept below for the pattern. | MED | S | `gh run list --branch master` 2026-11-07: green Go tests/Nix/Website/Release runs; v0.6.0 release chain executed end to end. WAS: zero runs 2026-11-05→06, only GitGuardian/CodeRabbit check-runs |
+| 206 | 🚫 BLOCKED | Hardware-verify the Piko Dual (`328f:0101`, GitHub issue #26) — registered as PIXY-family on static evidence only (ADR `2026-12-04_piko-dual-pixy-family-classification.md`); on a real Piko Dual confirm: HID mode writes land (idle/tracking/privacy), V4L2 PTZ moves + limits (PIXY: pan ±150°, tilt ±90°, zoom 100–150), audio/gesture writes, battery + identity GETs answer; demote the PID if a surface contradicts the classification | HIGH | S | `internal/pixy/model.go`; reporter @eagleusb offered hardware time in GitHub issue #26 |
 
 ### #166 bundle checklist (run in one wired session)
 
