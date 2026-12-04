@@ -117,7 +117,8 @@ func (d *Daemon) reassertSpeedsLocked(
 		}
 
 		if err := d.setMotorSpeed(ctx, motor, speed); err != nil {
-			return errorfamily.Wrapf(err, errorfamily.Classify(err), "motor.reassert_speed", "%s speed %g", axis, speed)
+			return errorfamily.Wrapf(err, errorfamily.Classify(err), "motor.reassert_speed", "%s speed %g", axis, speed).
+			WithContext("axis", string(axis))
 		}
 	}
 
@@ -180,18 +181,20 @@ func (d *Daemon) sendV2Set(
 			"motor.set_nodevice",
 			"%s (no device)",
 			operation,
-		)
+		).WithContext("report_head", hidReportHead(report))
 	}
 
 	if circuitOpen {
-		return errorfamily.WrapInfrastructuref(pixy.ErrPIXYNotConnected, "motor.set_circuit", "%s", operation)
+		return errorfamily.WrapInfrastructuref(pixy.ErrPIXYNotConnected, "motor.set_circuit", "%s", operation).
+			WithContext("report_head", hidReportHead(report))
 	}
 
 	err := hidDev.Send(report)
 	if err != nil {
 		d.recordHIDSendFailure(ctx)
 
-		return errorfamily.Wrapf(err, errorfamily.Classify(err), "motor.set_send", "%s send", operation)
+		return errorfamily.Wrapf(err, errorfamily.Classify(err), "motor.set_send", "%s send", operation).
+			WithContext("report_head", hidReportHead(report))
 	}
 
 	d.mu.Lock()
