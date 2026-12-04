@@ -92,7 +92,14 @@ func requireDocsListEveryModel(t *testing.T, file, content string) {
 				continue
 			}
 
-			if !strings.Contains(content, string(profile.Model)) {
+			pattern := `(?:^|[^A-Za-z0-9])` + regexp.QuoteMeta(string(profile.Model)) + `(?:[^A-Za-z0-9]|$)`
+
+			re, err := regexp.Compile(pattern)
+			if err != nil {
+				t.Fatalf("compile %q: %v", pattern, err)
+			}
+
+			if !re.MatchString(content) {
 				t.Errorf(
 					"%s: model %q (PID 0x%04x, family %q) not found; "+
 						"edit %s so every model from pixy.ProductIDs(%q) via pixy.ResolveProductID appears verbatim",
