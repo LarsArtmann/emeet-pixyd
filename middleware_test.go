@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -69,15 +68,18 @@ func TestSecurityMiddleware_NoExtras(t *testing.T) {
 		"X-Content-Type-Options",
 		"X-Frame-Options",
 	}
+
 	got := rec.Header()
 	if len(got) != len(wantKeys) {
 		t.Errorf("response has %d headers, want exactly %d: %v", len(got), len(wantKeys), got)
 	}
+
 	for _, key := range wantKeys {
 		if got.Get(key) == "" {
 			t.Errorf("expected security header %s missing", key)
 		}
 	}
+
 	for _, key := range []string{"Strict-Transport-Security", "Permissions-Policy"} {
 		if v := got.Get(key); v != "" {
 			t.Errorf("%s = %q, want absent", key, v)
@@ -157,7 +159,7 @@ func TestLoggingMiddleware_CapturesStatus(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		capturedStatus = http.StatusNotFound
 	})
-	handler := httputil.Logging(slog.New(slog.NewTextHandler(io.Discard, nil)))(inner)
+	handler := httputil.Logging(discardLogger())(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/test", nil)
 	rec := httptest.NewRecorder()
@@ -176,7 +178,7 @@ func TestLoggingMiddleware_DefaultStatusOK(t *testing.T) {
 	t.Parallel()
 
 	inner := okHandler()
-	handler := httputil.Logging(slog.New(slog.NewTextHandler(io.Discard, nil)))(inner)
+	handler := httputil.Logging(discardLogger())(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	rec := httptest.NewRecorder()
@@ -207,7 +209,7 @@ func TestLoggingMiddleware_Flusher(t *testing.T) {
 		flushed = true
 	})
 
-	handler := httputil.Logging(slog.New(slog.NewTextHandler(io.Discard, nil)))(inner)
+	handler := httputil.Logging(discardLogger())(inner)
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/stream", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -221,6 +223,7 @@ func TestLoggingMiddleware_LogsRequestAttributes(t *testing.T) {
 	t.Parallel()
 
 	var buf bytes.Buffer
+
 	logger := slog.New(slog.NewTextHandler(&buf, nil))
 
 	inner := okHandler()

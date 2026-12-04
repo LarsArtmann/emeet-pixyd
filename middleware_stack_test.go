@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -28,7 +27,7 @@ const (
 )
 
 func discardLogger() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
+	return slog.New(slog.DiscardHandler)
 }
 
 // okBodyHandler writes a bare "ok" body with an implicit 200 status. It is
@@ -71,17 +70,19 @@ func headerNames(h http.Header) map[string]struct{} {
 func serveCapturingPanic(
 	h http.Handler,
 	req *http.Request,
-) (rec *httptest.ResponseRecorder, recovered any) {
+) (*httptest.ResponseRecorder, any) {
+	var recovered any
+
 	defer func() {
 		if r := recover(); r != nil {
 			recovered = r
 		}
 	}()
 
-	rec = httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
-	return rec, nil
+	return rec, recovered
 }
 
 func TestMiddlewareStack_SecurityHeadersExact(t *testing.T) {

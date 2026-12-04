@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,6 +40,7 @@ func TestStaticDatastarBundle(t *testing.T) {
 		// The minified bundle starts with a header comment naming its version
 		// ("// Datastar v1.0.4"), so the pin must appear in the first bytes.
 		bundle := static.Bytes()
+
 		head := string(bundle[:min(300, len(bundle))])
 		if !strings.Contains(head, static.Version) {
 			t.Errorf("bundle header %q does not contain version %q", head, static.Version)
@@ -64,19 +66,22 @@ func TestStaticDatastarBundle(t *testing.T) {
 		mux := newWebMux(&webServer{daemon: d})
 
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/datastar.js", nil))
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/static/datastar.js", nil))
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /static/datastar.js status = %d, want %d (body: %.200s)",
 				rec.Code, http.StatusOK, rec.Body.String())
 		}
+
 		if !bytes.Equal(rec.Body.Bytes(), static.Bytes()) {
 			t.Errorf("served bundle length = %d, want embedded library bundle length %d",
 				rec.Body.Len(), len(static.Bytes()))
 		}
+
 		if contentType := rec.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "text/javascript") {
 			t.Errorf("Content-Type = %q, want prefix %q", contentType, "text/javascript")
 		}
+
 		if cacheControl := rec.Header().Get("Cache-Control"); cacheControl != wantDatastarCacheControl {
 			t.Errorf("Cache-Control = %q, want %q", cacheControl, wantDatastarCacheControl)
 		}

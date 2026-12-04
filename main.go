@@ -158,9 +158,10 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	d.deps.parsePTZ = d.parsePTZValues
 
 	// Build the HTTP middleware stack at construction: a broken chain is a
-	// programming error, so it must fail startup via this error path — before
-	// any listener binds and before READY=1 — not at first request.
+	// programming error, so it must fail startup via this error path, before
+	// any listener binds and before READY=1, not at first request.
 	stack, stackErr := newHTTPMiddlewareStack(slog.Default())
+
 	if stackErr != nil {
 		return nil, errorfamily.Wrap(
 			stackErr,
