@@ -8,6 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Nothing yet.
+
+### Changed
+
+- Nothing yet.
+
+### Fixed
+
+- Nothing yet.
+
+## [0.7.0] - 2026-12-04
+
+### Added
+
 - **EMEET C960 2K recognized (`328f:00a3`)**: the fixed-lens EMEET C960 2K resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET C960 recognized (`328f:006d` / `328f:008b` / `328f:00e2` / `328f:0121`)**: the fixed-lens EMEET C960 resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET C950 recognized (`328f:002c` / `328f:00ba`)**: the fixed-lens EMEET C950 resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
