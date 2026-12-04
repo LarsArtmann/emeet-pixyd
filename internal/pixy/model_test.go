@@ -97,6 +97,24 @@ func TestResolveProductID(t *testing.T) {
 			wantKnown: true,
 		},
 		{
+			name:      "fixed C960 4K",
+			product:   ProductIDC9604K,
+			want:      DeviceProfile{Model: "EMEET C960 4K", Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
+			name:      "fixed C960 4K second enumeration",
+			product:   ProductIDC9604KB,
+			want:      DeviceProfile{Model: "EMEET C960 4K", Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
+			name:      "fixed C960 4K third enumeration",
+			product:   ProductIDC9604KC,
+			want:      DeviceProfile{Model: "EMEET C960 4K", Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
 			name:      "fixed C950",
 			product:   ProductIDC950,
 			want:      DeviceProfile{Model: "EMEET C950", Family: FamilyFixedUVC},
@@ -159,7 +177,7 @@ func TestProductIDs(t *testing.T) {
 		{
 			name:   "fixed-UVC family",
 			family: FamilyFixedUVC,
-			want:   []USBProductID{0x002d, 0x003f, 0x0073, 0x007c, 0x00ef, 0x2013},
+			want:   []USBProductID{0x002d, 0x003f, 0x0073, 0x007c, 0x0093, 0x00b6, 0x00ec, 0x00ef, 0x2013},
 		},
 		{
 			name:   "unknown family",

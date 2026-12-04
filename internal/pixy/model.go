@@ -44,6 +44,9 @@ const (
 	ProductIDC960    USBProductID = 0x003f // HD Webcam eMeet C960 (31 probes)
 	ProductIDC960Old USBProductID = 0x2013 // HD Webcam eMeet C960, older enumeration (33 probes)
 	ProductIDC9602K  USBProductID = 0x007c // EMEET SmartCam C960 2K (5 probes)
+	ProductIDC9604K  USBProductID = 0x0093 // EMEET SmartCam C960 4K (7 probes, linux-hardware.org 2026-12-04)
+	ProductIDC9604KB USBProductID = 0x00b6 // EMEET SmartCam C960 4K, second enumeration (5 probes)
+	ProductIDC9604KC USBProductID = 0x00ec // EMEET SmartCam C960 4K, third enumeration (2 probes)
 	ProductIDC950    USBProductID = 0x0073 // HD Webcam eMeet C950 (23 probes, enumerates as "USB 2.0 Camera")
 	ProductIDC970    USBProductID = 0x002d // HD Webcam C970 (3 probes)
 	ProductIDS600L   USBProductID = 0x00ef // EMEET SmartCam S600L (rakhbari/emeet-control)
@@ -87,6 +90,9 @@ var fixedUVCProfiles = map[USBProductID]DeviceProfile{
 	ProductIDC960:    {Model: "EMEET C960", Family: FamilyFixedUVC},
 	ProductIDC960Old: {Model: "EMEET C960", Family: FamilyFixedUVC},
 	ProductIDC9602K:  {Model: "EMEET C960 2K", Family: FamilyFixedUVC},
+	ProductIDC9604K:  {Model: "EMEET C960 4K", Family: FamilyFixedUVC},
+	ProductIDC9604KB: {Model: "EMEET C960 4K", Family: FamilyFixedUVC},
+	ProductIDC9604KC: {Model: "EMEET C960 4K", Family: FamilyFixedUVC},
 	ProductIDC950:    {Model: "EMEET C950", Family: FamilyFixedUVC},
 	ProductIDC970:    {Model: "EMEET C970", Family: FamilyFixedUVC},
 	ProductIDS600L:   {Model: "EMEET S600L", Family: FamilyFixedUVC},
