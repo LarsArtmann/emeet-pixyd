@@ -70,6 +70,7 @@ Skip this daemon if:
 
 | Device                     | USB ID                                                              | Support                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| -------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | EMEET PIXY                 | `328f:00c0`                                                         | **Full** — tracking, privacy, audio, PTZ, presets, battery                                                                    |
 | EMEET PIXY 2K              | `328f:0118`                                                         | **Full** — same protocol as the PIXY                                                                                          |
 | EMEET Piko Dual            | `328f:0101`                                                         | **Experimental** — same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified |
@@ -85,6 +86,7 @@ Skip this daemon if:
 | EMEET Nova                 | `328f:0078` / `328f:2015`                                           | Recognized — fixed UVC camera                                                                                                 |
 | EMEET Nova 4K              | `328f:00af` / `328f:00eb`                                           | Recognized — fixed UVC camera                                                                                                 |
 | EMEET C60E 4K              | `328f:00a5` / `328f:00e5` / `328f:00f3`                             | Recognized — fixed UVC camera                                                                                                 |
+| EMEET C980 Pro             | `328f:00b7` / `328f:00b3` / `328f:1912`                             | Recognized — fixed UVC camera                                                                                                 |
 | EMEET S600                 | `328f:0050` / `328f:006e` / `328f:00ad` / `328f:00d2` / `328f:00e6` | Recognized — fixed UVC camera                                                                                                 |
 | Other EMEET devices        | `328f:*`                                                            | Detected as "unknown EMEET device" — the daemon logs the product ID and how to report or opt in                               |
 

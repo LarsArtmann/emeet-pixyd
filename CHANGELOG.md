@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **EMEET C980 Pro recognized (`328f:00b3` / `328f:00b7` / `328f:1912`)**: the fixed-lens EMEET C980 Pro resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET Nova 4K recognized (`328f:00af` / `328f:00eb`)**: the fixed-lens EMEET Nova 4K resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET C60E 4K recognized (`328f:00a5` / `328f:00e5` / `328f:00f3`)**: the fixed-lens EMEET C60E 4K resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET Nova recognized (`328f:0078` / `328f:2015`)**: the fixed-lens EMEET Nova resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
