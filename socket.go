@@ -36,14 +36,20 @@ func (d *Daemon) newUnixListener() (net.Listener, error) {
 			"socket.state_dir",
 			"create state dir %s",
 			d.config.StateDir,
-		)
+		).WithContext("socket_path", socketPath)
 	}
 
 	lc := net.ListenConfig{}
 
 	listener, err := lc.Listen(context.Background(), "unix", socketPath)
 	if err != nil {
-		return nil, errorfamily.Wrapf(err, errorfamily.Classify(err), "socket.listen", "listen on %s", socketPath)
+		return nil, errorfamily.Wrapf(
+			err,
+			errorfamily.Classify(err),
+			"socket.listen",
+			"listen on %s",
+			socketPath,
+		).WithContext("socket_path", socketPath)
 	}
 
 	if chmodErr := os.Chmod(socketPath, pixy.PermissionSocket); chmodErr != nil {
@@ -161,7 +167,13 @@ func sendCommand(
 ) (string, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := pixy.SendCommand(context.Background(), cfg.SocketPath(), cmd)
 	if err != nil {
-		return "", errorfamily.Wrapf(err, errorfamily.Classify(err), "socket.send", "sendCommand %q", cmd)
+		return "", errorfamily.Wrapf(
+			err,
+			errorfamily.Classify(err),
+			"socket.send",
+			"sendCommand %q",
+			cmd,
+		).WithContext("socket_path", cfg.SocketPath()).WithContext("command", cmd)
 	}
 
 	return resp, nil
