@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **EMEET C965 recognized (`328f:003c`)**: the fixed-lens EMEET C965 resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET C950 4K recognized (`328f:00b4`)**: the fixed-lens EMEET C950 4K resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET C960 AF recognized (`328f:00a7` / `328f:00ed`)**: the fixed-lens SmartCam C960 AF resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET C960 4K recognized (`328f:0093` / `328f:00b6` / `328f:00ec`)**: the fixed-lens SmartCam C960 4K resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
