@@ -104,6 +104,29 @@ func ModelFromProductID(product USBProductID) (Model, bool) {
 	return profile.Model, true
 }
 
+// ProductIDs returns every registered USB product ID for family, ascending.
+func ProductIDs(family Family) []USBProductID {
+	var registry map[USBProductID]DeviceProfile
+
+	switch family {
+	case FamilyPIXY:
+		registry = pixyFamilyProfiles
+	case FamilyFixedUVC:
+		registry = fixedUVCProfiles
+	default:
+		return nil
+	}
+
+	ids := make([]USBProductID, 0, len(registry))
+	for id := range registry {
+		ids = append(ids, id)
+	}
+
+	slices.Sort(ids)
+
+	return ids
+}
+
 // ResolveProductID classifies a USB product ID. PIXY-family products win,
 // then user-configured extra IDs (EMEET_PIXYD_EXTRA_PRODUCT_IDS, treated as
 // PIXY-family variants — an explicit user opt-in outranks the fixed-UVC
