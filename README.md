@@ -83,6 +83,7 @@ Skip this daemon if:
 | EMEET C970L                | `328f:0034`                                                         | Recognized — fixed UVC camera                                                                                                 |
 | EMEET S800                 | `328f:009b`                                                         | Recognized — fixed UVC camera                                                                                                 |
 | EMEET Nova                 | `328f:0078` / `328f:2015`                                           | Recognized — fixed UVC camera                                                                                                 |
+| EMEET Nova 4K              | `328f:00af` / `328f:00eb`                                           | Recognized — fixed UVC camera                                                                                                 |
 | EMEET S600                 | `328f:0050` / `328f:006e` / `328f:00ad` / `328f:00d2` / `328f:00e6` | Recognized — fixed UVC camera                                                                                                 |
 | Other EMEET devices        | `328f:*`                                                            | Detected as "unknown EMEET device" — the daemon logs the product ID and how to report or opt in                               |
 
