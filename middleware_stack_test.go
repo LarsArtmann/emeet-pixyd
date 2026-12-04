@@ -134,6 +134,8 @@ func TestMiddlewareStack_SecurityHeadersExact(t *testing.T) {
 			// transport-owned and would be set by the real net/http server,
 			// which httptest.ResponseRecorder does not emulate.
 			for name := range headerNames(rec.Header()) {
+				t.Logf("DEBUG header: %q", name)
+
 				switch name {
 				case "X-Request-ID", "Date", "Content-Length",
 					"X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Content-Security-Policy":
