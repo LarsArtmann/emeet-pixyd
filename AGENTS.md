@@ -124,7 +124,7 @@ main() → NewDaemon() → Run()
 
 ## DataStar UI patterns
 
-SDK `datastar-go`, JS runtime self-hosted at `static/datastar.js` (ES module). CSP includes `'unsafe-eval'` (required by DataStar expression evaluation).
+SDK `datastar-go`, JS runtime (client v1.0.4, ES module) served from `github.com/larsartmann/go-datastar/static` (`static.Bytes()` at `GET /static/datastar.js`, `?v=` keyed on `static.Version`). CSP includes `'unsafe-eval'` (required by DataStar expression evaluation).
 
 | Pattern           | Attribute                                                                                                                                                                          |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

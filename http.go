@@ -12,6 +12,7 @@ import (
 	"time"
 
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/httputil"
 )
 
 // writeJSON encodes v as JSON and writes it with the given status and
@@ -142,4 +143,61 @@ func requestIDMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Request-ID", rid)
 		next.ServeHTTP(w, r)
 	})
+}
+
+//nolint:gochecknoglobals // mirrors the four headers of securityHeadersMiddleware byte for byte
+var securityHeadersConfig = func() httputil.SecurityHeadersConfig {
+	cfg := httputil.DefaultSecurityHeadersConfig()
+	cfg.ReferrerPolicy = "no-referrer"
+	cfg.ContentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+		"style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+		"connect-src 'self'; frame-ancestors 'none'"
+
+	return cfg
+}()
+
+// newHTTPMiddlewareStack builds the named replacement for the hand-rolled
+// chain above; the first entry is the outermost wrapper.
+func newHTTPMiddlewareStack(logger *slog.Logger) (*httputil.MiddlewareStack, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
+	if err := securityHeadersConfig.Validate(); err != nil {
+		return nil, errorfamily.Wrapf(
+			err,
+			errorfamily.Classify(err),
+			"http.middleware_stack",
+			"validate security headers config",
+		)
+	}
+
+	stack := httputil.NewMiddlewareStack()
+
+	for _, entry := range []struct {
+		name       string
+		middleware httputil.Middleware
+	}{
+		{httputil.MiddlewareRecovery, httputil.Recovery(logger)},
+		{"request_id", httputil.RequestID(httputil.DefaultRequestIDConfig())},
+		{"logging", httputil.Logging(logger)},
+		{"security_headers", httputil.SecurityHeaders(securityHeadersConfig)},
+	} {
+		if err := stack.Add(entry.name, entry.middleware); err != nil {
+			return nil, errorfamily.Wrapf(
+				err,
+				errorfamily.Classify(err),
+				"http.middleware_stack",
+				"add %q middleware",
+				entry.name,
+			)
+		}
+	}
+
+	if err := stack.Validate(); err != nil {
+		return nil, errorfamily.Wrapf(
+			err,
+			errorfamily.Classify(err),
+			"http.middleware_stack",
+			"validate middleware stack",
+		)
+	}
+
+	return stack, nil
 }

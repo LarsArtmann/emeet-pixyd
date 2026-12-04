@@ -102,11 +102,15 @@ const hidCircuitBreakerThreshold = 3
 const (
 	httpReadHeaderTimeout = 5 * time.Second
 	httpReadTimeout       = 10 * time.Second
-	httpWriteTimeout      = 30 * time.Second
-	httpIdleTimeout       = 60 * time.Second
-	httpMaxHeaderBytes    = 1 << 20
-	ueventChBufSize       = 8
-	shutdownTimeout       = 5 * time.Second
+	// httpWriteTimeoutDisabled keeps http.Server.WriteTimeout at 0: the SSE and
+	// MJPEG handlers hold a response open indefinitely, so a global write
+	// deadline would cut every stream. Slow-client protection is the reverse
+	// proxy's job (the daemon binds loopback only).
+	httpWriteTimeoutDisabled time.Duration = 0
+	httpIdleTimeout                        = 60 * time.Second
+	httpMaxHeaderBytes                     = 1 << 20
+	ueventChBufSize                        = 8
+	shutdownTimeout                        = 5 * time.Second
 )
 
 func NewDaemon(cfg pixy.Config) (*Daemon, error) {
@@ -209,7 +213,7 @@ func (d *Daemon) newHTTPServer() *http.Server {
 		)(mux),
 		ReadHeaderTimeout: httpReadHeaderTimeout,
 		ReadTimeout:       httpReadTimeout,
-		WriteTimeout:      httpWriteTimeout,
+		WriteTimeout:      httpWriteTimeoutDisabled,
 		IdleTimeout:       httpIdleTimeout,
 		MaxHeaderBytes:    httpMaxHeaderBytes,
 	}
