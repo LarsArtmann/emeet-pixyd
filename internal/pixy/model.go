@@ -53,6 +53,7 @@ const (
 	ProductIDC9504K  USBProductID = 0x00b4 // EMEET SmartCam C950 4K (4 probes, linux-hardware.org 2026-12-04)
 	ProductIDC965    USBProductID = 0x003c // EMEET SmartCam C965 (1 probe, linux-hardware.org 2026-12-04)
 	ProductIDC970    USBProductID = 0x002d // HD Webcam C970 (3 probes)
+	ProductIDC970L   USBProductID = 0x0034 // eMeet HD Webcam C970L (10 probes, linux-hardware.org 2026-12-04)
 	ProductIDS600L   USBProductID = 0x00ef // EMEET SmartCam S600L (rakhbari/emeet-control)
 )
 
@@ -103,6 +104,7 @@ var fixedUVCProfiles = map[USBProductID]DeviceProfile{
 	ProductIDC9504K:  {Model: "EMEET C950 4K", Family: FamilyFixedUVC},
 	ProductIDC965:    {Model: "EMEET C965", Family: FamilyFixedUVC},
 	ProductIDC970:    {Model: "EMEET C970", Family: FamilyFixedUVC},
+	ProductIDC970L:   {Model: "EMEET C970L", Family: FamilyFixedUVC},
 	ProductIDS600L:   {Model: "EMEET S600L", Family: FamilyFixedUVC},
 }
 
