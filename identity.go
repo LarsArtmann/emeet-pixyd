@@ -67,7 +67,7 @@ func (d *Daemon) queryIdentityString(
 ) (string, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := d.v2Read(ctx, head)
 	if err != nil {
-		return "", withIdentityContext(
+		return "", withIdentityField(
 			errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.string", "identity string %x", head),
 			head,
 		)
@@ -83,7 +83,7 @@ func (d *Daemon) queryIdentityU16(
 ) (uint16, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := d.v2Read(ctx, head)
 	if err != nil {
-		return 0, withIdentityContext(
+		return 0, withIdentityField(
 			errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.u16", "identity u16 %x", head),
 			head,
 		)
@@ -99,7 +99,7 @@ func (d *Daemon) queryIdentityU32(
 ) (uint32, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := d.v2Read(ctx, head)
 	if err != nil {
-		return 0, withIdentityContext(
+		return 0, withIdentityField(
 			errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.u32", "identity u32 %x", head),
 			head,
 		)
@@ -108,11 +108,10 @@ func (d *Daemon) queryIdentityU32(
 	return pixy.ParseU32(head, resp)
 }
 
-// withIdentityContext attaches the queried command head and the identity field
-// name to a wrap error (the hid.go report_head style): a failed identity probe
-// then names both the wire command and the `device` output field it feeds.
-func withIdentityContext(err *errorfamily.Error, head pixy.V2Head) *errorfamily.Error {
-	return err.WithContext("report_head", hidReportHead(head[:])).WithContext("field", identityFieldName(head))
+// withIdentityField attaches the `device` output field an identity answer
+// feeds to a wrap error; the command head is already in the message.
+func withIdentityField(err *errorfamily.Error, head pixy.V2Head) *errorfamily.Error {
+	return err.WithContext("field", identityFieldName(head))
 }
 
 // identityFieldName maps an identity head to the `device` output field its

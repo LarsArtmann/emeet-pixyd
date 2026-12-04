@@ -118,7 +118,7 @@ func (d *Daemon) reassertSpeedsLocked(
 
 		if err := d.setMotorSpeed(ctx, motor, speed); err != nil {
 			return errorfamily.Wrapf(err, errorfamily.Classify(err), "motor.reassert_speed", "%s speed %g", axis, speed).
-			WithContext("axis", string(axis))
+				WithContext("axis", string(axis))
 		}
 	}
 
