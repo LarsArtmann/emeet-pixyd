@@ -1,6 +1,7 @@
 package pixy
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -137,6 +138,43 @@ func TestResolveProductID(t *testing.T) {
 
 			if known && got != tc.want {
 				t.Errorf("ResolveProductID(0x%04x) = %+v, want %+v", tc.product, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestProductIDs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		family Family
+		want   []USBProductID
+	}{
+		{
+			name:   "PIXY family",
+			family: FamilyPIXY,
+			want:   []USBProductID{0x00c0, 0x0101, 0x0118},
+		},
+		{
+			name:   "fixed-UVC family",
+			family: FamilyFixedUVC,
+			want:   []USBProductID{0x002d, 0x003f, 0x0073, 0x007c, 0x00ef, 0x2013},
+		},
+		{
+			name:   "unknown family",
+			family: Family("nope"),
+			want:   nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := ProductIDs(tc.family)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("ProductIDs(%q) = %v, want %v", tc.family, got, tc.want)
 			}
 		})
 	}

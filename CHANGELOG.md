@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Nothing yet.
+- **Device registry is the single source**: `pixy.ProductIDs(family)` enumerates registered USB product IDs, and `TestDeviceRegistry_*` pins the NixOS udev rules, the flake vmTest assertion, and the README/docs device tables to it, so adding a product ID can no longer leave a stale copy behind (the docs had abbreviated `EMEET C970` and `EMEET C960 2K`). The udev alternation is now written in ascending PID order.
 
 ### Fixed
 
