@@ -19,6 +19,9 @@ const (
 	// Classified as PIXY-family from the official EMEET STUDIO device matrix;
 	// not yet hardware-verified (ADR 2026-12-04_piko-dual-pixy-family-classification).
 	ModelPikoDual Model = "Piko Dual"
+
+	// ModelS600 is the fixed-lens EMEET SmartCam S600.
+	ModelS600 Model = "EMEET S600"
 )
 
 // USBProductID is the idProduct half of a USB device identity
@@ -55,6 +58,11 @@ const (
 	ProductIDC970    USBProductID = 0x002d // HD Webcam C970 (3 probes)
 	ProductIDC970L   USBProductID = 0x0034 // eMeet HD Webcam C970L (10 probes, linux-hardware.org 2026-12-04)
 	ProductIDS600L   USBProductID = 0x00ef // EMEET SmartCam S600L (rakhbari/emeet-control)
+	ProductIDS600    USBProductID = 0x0050 // EMEET SmartCam S600 (2 probes, linux-hardware.org 2026-12-04)
+	ProductIDS600B   USBProductID = 0x006e // EMEET SmartCam S600, second enumeration (2 probes)
+	ProductIDS600C   USBProductID = 0x00ad // EMEET SmartCam S600, third enumeration (6 probes)
+	ProductIDS600D   USBProductID = 0x00d2 // EMEET SmartCam S600, fourth enumeration (4 probes)
+	ProductIDS600E   USBProductID = 0x00e6 // EMEET SmartCam S600, fifth enumeration (4 probes)
 	ProductIDS800    USBProductID = 0x009b // EMEET SmartCam S800 (2 probes, linux-hardware.org 2026-12-04)
 )
 
@@ -107,6 +115,11 @@ var fixedUVCProfiles = map[USBProductID]DeviceProfile{
 	ProductIDC970:    {Model: "EMEET C970", Family: FamilyFixedUVC},
 	ProductIDC970L:   {Model: "EMEET C970L", Family: FamilyFixedUVC},
 	ProductIDS600L:   {Model: "EMEET S600L", Family: FamilyFixedUVC},
+	ProductIDS600:    {Model: ModelS600, Family: FamilyFixedUVC},
+	ProductIDS600B:   {Model: ModelS600, Family: FamilyFixedUVC},
+	ProductIDS600C:   {Model: ModelS600, Family: FamilyFixedUVC},
+	ProductIDS600D:   {Model: ModelS600, Family: FamilyFixedUVC},
+	ProductIDS600E:   {Model: ModelS600, Family: FamilyFixedUVC},
 	ProductIDS800:    {Model: "EMEET S800", Family: FamilyFixedUVC},
 }
 
