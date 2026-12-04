@@ -181,6 +181,18 @@ func TestResolveProductID(t *testing.T) {
 			wantKnown: true,
 		},
 		{
+			name:      "fixed Nova",
+			product:   ProductIDNova,
+			want:      DeviceProfile{Model: "EMEET Nova", Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
+			name:      "fixed Nova older enumeration",
+			product:   ProductIDNovaOld,
+			want:      DeviceProfile{Model: "EMEET Nova", Family: FamilyFixedUVC},
+			wantKnown: true,
+		},
+		{
 			name:      "fixed C950",
 			product:   ProductIDC950,
 			want:      DeviceProfile{Model: "EMEET C950", Family: FamilyFixedUVC},
@@ -244,8 +256,8 @@ func TestProductIDs(t *testing.T) {
 			name:   "fixed-UVC family",
 			family: FamilyFixedUVC,
 			want: []USBProductID{
-				0x002d, 0x0034, 0x003c, 0x003f, 0x0050, 0x006e, 0x0073, 0x007c, 0x0093, 0x009b,
-				0x00a7, 0x00ad, 0x00b4, 0x00b6, 0x00d2, 0x00e6, 0x00ec, 0x00ed, 0x00ef, 0x2013,
+				0x002d, 0x0034, 0x003c, 0x003f, 0x0050, 0x006e, 0x0073, 0x0078, 0x007c, 0x0093, 0x009b,
+				0x00a7, 0x00ad, 0x00b4, 0x00b6, 0x00d2, 0x00e6, 0x00ec, 0x00ed, 0x00ef, 0x2013, 0x2015,
 			},
 		},
 		{
