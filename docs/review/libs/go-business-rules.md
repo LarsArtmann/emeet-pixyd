@@ -30,7 +30,7 @@ Facts that shape the decision:
 
 - The library is a validator, not a rules engine. Despite the name there is no CQRS or event sourcing in the root module; `adapters/cqrslite` only forwards validation events to a separate event bus.
 - Root has one runtime dependency (`go-finding v1.15.1`, for the `Severity` alias). `adapters/cqrslite` pulls in go-cqrs-lite plus about 30 indirect modules.
-- `errors.go` and `validation_result.go` import `encoding/json/v2`; the README still states `GOEXPERIMENT=jsonv2` is required. emeet-pixyd dropped that flag from its flake and docs (`/home/lars/projects/emeet-pixyd/CHANGELOG.md:176`). Whether Go 1.27 ships `json/v2` without the experiment was not verified here; if it does not, the dependency breaks `nix build`.
+- `errors.go` and `validation_result.go` import `encoding/json/v2`; the README still states `GOEXPERIMENT=jsonv2` is required. emeet-pixyd dropped that flag from its flake and docs (`/home/lars/projects/emeet-pixyd/CHANGELOG.md:176`) and imports `encoding/json/v2` natively on Go 1.27 (`state.go:6`, `http.go:7`), so the experiment is not a build blocker; the DO NOT ADOPT verdict rests on fit alone.
 - `doc.go:135` reports `Version = "2.2.0"` while the tag is `v2.2.1` (cosmetic drift).
 - Untagged sub-modules cannot be consumed by version through the module proxy without a pseudo-version.
 - ROADMAP lists as not implemented: async rules, validation groups, `Priority()`, short-circuit on `Critical`.

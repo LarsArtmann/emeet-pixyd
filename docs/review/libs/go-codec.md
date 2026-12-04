@@ -1,6 +1,6 @@
 # Library review: go-codec in emeet-pixyd
 
-**Verdict: DO NOT ADOPT.** emeet-pixyd does not depend on `github.com/larsartmann/go-codec`, and there is no serialization problem in the daemon that it solves. The library is the payload-codec seam of an event-sourcing/CQRS stack (CBOR, JSON, raw passthrough, envelopes, COSE, transcoding); the daemon has six stdlib `encoding/json/v2` call sites, one hand-built JS object literal, and no multi-format, signing, or persistence-envelope need. Adopting it would add `fxamacher/cbor` plus transitive modules to the Nix vendor set to wrap calls the standard library already makes directly, and would silently switch JSON decode semantics (case-insensitive matching, no unknown-member rejection) unless more work were done.
+**Verdict: DO NOT ADOPT.** emeet-pixyd does not depend on `github.com/larsartmann/go-codec`, and there is no serialization problem in the daemon that it solves. The library is the payload-codec seam of an event-sourcing/CQRS stack (CBOR, JSON, raw passthrough, envelopes, COSE, transcoding); the daemon has six stdlib `encoding/json/v2` call sites, one hand-built JS object literal, and no multi-format, signing, or persistence-envelope need. Adopting it would add `fxamacker/cbor` plus transitive modules to the Nix vendor set to wrap calls the standard library already makes directly, and would silently switch JSON decode semantics (case-insensitive matching, no unknown-member rejection) unless more work were done.
 
 ## Versions reviewed
 

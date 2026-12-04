@@ -1,6 +1,6 @@
 # Library review: larsartmann/go-datastar
 
-**Verdict: `USED, EXPAND`** (partial adoption of two sub-modules). emeet-pixyd does not use go-datastar at all today; it drives the upstream SDK directly and hand-rolls the three things the library packages: a 70-line fan-out hub, a 56 KB self-hosted `datastar.js` with no update mechanism, and line-by-line SSE assertions in tests. go-datastar is NOT a wrapper of the upstream SDK but a reimplementation on `go-sse`, so a full swap of the SDK is a rewrite with no functional gain for this daemon; the `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK.
+**Verdict: ADOPT (partial: the `static` and `datastartest` sub-modules; root and `broadcast` are WONT).** emeet-pixyd does not use go-datastar at all today; it drives the upstream SDK directly and hand-rolls the three things the library packages: a 70-line fan-out hub, a 56 KB self-hosted `datastar.js` with no update mechanism, and line-by-line SSE assertions in tests. go-datastar is NOT a wrapper of the upstream SDK but a reimplementation on `go-sse`, so a full swap of the SDK is a rewrite with no functional gain for this daemon; the `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK.
 
 ## Versions reviewed
 
@@ -29,7 +29,7 @@ Version alignment: consumer SDK v1.2.2 is the version the library claims parity 
 | `github.com/larsartmann/go-datastar/broadcast` | `v0.7.0` | `NewBroadcaster(opts...)` fan-out of `datastar.Patch` values; is an `http.Handler`; heartbeat (15s default, `WithHeartbeatDisabled`), `WithReplayCapacity`, `WithStore`, `SubscriberCount`, `OnDrop` via go-sse | Not used; replaced in spirit by hand-written `Broadcaster` in `sse.go` |
 | `github.com/larsartmann/go-datastar/datastartest` | `v0.7.0` | `Collect`, `CollectPost`, `CollectN`, `CollectWithTimeout`, `ReadEvents`, `FindElement`, `FindSignals`, `FindScript`, `RequireElements`, `RequireSignals`, `RequireScript`, `WithDatastarSignals` | Not used; tests parse SSE with `bufio.ReadString('\n')` |
 
-Dependency cost of each sub-module (read from their go.mod): `static` pulls in nothing else. `datastartest` requires the root module, `go-sse v0.7.0` and `go-sse/ssetest`. `broadcast` requires the root module and `go-sse`. All are at `go 1.27` (`static` is `go 1.26`), matching the consumer's `go 1.27`.
+Dependency cost of each sub-module (read from their go.mod): `static` pulls in nothing else. `datastartest` requires the root module, `go-sse v0.7.0` and `go-sse/ssetest v0.5.0`; `go-sse v0.7.0` requires `a-h/templ v0.3.1100`, the consumer's pinned version, so no templ regeneration, and the root module's indirect `go-branded-id v0.7.1` raises the consumer's direct `v0.7.0` by one patch. Its `replace` directives are ignored for external consumers, so every module resolves from the proxy at its published tag (all tagged at review time). `broadcast` requires the root module and `go-sse`. All are at `go 1.27` (`static` is `go 1.26`), matching the consumer's `go 1.27`.
 
 ## Current usage in emeet-pixyd
 
