@@ -3,10 +3,16 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/larsartmann/httputil"
 )
 
 func TestSecurityMiddleware(t *testing.T) {
@@ -16,7 +22,7 @@ func TestSecurityMiddleware(t *testing.T) {
 	inner := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 		called = true
 	})
-	handler := securityHeaderMiddleware(inner)
+	handler := httputil.SecurityHeaders(securityHeadersConfig)(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	rec := httptest.NewRecorder()
@@ -45,6 +51,40 @@ func TestSecurityMiddleware(t *testing.T) {
 	}
 }
 
+func TestSecurityMiddleware_NoExtras(t *testing.T) {
+	t.Parallel()
+
+	inner := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {})
+	handler := httputil.SecurityHeaders(securityHeadersConfig)(inner)
+
+	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	// securityHeadersConfig enables exactly these four headers; nothing
+	// else (HSTS, Permissions-Policy, ...) may leak onto the response.
+	wantKeys := []string{
+		"Content-Security-Policy",
+		"Referrer-Policy",
+		"X-Content-Type-Options",
+		"X-Frame-Options",
+	}
+	got := rec.Header()
+	if len(got) != len(wantKeys) {
+		t.Errorf("response has %d headers, want exactly %d: %v", len(got), len(wantKeys), got)
+	}
+	for _, key := range wantKeys {
+		if got.Get(key) == "" {
+			t.Errorf("expected security header %s missing", key)
+		}
+	}
+	for _, key := range []string{"Strict-Transport-Security", "Permissions-Policy"} {
+		if v := got.Get(key); v != "" {
+			t.Errorf("%s = %q, want absent", key, v)
+		}
+	}
+}
+
 func runRequestIDMiddleware(t *testing.T, req *http.Request) string {
 	t.Helper()
 
@@ -53,7 +93,7 @@ func runRequestIDMiddleware(t *testing.T, req *http.Request) string {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		capturedID = w.Header().Get("X-Request-ID")
 	})
-	h := requestIDMW(inner)
+	h := httputil.RequestID(httputil.DefaultRequestIDConfig())(inner)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
@@ -66,13 +106,10 @@ func TestRequestIDMiddleware_Generated(t *testing.T) {
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	capturedID := runRequestIDMiddleware(t, req)
 
+	// httputil generates a 32-char time-ordered hex ID, so we only pin
+	// non-emptiness here; the legacy nanosecond-timestamp format is gone.
 	if capturedID == "" {
 		t.Error("X-Request-ID should be generated when not provided")
-	}
-
-	// Our requestIDMiddleware generates a nanosecond timestamp.
-	if len(capturedID) == 0 {
-		t.Errorf("generated ID is empty")
 	}
 }
 
@@ -120,7 +157,7 @@ func TestLoggingMiddleware_CapturesStatus(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		capturedStatus = http.StatusNotFound
 	})
-	handler := loggingMiddleware(inner)
+	handler := httputil.Logging(slog.New(slog.NewTextHandler(io.Discard, nil)))(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/test", nil)
 	rec := httptest.NewRecorder()
@@ -139,7 +176,7 @@ func TestLoggingMiddleware_DefaultStatusOK(t *testing.T) {
 	t.Parallel()
 
 	inner := okHandler()
-	handler := loggingMiddleware(inner)
+	handler := httputil.Logging(slog.New(slog.NewTextHandler(io.Discard, nil)))(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	rec := httptest.NewRecorder()
@@ -170,12 +207,33 @@ func TestLoggingMiddleware_Flusher(t *testing.T) {
 		flushed = true
 	})
 
-	handler := loggingMiddleware(inner)
+	handler := httputil.Logging(slog.New(slog.NewTextHandler(io.Discard, nil)))(inner)
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/stream", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
 	if !flushed {
 		t.Error("Flush() should delegate to underlying ResponseWriter")
+	}
+}
+
+func TestLoggingMiddleware_LogsRequestAttributes(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&buf, nil))
+
+	inner := okHandler()
+	handler := httputil.Logging(logger)(inner)
+
+	req := httptest.NewRequestWithContext(context.Background(), "GET", "/logged", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	logged := buf.String()
+	for _, want := range []string{"method=GET", "path=/logged", "status=200", "duration="} {
+		if !strings.Contains(logged, want) {
+			t.Errorf("log output missing %q; got %q", want, logged)
+		}
 	}
 }

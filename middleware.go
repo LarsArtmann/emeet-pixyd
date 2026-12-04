@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"log/slog"
 	"net/http"
 )
 
@@ -17,12 +16,3 @@ func (c cachingFS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int64(staticCacheMaxAge.Seconds())))
 	c.handler.ServeHTTP(w, r)
 }
-
-//nolint:gochecknoglobals
-var loggingMiddleware = loggingMiddlewareFactory(slog.Default())
-
-//nolint:gochecknoglobals
-var securityHeaderMiddleware = securityHeadersMiddleware
-
-//nolint:gochecknoglobals
-var requestIDMW = requestIDMiddleware

@@ -12,23 +12,38 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/larsartmann/httputil"
+)
+
+// The literals below are the exact values the hand-rolled middleware set
+// before httputil replaced it; the public header contract must not drift.
+const (
+	wantContentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+		"style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+		"connect-src 'self'; frame-ancestors 'none'"
+	wantXContentTypeOptions = "nosniff"
+	wantXFrameOptions       = "DENY"
+	wantReferrerPolicy      = "no-referrer"
 )
 
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
-// legacyMiddlewareChain reproduces the hand-rolled chain that the httputil
-// stack replaces: request ID outermost, then logging, then security headers.
-func legacyMiddlewareChain(logger *slog.Logger, next http.Handler) http.Handler {
-	return chain(requestIDMiddleware, loggingMiddlewareFactory(logger), securityHeadersMiddleware)(next)
+// okBodyHandler writes a bare "ok" body with an implicit 200 status. It is
+// defined locally so this file does not depend on helpers in
+// middleware_test.go, which is rewritten independently.
+func okBodyHandler() http.HandlerFunc {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	})
 }
 
 // newStackHandler builds the httputil-based stack via newHTTPMiddlewareStack,
-// failing the test if construction or validation errors.
+// failing the test if construction or validation errors. Recovery is the
+// outermost middleware of the built stack; the first entry added wraps
+// everything else.
 func newStackHandler(t *testing.T, logger *slog.Logger, next http.Handler) http.Handler {
 	t.Helper()
 
@@ -66,16 +81,14 @@ func serveCapturingPanic(h http.Handler, req *http.Request) (rec *httptest.Respo
 	return rec, nil
 }
 
-func TestMiddlewareStack_HeaderParityWithLegacy(t *testing.T) {
+func TestMiddlewareStack_SecurityHeadersExact(t *testing.T) {
 	t.Parallel()
 
 	wantSecurityHeaders := map[string]string{
-		"X-Content-Type-Options": "nosniff",
-		"X-Frame-Options":        "DENY",
-		"Referrer-Policy":        "no-referrer",
-		"Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
-			"style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-			"connect-src 'self'; frame-ancestors 'none'",
+		"X-Content-Type-Options":  wantXContentTypeOptions,
+		"X-Frame-Options":         wantXFrameOptions,
+		"Referrer-Policy":         wantReferrerPolicy,
+		"Content-Security-Policy": wantContentSecurityPolicy,
 	}
 
 	tests := []struct {
@@ -91,64 +104,43 @@ func TestMiddlewareStack_HeaderParityWithLegacy(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			inner := okHandler()
-			legacy := legacyMiddlewareChain(discardLogger(), inner)
-			stacked := newStackHandler(t, discardLogger(), inner)
+			stacked := newStackHandler(t, discardLogger(), okBodyHandler())
 
 			req := httptest.NewRequestWithContext(context.Background(), tt.method, tt.path, nil)
 
-			legacyRec := httptest.NewRecorder()
-			legacy.ServeHTTP(legacyRec, req)
+			rec := httptest.NewRecorder()
+			stacked.ServeHTTP(rec, req)
 
-			stackRec := httptest.NewRecorder()
-			stacked.ServeHTTP(stackRec, req)
-
-			if legacyRec.Code != http.StatusOK || stackRec.Code != http.StatusOK {
-				t.Errorf("status codes = legacy %d, stack %d, want both %d", legacyRec.Code, stackRec.Code, http.StatusOK)
+			if rec.Code != http.StatusOK {
+				t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
 			}
 
-			if got := legacyRec.Body.String(); got != "ok" {
-				t.Errorf("legacy body = %q, want %q", got, "ok")
-			}
-
-			if got := stackRec.Body.String(); got != "ok" {
-				t.Errorf("stack body = %q, want %q", got, "ok")
+			if got := rec.Body.String(); got != "ok" {
+				t.Errorf("body = %q, want %q", got, "ok")
 			}
 
 			for key, want := range wantSecurityHeaders {
-				legacyGot := legacyRec.Header().Get(key)
-				if legacyGot != want {
-					t.Errorf("legacy %s = %q, want %q", key, legacyGot, want)
-				}
-
-				stackGot := stackRec.Header().Get(key)
-				if stackGot != want {
-					t.Errorf("stack %s = %q, want %q", key, stackGot, want)
+				if got := rec.Header().Get(key); got != want {
+					t.Errorf("%s = %q, want %q", key, got, want)
 				}
 			}
 
-			if got := legacyRec.Header().Get("X-Request-ID"); got == "" {
-				t.Error("legacy X-Request-ID is empty, want present and non-empty")
+			if got := rec.Header().Get("X-Request-ID"); got == "" {
+				t.Error("X-Request-ID is empty, want present and non-empty")
 			}
 
-			if got := stackRec.Header().Get("X-Request-ID"); got == "" {
-				t.Error("stack X-Request-ID is empty, want present and non-empty")
-			}
-
-			// The replacement stack must not add headers the legacy chain
-			// does not set. Date and Content-Length are transport-owned and
-			// X-Request-ID is asserted separately above.
-			legacyNames := headerNames(legacyRec.Header())
-
-			for name := range headerNames(stackRec.Header()) {
+			// The stack must add no header beyond the four pinned security
+			// headers and its own X-Request-ID. Date and Content-Length are
+			// transport-owned and would be set by the real net/http server,
+			// which httptest.ResponseRecorder does not emulate.
+			for name := range headerNames(rec.Header()) {
 				switch name {
-				case "X-Request-ID", "Date", "Content-Length":
+				case "X-Request-ID", "Date", "Content-Length",
+					"X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Content-Security-Policy":
 					continue
 				}
 
-				if _, found := legacyNames[name]; !found {
-					t.Errorf("stack sets header %q that the legacy chain does not set", name)
-				}
+				t.Errorf("stack sets unexpected header %q", name)
 			}
 		})
 	}
@@ -157,76 +149,47 @@ func TestMiddlewareStack_HeaderParityWithLegacy(t *testing.T) {
 func TestMiddlewareStack_RequestIDEcho(t *testing.T) {
 	t.Parallel()
 
-	legacy := legacyMiddlewareChain(discardLogger(), okHandler())
-	stacked := newStackHandler(t, discardLogger(), okHandler())
+	stacked := newStackHandler(t, discardLogger(), okBodyHandler())
 
-	t.Run("echoes incoming id on both stacks", func(t *testing.T) {
+	t.Run("echoes incoming id", func(t *testing.T) {
 		t.Parallel()
 
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
 		req.Header.Set("X-Request-ID", "abc-123")
 
-		legacyRec := httptest.NewRecorder()
-		legacy.ServeHTTP(legacyRec, req)
+		rec := httptest.NewRecorder()
+		stacked.ServeHTTP(rec, req)
 
-		stackRec := httptest.NewRecorder()
-		stacked.ServeHTTP(stackRec, req)
-
-		if got := legacyRec.Header().Get("X-Request-ID"); got != "abc-123" {
-			t.Errorf("legacy X-Request-ID = %q, want %q", got, "abc-123")
-		}
-
-		if got := stackRec.Header().Get("X-Request-ID"); got != "abc-123" {
-			t.Errorf("stack X-Request-ID = %q, want %q", got, "abc-123")
+		if got := rec.Header().Get("X-Request-ID"); got != "abc-123" {
+			t.Errorf("X-Request-ID = %q, want %q", got, "abc-123")
 		}
 	})
 
-	t.Run("generates distinct non-empty ids on both stacks", func(t *testing.T) {
+	t.Run("generates distinct non-empty ids", func(t *testing.T) {
 		t.Parallel()
 
-		// A short sleep between requests guarantees the legacy middleware's
-		// UnixNano IDs differ; the httputil default generator is unique
-		// across the process regardless.
-		time.Sleep(time.Millisecond)
-
+		// The httputil default generator combines a timestamp, an atomic
+		// monotonic counter, and a random tail, so back-to-back requests get
+		// distinct IDs without any sleeping.
 		firstReq := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
 
-		legacyFirst := httptest.NewRecorder()
-		legacy.ServeHTTP(legacyFirst, firstReq)
-
-		stackFirst := httptest.NewRecorder()
-		stacked.ServeHTTP(stackFirst, firstReq)
-
-		time.Sleep(time.Millisecond)
+		first := httptest.NewRecorder()
+		stacked.ServeHTTP(first, firstReq)
 
 		secondReq := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
 
-		legacySecond := httptest.NewRecorder()
-		legacy.ServeHTTP(legacySecond, secondReq)
+		second := httptest.NewRecorder()
+		stacked.ServeHTTP(second, secondReq)
 
-		stackSecond := httptest.NewRecorder()
-		stacked.ServeHTTP(stackSecond, secondReq)
+		firstID := first.Header().Get("X-Request-ID")
+		secondID := second.Header().Get("X-Request-ID")
 
-		legacyFirstID := legacyFirst.Header().Get("X-Request-ID")
-		legacySecondID := legacySecond.Header().Get("X-Request-ID")
-
-		if legacyFirstID == "" || legacySecondID == "" {
-			t.Errorf("legacy generated IDs must be non-empty, got %q and %q", legacyFirstID, legacySecondID)
+		if firstID == "" || secondID == "" {
+			t.Errorf("generated IDs must be non-empty, got %q and %q", firstID, secondID)
 		}
 
-		if legacyFirstID == legacySecondID {
-			t.Errorf("legacy generated the same ID twice: %q", legacyFirstID)
-		}
-
-		stackFirstID := stackFirst.Header().Get("X-Request-ID")
-		stackSecondID := stackSecond.Header().Get("X-Request-ID")
-
-		if stackFirstID == "" || stackSecondID == "" {
-			t.Errorf("stack generated IDs must be non-empty, got %q and %q", stackFirstID, stackSecondID)
-		}
-
-		if stackFirstID == stackSecondID {
-			t.Errorf("stack generated the same ID twice: %q", stackFirstID)
+		if firstID == secondID {
+			t.Errorf("generated the same ID twice: %q", firstID)
 		}
 	})
 }

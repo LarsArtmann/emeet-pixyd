@@ -15,8 +15,8 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	"github.com/a-h/templ"
 	"github.com/dustin/go-humanize"
-	errorfamily "github.com/larsartmann/go-error-family"
 	"github.com/larsartmann/go-datastar/static"
+	errorfamily "github.com/larsartmann/go-error-family"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/starfederation/datastar-go/datastar"
 )
