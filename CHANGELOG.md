@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **EMEET Nova 4K recognized (`328f:00af` / `328f:00eb`)**: the fixed-lens EMEET Nova 4K resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET Nova recognized (`328f:0078` / `328f:2015`)**: the fixed-lens EMEET Nova resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET S600 recognized (`328f:0050` / `328f:006e` / `328f:00ad` / `328f:00d2` / `328f:00e6`)**: the fixed-lens EMEET S600 resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
 - **EMEET S800 recognized (`328f:009b`)**: the fixed-lens EMEET S800 resolves by model name in the fixed-UVC family instead of being reported as an unknown EMEET device; README and docs device tables list it.
