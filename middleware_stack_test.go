@@ -130,14 +130,13 @@ func TestMiddlewareStack_SecurityHeadersExact(t *testing.T) {
 			}
 
 			// The stack must add no header beyond the four pinned security
-			// headers and its own X-Request-ID. Date and Content-Length are
-			// transport-owned and would be set by the real net/http server,
-			// which httptest.ResponseRecorder does not emulate.
+			// headers and its own X-Request-ID. Content-Type, Date, and
+			// Content-Length are transport-owned: the real net/http server sets
+			// them (and Go 1.27's httptest.ResponseRecorder emulates Content-Type
+			// sniffing on Write), so they do not originate in the stack.
 			for name := range headerNames(rec.Header()) {
-				t.Logf("DEBUG header: %q", name)
-
 				switch name {
-				case "X-Request-ID", "Date", "Content-Length",
+				case "X-Request-Id", "Content-Type", "Date", "Content-Length",
 					"X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Content-Security-Policy":
 					continue
 				}
