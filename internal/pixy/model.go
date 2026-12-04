@@ -55,6 +55,7 @@ const (
 	ProductIDC970    USBProductID = 0x002d // HD Webcam C970 (3 probes)
 	ProductIDC970L   USBProductID = 0x0034 // eMeet HD Webcam C970L (10 probes, linux-hardware.org 2026-12-04)
 	ProductIDS600L   USBProductID = 0x00ef // EMEET SmartCam S600L (rakhbari/emeet-control)
+	ProductIDS800    USBProductID = 0x009b // EMEET SmartCam S800 (2 probes, linux-hardware.org 2026-12-04)
 )
 
 // Family classifies what emeet-pixyd can do with a device line.
@@ -106,6 +107,7 @@ var fixedUVCProfiles = map[USBProductID]DeviceProfile{
 	ProductIDC970:    {Model: "EMEET C970", Family: FamilyFixedUVC},
 	ProductIDC970L:   {Model: "EMEET C970L", Family: FamilyFixedUVC},
 	ProductIDS600L:   {Model: "EMEET S600L", Family: FamilyFixedUVC},
+	ProductIDS800:    {Model: "EMEET S800", Family: FamilyFixedUVC},
 }
 
 // ModelFromProductID maps a parsed USB product ID to its Model. The second
