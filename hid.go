@@ -189,7 +189,7 @@ func (h *hidrawDevice) SendRecv(
 			"hid.recv_write",
 			"write hidraw %s",
 			h.path,
-		)
+		).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
 	}
 
 	if written == 0 {

@@ -21,6 +21,7 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	"github.com/coreos/go-systemd/v22/daemon"
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/httputil"
 )
 
 // Build info, overridden via -ldflags.
@@ -95,6 +96,14 @@ type Daemon struct {
 	broadcaster *Broadcaster
 
 	deps Dependencies
+
+	// mwStack is the validated HTTP middleware stack built once in NewDaemon
+	// and applied to the web mux in newHTTPServer. It stays nil for daemons
+	// constructed directly (tests); httpMiddlewareStack builds one lazily
+	// then, where a validation failure is a programming error (the stack's
+	// inputs are the fixed securityHeadersConfig), so it panics instead of
+	// discarding the error.
+	mwStack *httputil.MiddlewareStack
 }
 
 const hidCircuitBreakerThreshold = 3
@@ -142,6 +151,16 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	d.deps.centerCamera = d.centerCamera
 	d.deps.v4l2Set = d.v4l2Set
 	d.deps.parsePTZ = d.parsePTZValues
+
+	// Build the HTTP middleware stack at construction: a broken chain is a
+	// programming error, so it must fail startup via this error path — before
+	// any listener binds and before READY=1 — not at first request.
+	stack, stackErr := newHTTPMiddlewareStack(slog.Default())
+	if stackErr != nil {
+		return nil, errorfamily.Wrap(stackErr, errorfamily.Classify(stackErr), "daemon.middleware_stack", "build middleware stack")
+	}
+	d.mwStack = stack
+
 	// Persisted state wins on subsequent restarts; env-configured defaults apply
 	// only on first run (no valid state file present). This way EMEET_PIXYD_AUTO
 	// and EMEET_PIXYD_DEFAULT_AUDIO seed initial state, then the daemon takes over.
@@ -202,15 +221,31 @@ func sdNotify(state string) {
 	}
 }
 
+// httpMiddlewareStack returns the daemon's validated middleware stack,
+// building one lazily for daemons constructed outside NewDaemon (tests).
+// newHTTPMiddlewareStack already validates, and the stack's inputs (the fixed
+// securityHeadersConfig) are compile-time constants, so a build error here is
+// a programming error that cannot be returned: it panics, never discarded.
+func (d *Daemon) httpMiddlewareStack() *httputil.MiddlewareStack {
+	if d.mwStack != nil {
+		return d.mwStack
+	}
+
+	stack, err := newHTTPMiddlewareStack(slog.Default())
+	if err != nil {
+		panic(err)
+	}
+
+	return stack
+}
+
 func (d *Daemon) newHTTPServer() *http.Server {
 	webSrv := &webServer{daemon: d}
 	mux := newWebMux(webSrv)
 
 	return &http.Server{
-		Addr: d.config.WebAddr,
-		Handler: chain(
-			securityHeaderMiddleware, loggingMiddleware, requestIDMW,
-		)(mux),
+		Addr:              d.config.WebAddr,
+		Handler:           d.httpMiddlewareStack().Build(mux),
 		ReadHeaderTimeout: httpReadHeaderTimeout,
 		ReadTimeout:       httpReadTimeout,
 		WriteTimeout:      httpWriteTimeoutDisabled,
