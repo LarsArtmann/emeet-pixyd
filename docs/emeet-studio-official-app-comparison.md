@@ -73,7 +73,8 @@ classes exist): `EmeetPixy`, `EmeetPixy2K`, `EmeetPixyDual`, `EmeetPiko`,
   No hidden fourth model.
 
 **emeet-pixyd's side of this matrix (2026-09-28):** only the PIXY family gets vendor HID
-control (`00c0`, `0118`, plus runtime opt-ins via `EMEET_PIXYD_EXTRA_PRODUCT_IDS`). The
+control (`00c0`, `0118`, `0101` Piko Dual per the matrix above and #26 — not yet
+hardware-verified, plus runtime opt-ins via `EMEET_PIXYD_EXTRA_PRODUCT_IDS`). The
 fixed-lens UVC lineup above (C960 variants, C950, C970, S600L) is *recognized* — probed by
 PID, named in logs and `device` output — but never controlled and granted no udev rules,
 because the standard kernel UVC driver already drives it completely and it has no PIXY-class

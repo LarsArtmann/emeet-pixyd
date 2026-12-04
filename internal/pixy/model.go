@@ -14,6 +14,11 @@ const (
 
 	// Model2K is the PIXY 2K variant (USB product ID 0x0118, issue #6).
 	Model2K Model = "PIXY 2K"
+
+	// ModelPikoDual is the EMEET Piko Dual (USB product ID 0x0101, issue #26).
+	// Classified as PIXY-family from the official EMEET STUDIO device matrix;
+	// not yet hardware-verified (ADR 2026-12-04_piko-dual-pixy-family-classification).
+	ModelPikoDual Model = "Piko Dual"
 )
 
 // USBProductID is the idProduct half of a USB device identity
@@ -22,11 +27,14 @@ const (
 // interchangeable at a call site, and the compiler now rejects a swap.
 type USBProductID int64
 
-// USB product IDs of the supported PIXY models. Both expose the same HID
-// control interface and V4L2 controls.
+// USB product IDs of the supported PIXY models. All three expose the same HID
+// control interface and V4L2 controls: PIXY and PIXY 2K are hardware-verified,
+// Piko Dual is classified from the official app's device matrix (hardware
+// verification pending, see ModelPikoDual).
 const (
 	ProductIDOriginal USBProductID = 0x00c0
 	ProductID2K       USBProductID = 0x0118
+	ProductIDPikoDual USBProductID = 0x0101
 )
 
 // USB product IDs of recognized fixed-lens EMEET webcams. Sourced from
@@ -69,6 +77,7 @@ type DeviceProfile struct {
 var pixyFamilyProfiles = map[USBProductID]DeviceProfile{
 	ProductIDOriginal: {Model: ModelOriginal, Family: FamilyPIXY},
 	ProductID2K:       {Model: Model2K, Family: FamilyPIXY},
+	ProductIDPikoDual: {Model: ModelPikoDual, Family: FamilyPIXY},
 }
 
 // fixedUVCProfiles are recognized fixed-lens EMEET webcams.

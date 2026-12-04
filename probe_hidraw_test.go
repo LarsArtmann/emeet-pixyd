@@ -61,6 +61,30 @@ func TestProbeHidraw_PIXY2KFound(t *testing.T) {
 	}
 }
 
+func TestProbeHidraw_PikoDualFound(t *testing.T) {
+	t.Parallel()
+
+	// EMEET Piko Dual (328f:0101) is classified as PIXY-family (issue #26).
+	root := t.TempDir()
+	createFakeHidraw(t, root, []fakeHidrawDev{
+		{
+			name:    "hidraw9",
+			hidID:   "0003:0000328F:00000101",
+			hidName: "EMEET EMEET Piko Dual", //nolint:dupword // literal hardware-reported HID_NAME
+		},
+	})
+
+	result, model := probeHidraw(root, nil)
+
+	if result != "/dev/hidraw9" {
+		t.Errorf("expected /dev/hidraw9, got %s", result)
+	}
+
+	if model != pixy.ModelPikoDual {
+		t.Errorf("model = %q, want %q", model, pixy.ModelPikoDual)
+	}
+}
+
 func TestProbeHidraw_NoPIXY(t *testing.T) {
 	t.Parallel()
 
@@ -188,6 +212,11 @@ func TestHasPixyProduct(t *testing.T) {
 		{
 			"PIXY 2K compact hex",
 			"DEVTYPE=usb_interface\nPRODUCT=328f/118/2004\n",
+			true,
+		},
+		{
+			"Piko Dual leading zeros",
+			"DEVTYPE=usb_interface\nPRODUCT=328f/0101/0100\n",
 			true,
 		},
 		{

@@ -16,6 +16,7 @@ func TestModelFromProductID(t *testing.T) {
 	}{
 		{"original", ProductIDOriginal, ModelOriginal, true},
 		{"2K", ProductID2K, Model2K, true},
+		{"Piko Dual", ProductIDPikoDual, ModelPikoDual, true},
 		{"fixed C960 is not a supported model", ProductIDC960, "", false},
 		{"unknown", 0x1234, "", false},
 	}
@@ -54,6 +55,12 @@ func TestResolveProductID(t *testing.T) {
 			product:   ProductIDOriginal,
 			extra:     []USBProductID{ProductIDOriginal},
 			want:      DeviceProfile{Model: ModelOriginal, Family: FamilyPIXY},
+			wantKnown: true,
+		},
+		{
+			name:      "Piko Dual is PIXY-family",
+			product:   ProductIDPikoDual,
+			want:      DeviceProfile{Model: ModelPikoDual, Family: FamilyPIXY},
 			wantKnown: true,
 		},
 		{

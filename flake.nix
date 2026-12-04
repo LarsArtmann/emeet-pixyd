@@ -272,11 +272,11 @@
                 defaults.shutdown()
                 machine.start()
 
-                with subtest("udev rules cover both PIXY product IDs"):
+                with subtest("udev rules cover all three PIXY-family product IDs"):
                     rules = machine.succeed("cat /etc/udev/rules.d/*.rules")
-                    assert 'ATTRS{idProduct}=="00c0|0118"' in rules, \
-                        "udev rules missing the 00c0|0118 alternation (issue #6)"
-                    assert rules.count('ATTRS{idProduct}=="00c0|0118"') == 2, \
+                    assert 'ATTRS{idProduct}=="00c0|0118|0101"' in rules, \
+                        "udev rules missing the 00c0|0118|0101 alternation (issues #6, #26)"
+                    assert rules.count('ATTRS{idProduct}=="00c0|0118|0101"') == 2, \
                         "expected one hidraw and one video4linux rule"
 
                 with subtest("state dir tmpfiles rule present"):
