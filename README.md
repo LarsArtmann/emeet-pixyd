@@ -78,6 +78,7 @@ Skip this daemon if:
 | EMEET S600L                | `328f:00ef`                             | Recognized — fixed UVC camera                                                                                                 |
 | EMEET C960 4K              | `328f:0093` / `328f:00b6` / `328f:00ec` | Recognized — fixed UVC camera                                                                                                 |
 | EMEET C960 AF              | `328f:00a7` / `328f:00ed`               | Recognized — fixed UVC camera                                                                                                 |
+| EMEET C950 4K              | `328f:00b4`                             | Recognized — fixed UVC camera                                                                                                 |
 | Other EMEET devices        | `328f:*`                                | Detected as "unknown EMEET device" — the daemon logs the product ID and how to report or opt in                               |
 
 The daemon never sends vendor commands to devices outside the PIXY family: fixed EMEET webcams have no vendor control surface, so there is nothing to automate — and no reason to grant extra device permissions. When a recognized-but-unsupported device is plugged in without a PIXY, the daemon logs one rate-limited hint explaining exactly that, and `emeet-pixyd device` repeats it.
