@@ -1,6 +1,6 @@
 # emeet-pixyd — TODO List
 
-**Updated:** 2026-12-04b (library utilization review follow-up harvested from `docs/planning/2026-12-04_18-05_pareto-library-adoption-follow-up-plan.md`; sources `docs/review/libs/`; new rows #207-#215)
+**Updated:** 2026-12-04 (library utilization review follow-up harvested from `docs/planning/2026-12-04_18-05_pareto-library-adoption-follow-up-plan.md`; sources `docs/review/libs/`; new rows #207-#217)
 
 **Previous:** 2026-12-04 (Piko Dual `328f:0101` registered as PIXY-family on static evidence — GitHub issue #26, ADR `docs/adr/2026-12-04_piko-dual-pixy-family-classification.md`; new row #206 tracks the hardware verification)
 
@@ -88,6 +88,8 @@
 | 213 | ◻ OPEN | Report hygiene: repo-prefix the library-relative citations in all ten reports, align verdict wording in go-datastar.md and go-sse.md with the index, add the next-go-sse-tag trigger (plan M20) | LOW | S | `docs/review/libs/*.md` |
 | 214 | ◻ OPEN | File the seven upstream library feedback items after re-verification (httputil `Unwrap()` + `text/event-stream`, go-datastar `broadcast` deadline, go-htmx missing tag, go-business-rules sub-module tags/version drift, go-etag Range) and link them from the index (plan M22) | LOW | S | `docs/review/libs/index.html` section 05 |
 | 215 | ◻ OPEN | Small cleanups: stale "HTTP + HTMX" label in the 2026-05-03 architecture diagram; `Cache-Control: immutable` for `/static/` on release builds; narrow `ROADMAP.md:67` to heartbeat only; record the go-idempotency/go-business-rules rejections in ROADMAP (plan M21, M23) | LOW | S | `docs/architecture-understanding/2026-05-03_02-38_current.d2:188`; `docs/review/libs/go-etag.md` |
+| 216 | 🚫 BLOCKED (needs hardware or the app's class table) | Hardware-verify the product-line classification of the four app-classified fixed-lens models (C60E 4K, C980 Pro, Nova, Nova 4K): confirm against the vendor app or a device that they have no motor surface | HIGH | S | GitHub issues #45/#46; research note: the vendor app's device type equals the USB PID except `0x1760` which maps to `0x00EF`; `internal/pixy/model.go` fixed-UVC registry |
+| 217 | 🚫 BLOCKED (needs a device owner's `emeet-pixyd device` report) | Drop the "Experimental" label from the Piko Dual (`328f:0101`) and add the Piko (`00c8`) / Piko+ (`00c7`) PIXY-family registrations once a device owner reports `emeet-pixyd device` output (blocked by issue #45); the Piko Dual hardware verification itself stays with #206 — cross-reference it, do not duplicate it | MED | S | README "Supported Devices" + `website/src/content/docs/getting-started/supported-devices.mdx` Experimental labels; issues #45, #206 |
 
 ---
 
