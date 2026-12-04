@@ -43,6 +43,7 @@ func writeJSON(
 	return nil
 }
 
+//nolint:gochecknoglobals // the four headers the hand-rolled middleware set before httputil, unchanged
 var securityHeadersConfig = func() httputil.SecurityHeadersConfig {
 	cfg := httputil.DefaultSecurityHeadersConfig()
 	cfg.ReferrerPolicy = "no-referrer"
@@ -55,7 +56,9 @@ var securityHeadersConfig = func() httputil.SecurityHeadersConfig {
 
 // newHTTPMiddlewareStack builds the named replacement for the hand-rolled
 // chain above; the first entry is the outermost wrapper.
-func newHTTPMiddlewareStack(logger *slog.Logger) (*httputil.MiddlewareStack, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
+func newHTTPMiddlewareStack(
+	logger *slog.Logger,
+) (*httputil.MiddlewareStack, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	if err := securityHeadersConfig.Validate(); err != nil {
 		return nil, errorfamily.Wrapf(
 			err,

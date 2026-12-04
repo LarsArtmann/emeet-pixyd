@@ -68,7 +68,10 @@ func headerNames(h http.Header) map[string]struct{} {
 
 // serveCapturingPanic serves req through h inside a recovering wrapper,
 // returning the recorder and any panic value that escapes h.
-func serveCapturingPanic(h http.Handler, req *http.Request) (rec *httptest.ResponseRecorder, recovered any) {
+func serveCapturingPanic(
+	h http.Handler,
+	req *http.Request,
+) (rec *httptest.ResponseRecorder, recovered any) {
 	defer func() {
 		if r := recover(); r != nil {
 			recovered = r
@@ -155,7 +158,12 @@ func TestMiddlewareStack_RequestIDEcho(t *testing.T) {
 	t.Run("echoes incoming id", func(t *testing.T) {
 		t.Parallel()
 
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/status",
+			nil,
+		)
 		req.Header.Set("X-Request-ID", "abc-123")
 
 		rec := httptest.NewRecorder()
@@ -172,12 +180,22 @@ func TestMiddlewareStack_RequestIDEcho(t *testing.T) {
 		// The httputil default generator combines a timestamp, an atomic
 		// monotonic counter, and a random tail, so back-to-back requests get
 		// distinct IDs without any sleeping.
-		firstReq := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
+		firstReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/status",
+			nil,
+		)
 
 		first := httptest.NewRecorder()
 		stacked.ServeHTTP(first, firstReq)
 
-		secondReq := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
+		secondReq := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/status",
+			nil,
+		)
 
 		second := httptest.NewRecorder()
 		stacked.ServeHTTP(second, secondReq)
@@ -202,11 +220,20 @@ func TestMiddlewareStack_Recovery(t *testing.T) {
 		t.Parallel()
 
 		var buf bytes.Buffer
-		stacked := newStackHandler(t, slog.New(slog.NewTextHandler(&buf, nil)), http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-			panic(errors.New("boom"))
-		}))
+		stacked := newStackHandler(
+			t,
+			slog.New(slog.NewTextHandler(&buf, nil)),
+			http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+				panic(errors.New("boom"))
+			}),
+		)
 
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/track", nil)
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodPost,
+			"/api/track",
+			nil,
+		)
 		rec := httptest.NewRecorder()
 		stacked.ServeHTTP(rec, req)
 
@@ -227,11 +254,20 @@ func TestMiddlewareStack_Recovery(t *testing.T) {
 		t.Parallel()
 
 		var buf bytes.Buffer
-		stacked := newStackHandler(t, slog.New(slog.NewTextHandler(&buf, nil)), http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-			panic(http.ErrAbortHandler)
-		}))
+		stacked := newStackHandler(
+			t,
+			slog.New(slog.NewTextHandler(&buf, nil)),
+			http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+				panic(http.ErrAbortHandler)
+			}),
+		)
 
-		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/status", nil)
+		req := httptest.NewRequestWithContext(
+			context.Background(),
+			http.MethodGet,
+			"/api/status",
+			nil,
+		)
 
 		rec, recovered := serveCapturingPanic(stacked, req)
 
@@ -269,7 +305,9 @@ func TestMiddlewareStack_ValidateRejectsRecoveryNotOutermost(t *testing.T) {
 		}
 
 		if err := stack.Validate(); err == nil {
-			t.Error("Validate() = nil error, want rejection when recovery is not the outermost middleware")
+			t.Error(
+				"Validate() = nil error, want rejection when recovery is not the outermost middleware",
+			)
 		}
 	})
 

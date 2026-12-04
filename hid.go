@@ -16,8 +16,11 @@ import (
 
 var (
 	errNoHIDResponse   error = errorfamily.NewTransient("hid.no_response", "no HID response")
-	errUnrecognizedHID error = errorfamily.NewTransient("hid.response_unrecognized", "unrecognized HID response")
-	errHIDWriteZero    error = errorfamily.NewTransient("hid.write_zero", "wrote 0 bytes")
+	errUnrecognizedHID error = errorfamily.NewTransient(
+		"hid.response_unrecognized",
+		"unrecognized HID response",
+	)
+	errHIDWriteZero error = errorfamily.NewTransient("hid.write_zero", "wrote 0 bytes")
 )
 
 // HIDDevice abstracts HID communication for testability.
@@ -124,19 +127,24 @@ func (h *hidrawDevice) Send(
 
 	hidFile, err := os.OpenFile(h.path, os.O_WRONLY, 0)
 	if err != nil {
-		return errorfamily.Wrapf(err, errorfamily.Classify(err), "hid.send_open", "hidSend open %s", h.path).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
+		return errorfamily.Wrapf(err, errorfamily.Classify(err), "hid.send_open", "hidSend open %s", h.path).
+			WithContext("device", h.String()).
+			WithContext("report_head", hidReportHead(report))
 	}
 
 	defer func() {
 		cerr := hidFile.Close()
 		if cerr != nil && err == nil {
-			err = errorfamily.Wrap(cerr, errorfamily.Classify(cerr), "hid.send_close", "hidSend close").WithContext("device", h.String())
+			err = errorfamily.Wrap(cerr, errorfamily.Classify(cerr), "hid.send_close", "hidSend close").
+				WithContext("device", h.String())
 		}
 	}()
 
 	_, err = hidFile.Write(buf)
 	if err != nil {
-		return errorfamily.Wrapf(err, errorfamily.Classify(err), "hid.send_write", "hidSend write %s", h.path).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
+		return errorfamily.Wrapf(err, errorfamily.Classify(err), "hid.send_write", "hidSend write %s", h.path).
+			WithContext("device", h.String()).
+			WithContext("report_head", hidReportHead(report))
 	}
 
 	return nil
@@ -160,7 +168,9 @@ func (h *hidrawDevice) SendRecv(
 
 	hidFile, openErr := os.OpenFile(h.path, os.O_RDWR, 0)
 	if openErr != nil {
-		return nil, errorfamily.Wrapf(openErr, errorfamily.Classify(openErr), "hid.recv_open", "open hidraw %s", h.path).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
+		return nil, errorfamily.Wrapf(openErr, errorfamily.Classify(openErr), "hid.recv_open", "open hidraw %s", h.path).
+			WithContext("device", h.String()).
+			WithContext("report_head", hidReportHead(report))
 	}
 
 	defer func() {
@@ -193,7 +203,9 @@ func (h *hidrawDevice) SendRecv(
 	}
 
 	if written == 0 {
-		return nil, errorfamily.WrapTransientf(errHIDWriteZero, "hid.recv_write_zero", "write hidraw %s", h.path).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
+		return nil, errorfamily.WrapTransientf(errHIDWriteZero, "hid.recv_write_zero", "write hidraw %s", h.path).
+			WithContext("device", h.String()).
+			WithContext("report_head", hidReportHead(report))
 	}
 
 	type readResult struct {
@@ -344,7 +356,9 @@ func queryHIDState[T any](
 	}
 
 	if resp == nil {
-		return zero, errorfamily.WrapTransientf(errNoHIDResponse, "hid.query_no_response", "queryHIDState dev=%s", dev).WithContext("device", dev.String()).WithContext("report_head", hidReportHead(payload))
+		return zero, errorfamily.WrapTransientf(errNoHIDResponse, "hid.query_no_response", "queryHIDState dev=%s", dev).
+			WithContext("device", dev.String()).
+			WithContext("report_head", hidReportHead(payload))
 	}
 
 	parsed := parseHIDResponse(resp)

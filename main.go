@@ -125,7 +125,12 @@ const (
 func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	err := cfg.Validate()
 	if err != nil {
-		return nil, errorfamily.Wrap(err, errorfamily.Classify(err), "daemon.validate_config", "validate config")
+		return nil, errorfamily.Wrap(
+			err,
+			errorfamily.Classify(err),
+			"daemon.validate_config",
+			"validate config",
+		)
 	}
 
 	d := &Daemon{
@@ -157,7 +162,12 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	// any listener binds and before READY=1 — not at first request.
 	stack, stackErr := newHTTPMiddlewareStack(slog.Default())
 	if stackErr != nil {
-		return nil, errorfamily.Wrap(stackErr, errorfamily.Classify(stackErr), "daemon.middleware_stack", "build middleware stack")
+		return nil, errorfamily.Wrap(
+			stackErr,
+			errorfamily.Classify(stackErr),
+			"daemon.middleware_stack",
+			"build middleware stack",
+		)
 	}
 	d.mwStack = stack
 
@@ -358,7 +368,10 @@ func (d *Daemon) handleShutdown(cancel context.CancelFunc, httpSrv *http.Server)
 	d.mu.Unlock()
 	cancel()
 
-	if removeErr := os.Remove(d.config.SocketPath()); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+	if removeErr := os.Remove(
+		d.config.SocketPath(),
+	); removeErr != nil &&
+		!errors.Is(removeErr, fs.ErrNotExist) {
 		slog.Debug("stale socket removal on shutdown failed", "err", removeErr)
 	}
 
@@ -396,7 +409,10 @@ func (d *Daemon) eventLoop(
 				continue
 			}
 
-			d.handleShutdown(cancel, httpSrv) //nolint:contextcheck // shutdown cancels the parent context
+			d.handleShutdown(
+				cancel,
+				httpSrv,
+			) //nolint:contextcheck // shutdown cancels the parent context
 
 			return
 		case <-ueventCh:
