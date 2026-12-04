@@ -1,6 +1,7 @@
 package pixy
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -79,198 +80,6 @@ func TestResolveProductID(t *testing.T) {
 			wantKnown: true,
 		},
 		{
-			name:      "fixed C960",
-			product:   ProductIDC960,
-			want:      DeviceProfile{Model: "EMEET C960", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 older enumeration",
-			product:   ProductIDC960Old,
-			want:      DeviceProfile{Model: "EMEET C960", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 2K",
-			product:   ProductIDC9602K,
-			want:      DeviceProfile{Model: "EMEET C960 2K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 4K",
-			product:   ProductIDC9604K,
-			want:      DeviceProfile{Model: "EMEET C960 4K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 4K second enumeration",
-			product:   ProductIDC9604KB,
-			want:      DeviceProfile{Model: "EMEET C960 4K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 4K third enumeration",
-			product:   ProductIDC9604KC,
-			want:      DeviceProfile{Model: "EMEET C960 4K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 AF",
-			product:   ProductIDC960AF,
-			want:      DeviceProfile{Model: "EMEET C960 AF", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C960 AF second enumeration",
-			product:   ProductIDC960AFB,
-			want:      DeviceProfile{Model: "EMEET C960 AF", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C950 4K",
-			product:   ProductIDC9504K,
-			want:      DeviceProfile{Model: "EMEET C950 4K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C965",
-			product:   ProductIDC965,
-			want:      DeviceProfile{Model: "EMEET C965", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C970L",
-			product:   ProductIDC970L,
-			want:      DeviceProfile{Model: "EMEET C970L", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S800",
-			product:   ProductIDS800,
-			want:      DeviceProfile{Model: "EMEET S800", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S600",
-			product:   ProductIDS600,
-			want:      DeviceProfile{Model: "EMEET S600", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S600 second enumeration",
-			product:   ProductIDS600B,
-			want:      DeviceProfile{Model: "EMEET S600", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S600 third enumeration",
-			product:   ProductIDS600C,
-			want:      DeviceProfile{Model: "EMEET S600", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S600 fourth enumeration",
-			product:   ProductIDS600D,
-			want:      DeviceProfile{Model: "EMEET S600", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S600 fifth enumeration",
-			product:   ProductIDS600E,
-			want:      DeviceProfile{Model: "EMEET S600", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed Nova",
-			product:   ProductIDNova,
-			want:      DeviceProfile{Model: "EMEET Nova", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed Nova older enumeration",
-			product:   ProductIDNovaOld,
-			want:      DeviceProfile{Model: "EMEET Nova", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C980 Pro",
-			product:   ProductIDC980Pro,
-			want:      DeviceProfile{Model: ModelC980Pro, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C980 Pro 4K",
-			product:   ProductIDC980Pro4K,
-			want:      DeviceProfile{Model: ModelC980Pro, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C980 Pro older enumeration",
-			product:   ProductIDC980ProOld,
-			want:      DeviceProfile{Model: ModelC980Pro, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed Nova 4K",
-			product:   ProductIDNova4K,
-			want:      DeviceProfile{Model: "EMEET Nova 4K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed Nova 4K second enumeration",
-			product:   ProductIDNova4KB,
-			want:      DeviceProfile{Model: "EMEET Nova 4K", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C60E 4K",
-			product:   ProductIDC60E4K,
-			want:      DeviceProfile{Model: ModelC60E4K, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C60E 4K second enumeration",
-			product:   ProductIDC60E4KB,
-			want:      DeviceProfile{Model: ModelC60E4K, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C60E 4K third enumeration",
-			product:   ProductIDC60E4KC,
-			want:      DeviceProfile{Model: ModelC60E4K, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C950",
-			product:   ProductIDC950,
-			want:      DeviceProfile{Model: ModelC950, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C950 second enumeration",
-			product:   ProductIDC950B,
-			want:      DeviceProfile{Model: ModelC950, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C950 third enumeration",
-			product:   ProductIDC950Old,
-			want:      DeviceProfile{Model: ModelC950, Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed C970",
-			product:   ProductIDC970,
-			want:      DeviceProfile{Model: "EMEET C970", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
-			name:      "fixed S600L",
-			product:   ProductIDS600L,
-			want:      DeviceProfile{Model: "EMEET S600L", Family: FamilyFixedUVC},
-			wantKnown: true,
-		},
-		{
 			name:      "unknown PID",
 			product:   0x0abc,
 			wantKnown: false,
@@ -316,9 +125,9 @@ func TestProductIDs(t *testing.T) {
 			name:   "fixed-UVC family",
 			family: FamilyFixedUVC,
 			want: []USBProductID{
-				0x002c, 0x002d, 0x0034, 0x003c, 0x003f, 0x0050, 0x006e, 0x0073, 0x0078, 0x007c, 0x0093, 0x009b,
-				0x00a5, 0x00a7, 0x00ad, 0x00af, 0x00b3, 0x00b4, 0x00b6, 0x00b7, 0x00ba, 0x00d2, 0x00e5, 0x00e6,
-				0x00eb, 0x00ec, 0x00ed, 0x00ef, 0x00f3, 0x1912, 0x2013, 0x2015,
+				0x002c, 0x002d, 0x0034, 0x003c, 0x003f, 0x0050, 0x006d, 0x006e, 0x0073, 0x0078, 0x007c, 0x008b,
+				0x0093, 0x009b, 0x00a5, 0x00a7, 0x00ad, 0x00af, 0x00b3, 0x00b4, 0x00b6, 0x00b7, 0x00ba, 0x00d2,
+				0x00e2, 0x00e5, 0x00e6, 0x00eb, 0x00ec, 0x00ed, 0x00ef, 0x00f3, 0x0121, 0x1912, 0x2013, 0x2015,
 			},
 		},
 		{
@@ -364,4 +173,21 @@ func TestUnsupportedDeviceHint(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestResolveProductID_FixedUVCRegistry(t *testing.T) {
+	t.Parallel()
+
+	for id, want := range fixedUVCProfiles {
+		t.Run(fmt.Sprintf("0x%04x", id), func(t *testing.T) {
+			t.Parallel()
+
+			got, ok := ResolveProductID(id, nil)
+			if !ok || got != want {
+				t.Errorf("ResolveProductID(0x%04x, nil) = %+v, %v; want %+v, true; "+
+					"edit fixedUVCProfiles or the ResolveProductID lookup so every registered "+
+					"fixed-UVC product ID resolves to its profile", id, got, ok, want)
+			}
+		})
+	}
 }

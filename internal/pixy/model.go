@@ -23,6 +23,9 @@ const (
 	// ModelS600 is the fixed-lens EMEET SmartCam S600.
 	ModelS600 Model = "EMEET S600"
 
+	// ModelC960 is the EMEET C960.
+	ModelC960 Model = "EMEET C960"
+
 	// ModelC950 is the EMEET C950.
 	ModelC950 Model = "EMEET C950"
 
@@ -55,6 +58,10 @@ const (
 const (
 	ProductIDC960       USBProductID = 0x003f // HD Webcam eMeet C960 (31 probes)
 	ProductIDC960Old    USBProductID = 0x2013 // HD Webcam eMeet C960, older enumeration (33 probes)
+	ProductIDC960B      USBProductID = 0x006d // HD Webcam eMeet C960, third enumeration (63 probes, linux-hardware.org 2026-12-04)
+	ProductIDC960C      USBProductID = 0x008b // HD Webcam C960, fourth enumeration (1 probe)
+	ProductIDC960D      USBProductID = 0x00e2 // EMEET SmartCam C960, fifth enumeration (1 probe)
+	ProductIDC960E      USBProductID = 0x0121 // EMEET SmartCam C960, sixth enumeration (1 probe)
 	ProductIDC9602K     USBProductID = 0x007c // EMEET SmartCam C960 2K (5 probes)
 	ProductIDC9604K     USBProductID = 0x0093 // EMEET SmartCam C960 4K (7 probes, linux-hardware.org 2026-12-04)
 	ProductIDC9604KB    USBProductID = 0x00b6 // EMEET SmartCam C960 4K, second enumeration (5 probes)
@@ -122,8 +129,12 @@ var pixyFamilyProfiles = map[USBProductID]DeviceProfile{
 //
 //nolint:gochecknoglobals // static device registry
 var fixedUVCProfiles = map[USBProductID]DeviceProfile{
-	ProductIDC960:       {Model: "EMEET C960", Family: FamilyFixedUVC},
-	ProductIDC960Old:    {Model: "EMEET C960", Family: FamilyFixedUVC},
+	ProductIDC960:       {Model: ModelC960, Family: FamilyFixedUVC},
+	ProductIDC960Old:    {Model: ModelC960, Family: FamilyFixedUVC},
+	ProductIDC960B:      {Model: ModelC960, Family: FamilyFixedUVC},
+	ProductIDC960C:      {Model: ModelC960, Family: FamilyFixedUVC},
+	ProductIDC960D:      {Model: ModelC960, Family: FamilyFixedUVC},
+	ProductIDC960E:      {Model: ModelC960, Family: FamilyFixedUVC},
 	ProductIDC9602K:     {Model: "EMEET C960 2K", Family: FamilyFixedUVC},
 	ProductIDC9604K:     {Model: "EMEET C960 4K", Family: FamilyFixedUVC},
 	ProductIDC9604KB:    {Model: "EMEET C960 4K", Family: FamilyFixedUVC},
