@@ -46,7 +46,9 @@ func okBodyHandler() http.HandlerFunc {
 func newStackHandler(t *testing.T, logger *slog.Logger, next http.Handler) http.Handler {
 	t.Helper()
 
-	//nolint:typecheck // newHTTPMiddlewareStack is defined in http.go; golangci-lint type-checks a lone file arg standalone
+	// newHTTPMiddlewareStack is defined in http.go. Linting this file alone
+	// makes golangci-lint type-check it standalone and report the call below
+	// as "undefined", even though whole-package vet, tests, and lint all pass.
 	stack, err := newHTTPMiddlewareStack(logger)
 	if err != nil {
 		t.Fatalf("newHTTPMiddlewareStack() error = %v", err)
