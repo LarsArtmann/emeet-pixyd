@@ -13,6 +13,7 @@ import (
 	"time"
 
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
 func TestDefaultState(t *testing.T) {
@@ -283,17 +284,9 @@ func TestConfigValidate_ClassificationUnchangedByCompose(t *testing.T) {
 		t.Fatal("Validate() = nil, want ErrWebAddrEmpty")
 	}
 
-	if got, want := errorfamily.Classify(composed), errorfamily.Classify(single); got != want {
-		t.Errorf("Classify(Validate()) = %v, want %v", got, want)
-	}
-
-	if got, want := errorfamily.ExitCode(composed), errorfamily.ExitCode(single); got != want {
-		t.Errorf("ExitCode(Validate()) = %d, want %d", got, want)
-	}
-
-	if got, want := errorfamily.Code(composed), errorfamily.Code(single); got != want {
-		t.Errorf("Code(Validate()) = %q, want %q", got, want)
-	}
+	errorfamilytest.AssertFamily(t, composed, errorfamily.Classify(single))
+	errorfamilytest.AssertExitCode(t, composed, errorfamily.ExitCode(single))
+	errorfamilytest.AssertCode(t, composed, errorfamily.Code(single))
 }
 
 func TestConfigFromEnv_DefaultsWhenUnset(t *testing.T) {

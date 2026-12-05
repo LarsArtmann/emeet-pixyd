@@ -181,6 +181,51 @@ func meanFrameLuma(t *testing.T, videoDev string) (float64, error) {
 	return luma(img), nil
 }
 
+func lumaProbe(t *testing.T, d *Daemon, videoDev string) func(string) float64 {
+	t.Helper()
+
+	return func(step string) float64 {
+		t.Helper()
+
+		luma, ok := captureLuma(t, videoDev, step)
+		if ok {
+			t.Logf("[%-34s] frame: mean luma=%.1f believed=%s", step, luma, readCameraState(d))
+		}
+
+		return luma
+	}
+}
+
+func lumaProbeWithTilt(t *testing.T, d *Daemon, videoDev string) func(string) float64 {
+	t.Helper()
+
+	return func(step string) float64 {
+		t.Helper()
+
+		luma, ok := captureLuma(t, videoDev, step)
+		if ok {
+			values := d.deps.parsePTZ(t.Context(), videoDev)
+			tilt, _ := values.Get(pixy.AxisTilt)
+			t.Logf("[%-34s] frame: mean luma=%.1f tilt=%d believed=%s", step, luma, tilt, readCameraState(d))
+		}
+
+		return luma
+	}
+}
+
+func captureLuma(t *testing.T, videoDev, step string) (float64, bool) {
+	t.Helper()
+
+	luma, err := meanFrameLuma(t, videoDev)
+	if err != nil {
+		t.Logf("[%-34s] frame: capture failed: %v", step, err)
+
+		return -1, false
+	}
+
+	return luma, true
+}
+
 // errNoJPEGFrame marks a capture that produced no decodable frame.
 var errNoJPEGFrame error = errorfamily.NewTransient("test.no_jpeg_frame", "no JPEG frame in capture")
 
@@ -213,22 +258,7 @@ func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
 
-	frameLuma := func(step string) float64 {
-		t.Helper()
-
-		luma, err := meanFrameLuma(t, probeResult.VideoDev)
-		if err != nil {
-			t.Logf("[%-34s] frame: capture failed: %v", step, err)
-
-			return -1
-		}
-
-		values := d.deps.parsePTZ(t.Context(), probeResult.VideoDev)
-		tilt, _ := values.Get(pixy.AxisTilt)
-		t.Logf("[%-34s] frame: mean luma=%.1f tilt=%d believed=%s", step, luma, tilt, readCameraState(d))
-
-		return luma
-	}
+	frameLuma := lumaProbeWithTilt(t, d, probeResult.VideoDev)
 
 	// Sanity: camera open and the room is lit — otherwise luma verdicts are
 	// meaningless. One retry absorbs state left by whichever hardware test
@@ -342,20 +372,7 @@ func TestIntegration_PrivacyTrapTimingRace(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
 
-	frameLuma := func(step string) float64 {
-		t.Helper()
-
-		luma, err := meanFrameLuma(t, probeResult.VideoDev)
-		if err != nil {
-			t.Logf("[%-34s] frame: capture failed: %v", step, err)
-
-			return -1
-		}
-
-		t.Logf("[%-34s] frame: mean luma=%.1f believed=%s", step, luma, readCameraState(d))
-
-		return luma
-	}
+	frameLuma := lumaProbe(t, d, probeResult.VideoDev)
 
 	runDaemonCommand(t, d, "tilt 0")
 	runDaemonCommand(t, d, "track")
@@ -421,20 +438,7 @@ func TestIntegration_TrapRecoveryMatrix(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
 
-	frameLuma := func(step string) float64 {
-		t.Helper()
-
-		luma, err := meanFrameLuma(t, probeResult.VideoDev)
-		if err != nil {
-			t.Logf("[%-34s] frame: capture failed: %v", step, err)
-
-			return -1
-		}
-
-		t.Logf("[%-34s] frame: mean luma=%.1f believed=%s", step, luma, readCameraState(d))
-
-		return luma
-	}
+	frameLuma := lumaProbe(t, d, probeResult.VideoDev)
 
 	// baseline captures the run's open-lens luma; filled once below, before
 	// the first rearm() call — verdicts are relative to it.
@@ -531,22 +535,7 @@ func TestIntegration_PrivacyTrapBoundaries(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
 
-	frameLuma := func(step string) float64 {
-		t.Helper()
-
-		luma, err := meanFrameLuma(t, probeResult.VideoDev)
-		if err != nil {
-			t.Logf("[%-34s] frame: capture failed: %v", step, err)
-
-			return -1
-		}
-
-		values := d.deps.parsePTZ(t.Context(), probeResult.VideoDev)
-		tilt, _ := values.Get(pixy.AxisTilt)
-		t.Logf("[%-34s] frame: mean luma=%.1f tilt=%d believed=%s", step, luma, tilt, readCameraState(d))
-
-		return luma
-	}
+	frameLuma := lumaProbeWithTilt(t, d, probeResult.VideoDev)
 
 	runDaemonCommand(t, d, "tilt 0")
 	runDaemonCommand(t, d, "track")

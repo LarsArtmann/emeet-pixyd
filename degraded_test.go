@@ -8,7 +8,6 @@ import (
 	"errors"
 	"io"
 	"net"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -59,9 +58,7 @@ func TestDegraded_HealthAndStatusCarryDimension(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
-	webSrv := &webServer{daemon: d}
-	server := httptest.NewServer(newWebMux(webSrv))
-	t.Cleanup(server.Close)
+	server := newTestWebServer(t, d)
 
 	var healthy struct {
 		Degraded bool     `json:"degraded"`
@@ -118,9 +115,7 @@ func TestDegraded_PanelBannerRendered(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
-	webSrv := &webServer{daemon: d}
-	server := httptest.NewServer(newWebMux(webSrv))
-	t.Cleanup(server.Close)
+	server := newTestWebServer(t, d)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()

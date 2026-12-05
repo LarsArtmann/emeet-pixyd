@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -135,40 +136,12 @@ func assertEndpointsReturnNonOK(t *testing.T, serverURL, method string, endpoint
 		t.Run(ep, func(t *testing.T) {
 			t.Parallel()
 
-			var (
-				resp *http.Response
+			var resp *http.Response
 
-				err error
-			)
-
-			if method == "GET" {
-				req, reqErr := http.NewRequestWithContext(
-					context.Background(),
-					http.MethodGet,
-					serverURL+ep,
-					nil,
-				)
-				if reqErr != nil {
-					t.Fatalf("new GET request: %v", reqErr)
-				}
-
-				resp, err = http.DefaultClient.Do(req)
+			if method == http.MethodGet {
+				resp = get(t, serverURL+ep)
 			} else {
-				req, reqErr := http.NewRequestWithContext(
-					context.Background(),
-					http.MethodPost,
-					serverURL+ep,
-					nil,
-				)
-				if reqErr != nil {
-					t.Fatalf("new POST request: %v", reqErr)
-				}
-
-				resp, err = http.DefaultClient.Do(req)
-			}
-
-			if err != nil {
-				t.Fatalf("%s %s: %v", method, ep, err)
+				resp = post(t, serverURL+ep, "", nil)
 			}
 
 			resp.Body.Close()
@@ -295,25 +268,89 @@ func testPTZEndpoint(t *testing.T, path, body string, expectedStatus int) {
 	assertStatusCode(t, resp, expectedStatus)
 }
 
+func newOfflineWebServer(t *testing.T) (*Daemon, *httptest.Server) {
+	t.Helper()
+
+	daemon := newIntegrationDaemon(t)
+
+	return daemon, newTestWebServer(t, daemon)
+}
+
+func newDeviceWebServer(t *testing.T) (*Daemon, *httptest.Server) {
+	t.Helper()
+
+	daemon := newDaemonWithDevice(t)
+
+	return daemon, newTestWebServer(t, daemon)
+}
+
+func getPage(t *testing.T, url string, wantStatus int) string {
+	t.Helper()
+
+	resp := get(t, url)
+
+	assertStatusCode(t, resp, wantStatus)
+
+	return getBody(t, resp)
+}
+
+func postPage(t *testing.T, url string, wantStatus int) string {
+	t.Helper()
+
+	resp := post(t, url, "", nil)
+
+	assertStatusCode(t, resp, wantStatus)
+
+	return getBody(t, resp)
+}
+
+func readAutoMode(d *Daemon) pixy.AutoMode {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	return d.state.AutoMode
+}
+
+type pageExpectation struct {
+	name     string
+	path     string
+	status   int
+	contains []string
+	lacks    []string
+}
+
+func assertPages(t *testing.T, serverURL string, pages []pageExpectation) {
+	t.Helper()
+
+	for _, page := range pages {
+		t.Run(page.name, func(t *testing.T) {
+			t.Parallel()
+
+			body := getPage(t, serverURL+page.path, page.status)
+
+			for _, want := range page.contains {
+				assertContains(t, body, want, page.name)
+			}
+
+			for _, banned := range page.lacks {
+				assertNotContains(t, body, banned, page.name)
+			}
+		})
+	}
+}
+
 func testWebEndpointReturnsOK(t *testing.T, endpoint string) {
 	t.Helper()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
 
-	resp := post(t, server.URL+endpoint, "", nil)
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusOK)
+	_, server := newOfflineWebServer(t)
+	postPage(t, server.URL+endpoint, http.StatusOK)
 }
 
 func testGETEndpoint503(t *testing.T, path string) {
 	t.Helper()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
 
-	resp := get(t, server.URL+path)
-	defer resp.Body.Close()
+	_, server := newOfflineWebServer(t)
 
-	assertStatusCode(t, resp, http.StatusServiceUnavailable)
-	assertResponseContains(t, resp, "no camera device", "503 body")
+	body := getPage(t, server.URL+path, http.StatusServiceUnavailable)
+	assertContains(t, body, "no camera device", "503 body")
 }

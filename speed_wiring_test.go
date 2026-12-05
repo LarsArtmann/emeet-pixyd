@@ -62,11 +62,7 @@ func TestSpeedCommand_PersistsAcrossRestart(t *testing.T) {
 func TestPTZMove_ReassertsConfiguredSpeed(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-
-	var v4l2Calls []v4l2Call
-
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt, withCaptureV4L2(&v4l2Calls))
+	d, sim, calls := newSpeedCaptureDaemon(t)
 
 	if result := d.handleCommand(t.Context(), "speed pan 50"); result.IsError() {
 		t.Fatalf("speed pan 50 failed: %s", result.String())
@@ -92,19 +88,15 @@ func TestPTZMove_ReassertsConfiguredSpeed(t *testing.T) {
 		t.Errorf("simulator pan speed = %v, want 50", got)
 	}
 
-	if len(v4l2Calls) != 1 || v4l2Calls[0].ctrl != "pan_absolute" {
-		t.Errorf("v4l2 calls = %+v, want one pan_absolute set", v4l2Calls)
+	if len((*calls)) != 1 || (*calls)[0].ctrl != "pan_absolute" {
+		t.Errorf("v4l2 calls = %+v, want one pan_absolute set", (*calls))
 	}
 }
 
 func TestPTZMove_NoSpeedPreference_NoHIDReport(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-
-	var v4l2Calls []v4l2Call
-
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt, withCaptureV4L2(&v4l2Calls))
+	d, sim, _ := newSpeedCaptureDaemon(t)
 
 	if result := d.handleCommand(t.Context(), "pan 30"); result.IsError() {
 		t.Fatalf("pan 30 failed: %s", result.String())
@@ -118,11 +110,7 @@ func TestPTZMove_NoSpeedPreference_NoHIDReport(t *testing.T) {
 func TestPresetLoad_ReassertsConfiguredSpeeds(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-
-	var v4l2Calls []v4l2Call
-
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt, withCaptureV4L2(&v4l2Calls))
+	d, sim, calls := newSpeedCaptureDaemon(t)
 
 	d.mu.Lock()
 	d.state.Presets = pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}}
@@ -145,8 +133,8 @@ func TestPresetLoad_ReassertsConfiguredSpeeds(t *testing.T) {
 		}
 	}
 
-	if len(v4l2Calls) != 3 {
-		t.Errorf("v4l2 calls = %d, want 3 (pan/tilt/zoom)", len(v4l2Calls))
+	if len((*calls)) != 3 {
+		t.Errorf("v4l2 calls = %d, want 3 (pan/tilt/zoom)", len((*calls)))
 	}
 }
 
@@ -181,8 +169,7 @@ func TestCenter_ReassertsConfiguredSpeeds(t *testing.T) {
 func TestPresetPush_ReassertsConfiguredSpeedsBeforeMoves(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
 	d.mu.Lock()
 	d.state.Presets = pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}}
@@ -282,35 +269,16 @@ func TestTrackingVariant_PersistedAcrossRestart(t *testing.T) {
 func TestWebPresetPushEndpoint(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}}
-	d.mu.Unlock()
+	setPresets(d, pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}})
 
 	server := newTestWebServer(t, d)
 
-	request, err := http.NewRequestWithContext(
-		t.Context(),
-		http.MethodPost,
-		server.URL+"/api/preset/push/home",
-		nil,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := post(t, server.URL+"/api/preset/push/home", "", nil)
+	defer resp.Body.Close()
 
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", response.StatusCode)
-	}
+	assertStatusCode(t, resp, http.StatusOK)
 
 	wantSaveHead := pixy.V2SetMotorPresetPos.WithIface(pixy.MotorMCUIface).Bytes()
 	reports := sim.SentReports()
@@ -350,11 +318,7 @@ func TestWebPresetChip_RendersConfirmedPush(t *testing.T) {
 func TestLockOrder_V4L2MoveWithHIDCommands(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-
-	var v4l2Calls []v4l2Call
-
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt, withCaptureV4L2(&v4l2Calls))
+	d, sim, _ := newSpeedCaptureDaemon(t)
 
 	// A persisted speed makes every move path nest hidMu under v4l2Mu.
 	if result := d.handleCommand(t.Context(), "speed pan 40"); result.IsError() {

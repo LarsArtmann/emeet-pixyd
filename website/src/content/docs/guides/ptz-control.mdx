@@ -80,7 +80,7 @@ After each PTZ set, a delayed (500ms) hardware readback corrects the cache with 
 
 PTZ position goes through V4L2, but motor **speed** uses the camera's official
 HID motor commands (reverse-engineered from the EMEET STUDIO protocol — see
-[`emeet-pixyd.lars.software` protocol docs](/guides/architecture/)):
+[`emeet-pixyd.lars.software` protocol docs](/architecture/hid-protocol/)):
 
 ```bash
 emeet-pixyd speed pan 45     # axis: pan, tilt, or zoom; value 0–10000

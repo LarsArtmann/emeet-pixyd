@@ -57,6 +57,7 @@ export interface UseCase {
 export const uiIconKeys = [
   "arrow-external",
   "arrow-right",
+  "download",
   "github",
   "menu",
   "close",

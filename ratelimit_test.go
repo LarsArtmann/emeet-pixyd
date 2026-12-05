@@ -8,9 +8,7 @@ import (
 func TestWarnLimiter_FirstCallAllowed(t *testing.T) {
 	t.Parallel()
 
-	current := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
-	limiter := newWarnLimiter(time.Hour)
-	limiter.now = func() time.Time { return current }
+	limiter, _ := newFrozenWarnLimiter(time.Hour)
 
 	if !limiter.allow("/sys/class/video4linux/video0/device/uevent") {
 		t.Fatal("first call for a key must be allowed")
@@ -20,13 +18,11 @@ func TestWarnLimiter_FirstCallAllowed(t *testing.T) {
 func TestWarnLimiter_SecondCallWithinIntervalSuppressed(t *testing.T) {
 	t.Parallel()
 
-	current := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
-	limiter := newWarnLimiter(2 * time.Hour)
-	limiter.now = func() time.Time { return current }
+	limiter, advance := newFrozenWarnLimiter(2 * time.Hour)
 
 	limiter.allow("key")
 
-	current = current.Add(time.Hour)
+	advance(time.Hour)
 
 	if limiter.allow("key") {
 		t.Fatal("call within the interval must be suppressed")
@@ -36,13 +32,11 @@ func TestWarnLimiter_SecondCallWithinIntervalSuppressed(t *testing.T) {
 func TestWarnLimiter_AllowedAgainAfterInterval(t *testing.T) {
 	t.Parallel()
 
-	current := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
-	limiter := newWarnLimiter(time.Hour)
-	limiter.now = func() time.Time { return current }
+	limiter, advance := newFrozenWarnLimiter(time.Hour)
 
 	limiter.allow("key")
 
-	current = current.Add(time.Hour)
+	advance(time.Hour)
 
 	if !limiter.allow("key") {
 		t.Fatal("call after the interval must be allowed again")
@@ -52,9 +46,7 @@ func TestWarnLimiter_AllowedAgainAfterInterval(t *testing.T) {
 func TestWarnLimiter_KeysAreIndependent(t *testing.T) {
 	t.Parallel()
 
-	current := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
-	limiter := newWarnLimiter(time.Hour)
-	limiter.now = func() time.Time { return current }
+	limiter, _ := newFrozenWarnLimiter(time.Hour)
 
 	limiter.allow("video0")
 

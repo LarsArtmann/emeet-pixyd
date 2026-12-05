@@ -185,7 +185,7 @@ nixos: NixOS Module {
 
 # Connections
 user_cli -> socket_server: sends commands
-user_web -> http_handlers: HTTP + HTMX
+user_web -> http_handlers: HTTP + DataStar (SSE)
 linux_kernel -> uevent_listener: kobject uevents
 linux_kernel -> proc_scanner: /proc/*/fd
 linux_kernel -> sysfs_walk: /sys/class/*

@@ -63,12 +63,7 @@ func TestWarnInaccessibleDevices_HintsOnPermissionDenied(t *testing.T) { //nolin
 		t.Skip("running as root — permission bits do not block opens")
 	}
 
-	var buf bytes.Buffer
-
-	prev := slog.Default()
-
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	buf := captureLogs(t)
 
 	locked := filepath.Join(t.TempDir(), "hidraw9")
 	if err := os.WriteFile(locked, nil, 0o000); err != nil {
@@ -96,13 +91,7 @@ func TestWarnInaccessibleDevicesLimited_RateLimitsHotplug(t *testing.T) { //noli
 		t.Skip("running as root — permission bits do not block opens")
 	}
 
-	var buf bytes.Buffer
-
-	prev := slog.Default()
-
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	buf := captureLogs(t)
 
 	locked := filepath.Join(t.TempDir(), "hidraw9")
 

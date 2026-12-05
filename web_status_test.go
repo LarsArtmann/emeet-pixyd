@@ -22,20 +22,25 @@ func decodeStatusResponse(t *testing.T, resp *http.Response) statusResponse {
 	return got
 }
 
+func getWebStatus(t *testing.T, url string) statusResponse {
+	t.Helper()
+
+	resp := get(t, url)
+	defer resp.Body.Close()
+
+	assertStatusCode(t, resp, http.StatusOK)
+
+	return decodeStatusResponse(t, resp)
+}
+
 // TestWeb_StatusEndpointOffline pins the widget contract while the camera is
 // unplugged: the endpoint must stay 200 (so a bar widget can tell "daemon
 // down" from "camera offline") and report online=false.
 func TestWeb_StatusEndpointOffline(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
+	_, server := newOfflineWebServer(t)
 
-	resp := get(t, server.URL+"/api/status")
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusOK)
-
-	got := decodeStatusResponse(t, resp)
+	got := getWebStatus(t, server.URL+"/api/status")
 
 	if got.Online {
 		t.Errorf("Online = true, want false for a daemon without a device")
@@ -64,17 +69,12 @@ func TestWeb_StatusEndpointOffline(t *testing.T) {
 
 // TestWeb_StatusEndpointOnline pins the same contract with a device present:
 // online=true and the device path echoed back for widget tooltips.
+
 func TestWeb_StatusEndpointOnline(t *testing.T) {
 	t.Parallel()
-	daemon := newDaemonWithDevice(t)
-	server := newTestWebServer(t, daemon)
+	_, server := newDeviceWebServer(t)
 
-	resp := get(t, server.URL+"/api/status")
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusOK)
-
-	got := decodeStatusResponse(t, resp)
+	got := getWebStatus(t, server.URL+"/api/status")
 
 	if !got.Online {
 		t.Errorf("Online = false, want true with a device present")
@@ -90,13 +90,9 @@ func TestWeb_StatusEndpointOnline(t *testing.T) {
 // battery queries.
 func TestWeb_StatusEndpointJSONShape(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
+	_, server := newOfflineWebServer(t)
 
-	resp := get(t, server.URL+"/api/status")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
+	body := getPage(t, server.URL+"/api/status", http.StatusOK)
 
 	for _, want := range []string{
 		`"camera":"privacy"`,

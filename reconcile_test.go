@@ -202,9 +202,7 @@ func TestDeviceCommandIncludesModel(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredIdle, "/dev/video0", "/dev/hidraw0")
-	d.mu.Lock()
-	d.model = pixy.Model2K
-	d.mu.Unlock()
+	setModel(d, pixy.Model2K)
 
 	result := d.handleCommand(context.Background(), "device")
 
@@ -222,9 +220,7 @@ func TestWebStatusCarriesModel(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredIdle, "/dev/video0", "")
-	d.mu.Lock()
-	d.model = pixy.Model2K
-	d.mu.Unlock()
+	setModel(d, pixy.Model2K)
 
 	status := (&webServer{daemon: d}).getWebStatus(t.Context())
 

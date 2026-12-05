@@ -11,7 +11,7 @@ emeet-pixyd runs on Linux (x86_64 + aarch64) and requires an EMEET PIXY dual-cam
 
 - **Linux** (x86_64 or aarch64) — the daemon uses Linux-specific APIs (`/proc`, netlink, V4L2, hidraw)
 - **EMEET PIXY** webcam connected via USB
-- **Go 1.26+** (only for building from source)
+- **Go 1.27+** (only for building from source)
 
 ## Download a Release
 
@@ -44,8 +44,9 @@ Then in your configuration:
 ```nix
 hardware.emeet-pixy = {
   enable = true;
-  auto = "full";           # off | full | tracking-only | privacy-only
-  defaultAudio = "nc";     # nc | live | org
+  user = "your-username";     # your login user; the module defines no default
+  auto = "full";             # off | full | tracking-only | privacy-only
+  defaultAudio = "nc";       # nc | live | org
   debug = false;
 };
 ```
@@ -53,7 +54,7 @@ hardware.emeet-pixy = {
 That's it. The module installs:
 
 - The daemon binary (`emeet-pixyd`)
-- A CLI symlink (`emeet-pixyd`)
+- A CLI symlink (`emeet-pixy`)
 - udev rules for PIXY hidraw + video4linux access
 - A systemd user service (runs after PipeWire + graphical-session)
 - All runtime dependencies in PATH (`v4l-utils`, `wireplumber`, `libnotify`)
@@ -68,7 +69,7 @@ nix build    # or: go build -o emeet-pixyd .
 ```
 
 :::note[Building from source]
-If building with `go build` directly, run `templ generate` first if you've modified any `.templ` files. The Nix build does this automatically.
+If building with `go build` directly, run `templ generate` first if you've modified any `.templ` files. The Nix build compiles the committed generated files as-is, so it never regenerates them.
 :::
 
 ### Manual Dependencies

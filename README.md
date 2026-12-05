@@ -70,10 +70,6 @@ Skip this daemon if:
 
 | Device                     | USB ID                                                                                                        | Support                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| -------------------------- | -----------------------------------------------------------------------------------------------               | ----------------------------------------------------------------------------------------------------------------------------- |
-| -------------------------- | -------------------------------------------------------------------                                           | ----------------------------------------------------------------------------------------------------------------------------- |
-| -------------------------- | -------------------------------------------------------------------                                           | ----------------------------------------------------------------------------------------------------------------------------- |
-| -------------------------- | -------------------------------------------------------------------                                           | ----------------------------------------------------------------------------------------------------------------------------- |
 | EMEET PIXY                 | `328f:00c0`                                                                                                   | **Full** — tracking, privacy, audio, PTZ, presets, battery                                                                    |
 | EMEET PIXY 2K              | `328f:0118`                                                                                                   | **Full** — same protocol as the PIXY                                                                                          |
 | EMEET Piko Dual            | `328f:0101`                                                                                                   | **Experimental** — same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified |
@@ -167,8 +163,9 @@ Then in your configuration:
 ```nix
 hardware.emeet-pixy = {
   enable = true;
-  auto = "full";           # off | full | tracking-only | privacy-only
-  defaultAudio = "nc";     # nc | live | org
+  user = "your-username";     # your login user; the module defines no default
+  auto = "full";             # off | full | tracking-only | privacy-only
+  defaultAudio = "nc";       # nc | live | org
   debug = false;
 };
 ```
@@ -298,7 +295,7 @@ All config is via environment variables (no CLI flags — `os.Args` is reserved 
 | Option                             | Type   | Default  | Description                             |
 | ---------------------------------- | ------ | -------- | --------------------------------------- |
 | `hardware.emeet-pixy.enable`       | bool   | `false`  | Enable the daemon                       |
-| `hardware.emeet-pixy.user`         | string | `"lars"` | User owning the runtime state directory |
+| `hardware.emeet-pixy.user`         | string | required | User owning the runtime state directory; no default, set it to your login user |
 | `hardware.emeet-pixy.auto`         | enum   | `"full"` | Auto-management strategy                |
 | `hardware.emeet-pixy.defaultAudio` | enum   | `"nc"`   | Default audio mode                      |
 | `hardware.emeet-pixy.debug`        | bool   | `false`  | Enable debug mode                       |

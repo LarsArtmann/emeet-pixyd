@@ -12,6 +12,7 @@ import (
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
 // hangCommander blocks every Run/Output call until its context is done and
@@ -42,8 +43,7 @@ func (hangCommander) LookPath(string) (string, error) {
 func TestV4L2Set_HungCommanderIsBounded(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	d.deps.commander = hangCommander{}
+	d := newHangingDaemon(t)
 
 	start := time.Now()
 
@@ -52,9 +52,7 @@ func TestV4L2Set_HungCommanderIsBounded(t *testing.T) {
 		t.Fatal("expected error from hung commander")
 	}
 
-	if errorfamily.Classify(err) != errorfamily.Transient {
-		t.Errorf("expected Transient classification for a deadline error, got %v", errorfamily.Classify(err))
-	}
+	errorfamilytest.AssertFamily(t, err, errorfamily.Transient)
 
 	if elapsed := time.Since(start); elapsed > v4l2CommandTimeout+2*time.Second {
 		t.Errorf("v4l2Set outlived its deadline bound: %v", elapsed)
@@ -73,8 +71,7 @@ func TestV4L2Set_HungCommanderIsBounded(t *testing.T) {
 func TestParsePTZValues_HungCommanderIsBounded(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	d.deps.commander = hangCommander{}
+	d := newHangingDaemon(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -99,8 +96,7 @@ func TestParsePTZValues_HungCommanderIsBounded(t *testing.T) {
 func TestAudioAndNotifyPaths_HungCommanderIsBounded(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	d.deps.commander = hangCommander{}
+	d := newHangingDaemon(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -108,9 +104,7 @@ func TestAudioAndNotifyPaths_HungCommanderIsBounded(t *testing.T) {
 	start := time.Now()
 
 	_, err := d.findPixySource(ctx)
-	if errorfamily.Classify(err) != errorfamily.Transient {
-		t.Errorf("expected Transient classification for a deadline error, got %v", errorfamily.Classify(err))
-	}
+	errorfamilytest.AssertFamily(t, err, errorfamily.Transient)
 
 	d.setDefaultSource(ctx, pixy.NewSourceID("42"))
 	d.notifyCmd(ctx, "title", "body")

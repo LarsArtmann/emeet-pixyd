@@ -188,11 +188,7 @@ func TestWaybarModelOmittedWhenUnknown(t *testing.T) {
 
 	d := testDaemonWithState(t, pixy.DesiredIdle, false)
 
-	var out map[string]any
-
-	if err := json.Unmarshal([]byte(d.waybarOutput(t.Context())), &out); err != nil {
-		t.Fatalf("unmarshal waybar JSON: %v", err)
-	}
+	out := decodeWaybar(t, d)
 
 	if _, present := out["model"]; present {
 		t.Errorf("model field present for unknown model, want omitted: %v", out["model"])
@@ -205,8 +201,7 @@ func TestWaybarModelOmittedWhenUnknown(t *testing.T) {
 func TestWaybarBatteryClass(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
 	var out waybarJSON
 

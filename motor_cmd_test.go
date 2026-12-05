@@ -70,13 +70,9 @@ func TestHandleSpeedCommand_NoDevice(t *testing.T) {
 func TestHandleSpeedCommand_SimulatorRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	result := d.handleCommand(t.Context(), "speed pan 45")
-	if result.IsError() {
-		t.Fatalf("speed pan 45 failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "speed pan 45")
 
 	if got := sim.MotorSpeed(pixy.MotorPan); got != 45 {
 		t.Fatalf("simulator pan speed = %v, want 45", got)
@@ -106,8 +102,7 @@ func TestHandleSpeedCommand_SimulatorRoundTrip(t *testing.T) {
 func TestHandleSpeedCommand_AllAxes(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
 	for _, tc := range []struct {
 		axis  string
@@ -131,12 +126,9 @@ func TestHandleSpeedCommand_AllAxes(t *testing.T) {
 func TestHandleSpeedCommand_CircuitBreakerOpen(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	d.mu.Lock()
-	d.hidFailCount = hidCircuitBreakerThreshold
-	d.mu.Unlock()
+	openHIDBreaker(d)
 
 	result := d.handleCommand(t.Context(), "speed pan 45")
 	if !result.IsError() || !strings.Contains(result.String(), "not connected") {
@@ -182,8 +174,7 @@ func TestHandleSpeedCommand_SetMotorSpeedFailureCountsTowardBreaker(t *testing.T
 func TestWebSpeedEndpoint(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
 	request, err := http.NewRequestWithContext(
@@ -221,35 +212,16 @@ func TestWebSpeedEndpoint(t *testing.T) {
 func TestWebSpeedEndpoint_BrowserSignalBody(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
 	body := `{"loading":false,"pan":0,"tilt":0,"zoom":100,` +
 		`"speedPan":42,"speedTilt":0,"speedZoom":0,"presetName":"Desk"}`
 
-	request, err := http.NewRequestWithContext(
-		t.Context(),
-		http.MethodPost,
-		server.URL+"/api/speed/pan",
-		strings.NewReader(body),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := post(t, server.URL+"/api/speed/pan", "application/json", strings.NewReader(body))
+	defer resp.Body.Close()
 
-	request.Header.Set("Content-Type", "application/json")
-
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", response.StatusCode)
-	}
+	assertStatusCode(t, resp, http.StatusOK)
 
 	if got := sim.MotorSpeed(pixy.MotorPan); got != 42 {
 		t.Errorf("simulator pan speed = %v, want 42", got)
@@ -259,30 +231,13 @@ func TestWebSpeedEndpoint_BrowserSignalBody(t *testing.T) {
 func TestWebSpeedEndpoint_InvalidAxis(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
-	request, err := http.NewRequestWithContext(
-		t.Context(),
-		http.MethodPost,
-		server.URL+"/api/speed/head",
-		strings.NewReader(`{}`),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := post(t, server.URL+"/api/speed/head", "application/json", strings.NewReader(`{}`))
+	defer resp.Body.Close()
 
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", response.StatusCode)
-	}
+	assertStatusCode(t, resp, http.StatusBadRequest)
 
 	if got := sim.MotorSpeed(pixy.MotorPan); got != 0 {
 		t.Errorf("simulator touched on invalid axis: %v", got)
@@ -292,8 +247,7 @@ func TestWebSpeedEndpoint_InvalidAxis(t *testing.T) {
 func TestHandleTrackingVariantCommand(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
 	for _, cmd := range []string{"tracking", "tracking sideways"} {
 		result := d.handleCommand(t.Context(), cmd)
@@ -347,30 +301,13 @@ func TestHandleTrackingVariantCommand_NoDevice(t *testing.T) {
 func TestWebTrackingVariantEndpoint(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
-	request, err := http.NewRequestWithContext(
-		t.Context(),
-		http.MethodPost,
-		server.URL+"/api/tracking/fullbody",
-		nil,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := post(t, server.URL+"/api/tracking/fullbody", "", nil)
+	defer resp.Body.Close()
 
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", response.StatusCode)
-	}
+	assertStatusCode(t, resp, http.StatusOK)
 
 	mode, _ := sim.TargetTrack()
 	if mode != byte(pixy.TrackFullBody) {

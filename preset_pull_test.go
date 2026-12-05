@@ -287,18 +287,13 @@ func mustPresetResponse(t *testing.T, sim *pixySimulator, head pixy.V2Head, slot
 func TestPresetPull_ModeOnlySweep(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	seedHardwareSlot(t, sim, 1, 10, -5, 115)
-	seedHardwareSlot(t, sim, 3, 20, 10, 130)
+	seedTwoHardwareSlots(t, sim)
 
 	reportsBeforePull := len(sim.SentReports())
 
-	result := d.handleCommand(t.Context(), "preset pull")
-	if result.IsError() {
-		t.Fatalf("preset pull failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "preset pull")
 
 	// Mode-only answers prove the slots are set but expose no position.
 	if want := "preset pull: no slot positions, 2 set (position not exposed), 6 empty"; result.String() != want {
@@ -326,16 +321,11 @@ func TestPresetPull_ModeOnlySweep(t *testing.T) {
 func TestPresetPull_FullShapeSweep(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 
-	seedHardwareSlot(t, sim, 1, 10, -5, 115)
-	seedHardwareSlot(t, sim, 3, 20, 10, 130)
+	seedTwoHardwareSlots(t, sim)
 
-	result := d.handleCommand(t.Context(), "preset pull")
-	if result.IsError() {
-		t.Fatalf("preset pull failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "preset pull")
 
 	if want := "preset pulled: hw-1, hw-3, 6 empty"; result.String() != want {
 		t.Errorf("response = %q, want %q", result.String(), want)
@@ -363,20 +353,14 @@ func TestPresetPull_FullShapeSweep(t *testing.T) {
 func TestPresetPull_NeverOverwritesExistingNames(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 
 	seedHardwareSlot(t, sim, 1, 10, -5, 115)
 
 	// A user-named hw-1 predates the pull: pull must keep it, not clobber.
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"hw-1": {Pan: 99, Tilt: 0, Zoom: 140}}
-	d.mu.Unlock()
+	setPresets(d, pixy.PresetMap{"hw-1": {Pan: 99, Tilt: 0, Zoom: 140}})
 
-	result := d.handleCommand(t.Context(), "preset pull")
-	if result.IsError() {
-		t.Fatalf("preset pull failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "preset pull")
 
 	if !strings.Contains(result.String(), "1 already named") {
 		t.Errorf("response = %q, want kept-slot note", result.String())
@@ -394,8 +378,7 @@ func TestPresetPull_NeverOverwritesExistingNames(t *testing.T) {
 func TestPresetPull_LimitReached(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 
 	seedHardwareSlot(t, sim, 1, 10, -5, 115)
 
@@ -407,10 +390,7 @@ func TestPresetPull_LimitReached(t *testing.T) {
 	}
 	d.mu.Unlock()
 
-	result := d.handleCommand(t.Context(), "preset pull")
-	if result.IsError() {
-		t.Fatalf("preset pull failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "preset pull")
 
 	if !strings.Contains(result.String(), "preset limit reached (16)") {
 		t.Errorf("response = %q, want limit note", result.String())
@@ -512,8 +492,7 @@ func (f *flakyQuerySim) String() string { return "flaky-query-sim" }
 func TestPresetPull_EarlyAbortStopsSweep(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	flaky := &flakyQuerySim{pixySimulator: sim, remaining: presetPullMaxConsecutiveFailures}
 	d.hidDev = flaky
 
@@ -530,17 +509,13 @@ func TestPresetPull_EarlyAbortStopsSweep(t *testing.T) {
 func TestPresetPull_SuccessResetsAbortCounter(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 	flaky := &flakyQuerySim{pixySimulator: sim, remaining: 2}
 	d.hidDev = flaky
 
 	seedHardwareSlot(t, sim, 3, 20, 10, 130)
 
-	result := d.handleCommand(t.Context(), "preset pull")
-	if result.IsError() {
-		t.Fatalf("pull with intermittent failures failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "preset pull")
 
 	// Two failures, then a success resets the counter, so the sweep runs to
 	// completion: 8 queries, 2 unreadable, slot 3 pulled, no abort note.
@@ -560,11 +535,9 @@ func TestPresetPull_SuccessResetsAbortCounter(t *testing.T) {
 func TestPresetPull_DryRunDoesNotMutate(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 
-	seedHardwareSlot(t, sim, 1, 10, -5, 115)
-	seedHardwareSlot(t, sim, 3, 20, 10, 130)
+	seedTwoHardwareSlots(t, sim)
 
 	reportsBeforePull := len(sim.SentReports())
 
@@ -573,9 +546,7 @@ func TestPresetPull_DryRunDoesNotMutate(t *testing.T) {
 		"hw-1":   {Pan: 99, Tilt: 0, Zoom: 140},
 	}
 
-	d.mu.Lock()
-	d.state.Presets = before
-	d.mu.Unlock()
+	setPresets(d, before)
 
 	result := d.handleCommand(t.Context(), "preset pull "+flagDryRun)
 	if result.IsError() {
@@ -607,8 +578,7 @@ func TestPresetPull_DryRunDoesNotMutate(t *testing.T) {
 func TestPresetPull_DryRunModeOnly(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
 	seedHardwareSlot(t, sim, 1, 10, -5, 115)
 
@@ -637,12 +607,9 @@ func TestPresetPull_DryRunRejectsExtraName(t *testing.T) {
 func TestPresetPull_CircuitBreakerOpen(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	d.mu.Lock()
-	d.hidFailCount = hidCircuitBreakerThreshold
-	d.mu.Unlock()
+	openHIDBreaker(d)
 
 	result := d.handleCommand(t.Context(), "preset pull")
 	if !result.IsError() || !strings.Contains(result.String(), "not connected") {
@@ -701,28 +668,16 @@ func TestPresetPull_PersistsInState(t *testing.T) {
 func TestWebPresetPullEndpoint(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 
 	seedHardwareSlot(t, sim, 2, 15, 5, 125)
 
 	server := newTestWebServer(t, d)
 
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/api/preset/pull", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := post(t, server.URL+"/api/preset/pull", "", nil)
+	defer resp.Body.Close()
 
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", response.StatusCode)
-	}
+	assertStatusCode(t, resp, http.StatusOK)
 
 	d.mu.RLock()
 	_, exists := d.state.Presets["hw-2"]
@@ -785,8 +740,7 @@ func TestProperty_PresetPull_NeverEvictsOrMutates(t *testing.T) {
 func randomPullScenario(t *testing.T, rng *rand.Rand) (*Daemon, pixy.PresetMap, map[byte]pixy.PTZValues) {
 	t.Helper()
 
-	sim, opt := withPixySimulator(withPresetFullResponses())
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newFullPresetSimDaemon(t)
 
 	// hw-9 is beyond the slot range on purpose: pull must never generate it.
 	userNames := []string{"stage", "door", "wide", "hw-1", "hw-2", "hw-5", "hw-9"}
@@ -814,9 +768,7 @@ func randomPullScenario(t *testing.T, rng *rand.Rand) (*Daemon, pixy.PresetMap, 
 		occupied[slot] = want
 	}
 
-	d.mu.Lock()
-	d.state.Presets = maps.Clone(before)
-	d.mu.Unlock()
+	setPresets(d, maps.Clone(before))
 
 	return d, before, occupied
 }

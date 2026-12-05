@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -14,19 +13,9 @@ import (
 	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	"github.com/larsartmann/go-datastar/datastartest"
 	"github.com/starfederation/datastar-go/datastar"
 )
-
-func readSSELine(t *testing.T, reader *bufio.Reader) string {
-	t.Helper()
-
-	line, err := reader.ReadString('\n')
-	if err != nil {
-		t.Fatalf("read sse line: %v", err)
-	}
-
-	return line
-}
 
 // openSSEStream opens a GET connection to /api/events on the given server
 // and registers a cleanup hook to close the body.
@@ -65,25 +54,14 @@ func TestSSEEndpoint_SendsPatchElementsOnConnect(t *testing.T) {
 		t.Errorf("Content-Type = %q, want %q", got, wantContentType)
 	}
 
-	reader := bufio.NewReader(resp.Body)
+	events := datastartest.MustReadNEvents(t, resp.Body, 1)
+	datastartest.RequireEventCount(t, events, 1)
 
-	// DataStar sends: event: datastar-patch-elements\ndata: elements <html>\n\n
-	eventLine := readSSELine(t, reader)
-	if !strings.Contains(eventLine, "datastar-patch-elements") {
-		t.Errorf("event line = %q, want datastar-patch-elements", eventLine)
-	}
-
-	// Verify the data lines follow the expected DataStar wire format:
-	// Each data line starts with "data: elements " followed by HTML.
-	dataLine := readSSELine(t, reader)
-	if !strings.HasPrefix(dataLine, "data: elements ") {
-		t.Errorf("data line prefix = %q, want 'data: elements '", dataLine[:min(len(dataLine), 20)])
-	}
-
-	// The data should contain actual panel HTML.
-	if !strings.Contains(dataLine, "status-panel") {
-		t.Error("data line should contain status-panel HTML")
-	}
+	// The typed accessors only see content if the wire format parsed
+	// ("data: elements <html>"), so this subsumes the old line-prefix check.
+	patch := events[0]
+	datastartest.RequireEventType(t, patch, "datastar-patch-elements")
+	datastartest.RequireElementsContains(t, patch, "", "outer", "status-panel")
 }
 
 func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
@@ -99,20 +77,11 @@ func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 	)
 	server := newTestWebServer(t, d)
 
+	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
+	defer cancel()
+
 	// POST to PTZ endpoint with valid signals — should get patch-signals, not patch-elements.
-	req, reqErr := http.NewRequestWithContext(
-		t.Context(), http.MethodPost, server.URL+"/api/ptz/pan", strings.NewReader(`{"pan":50}`),
-	)
-	if reqErr != nil {
-		t.Fatalf("create request: %v", reqErr)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := server.Client().Do(req)
-	if err != nil {
-		t.Fatalf("POST /api/ptz/pan: %v", err)
-	}
+	resp := doSSE(t, ctx, server, http.MethodPost, "/api/ptz/pan", strings.NewReader(`{"pan":50}`))
 
 	defer resp.Body.Close()
 
@@ -120,21 +89,18 @@ func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
 
-	reader := bufio.NewReader(resp.Body)
+	events := datastartest.MustReadNEvents(t, resp.Body, 1)
+	datastartest.RequireEventCount(t, events, 1)
 
-	eventLine := readSSELine(t, reader)
-	if !strings.Contains(eventLine, "datastar-patch-signals") {
-		t.Errorf("event line = %q, want datastar-patch-signals", eventLine)
+	signalPatch := events[0]
+	datastartest.RequireEventType(t, signalPatch, "datastar-patch-signals")
+
+	// The signals payload should carry the pan value as JSON, not panel HTML.
+	if !strings.Contains(string(signalPatch.SignalsJSON()), `"pan":50`) {
+		t.Errorf("signals JSON = %s, want pan signal", signalPatch.SignalsJSON())
 	}
 
-	// The data line should contain JSON signals, not HTML.
-	dataLine := readSSELine(t, reader)
-	if !strings.Contains(dataLine, `"pan":50`) {
-		t.Errorf("data line = %q, want pan signal", dataLine)
-	}
-
-	// Should NOT contain panel HTML (that's the old behavior).
-	if strings.Contains(dataLine, "status-panel") {
+	if strings.Contains(string(signalPatch.SignalsJSON()), "status-panel") {
 		t.Error("PTZ success response should use signals, not panel HTML")
 	}
 }
@@ -146,13 +112,11 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 	server := newTestWebServer(t, d)
 
 	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
-	reader := bufio.NewReader(resp.Body)
 
-	// Consume the first patch event line (ignore data lines).
-	firstEvent := readSSELine(t, reader)
-	if !strings.Contains(firstEvent, "datastar-patch-elements") {
-		t.Fatalf("first event = %q, want datastar-patch-elements", firstEvent)
-	}
+	// Consume the initial on-connect patch (event plus its data lines).
+	initial := datastartest.MustReadNEvents(t, resp.Body, 1)
+	datastartest.RequireEventCount(t, initial, 1)
+	datastartest.RequireEventType(t, initial[0], "datastar-patch-elements")
 
 	// Allow the handler goroutine to subscribe to the broadcaster
 	// after sending the initial patch.
@@ -162,24 +126,27 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 
 	done := make(chan struct{})
 
+	var (
+		broadcastEvents []datastartest.Event
+		readErr         error
+	)
+
 	go func() {
 		defer close(done)
 
-		// Scan lines until the second datastar-patch-elements event arrives.
-		for {
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				return
-			}
-
-			if strings.Contains(line, "datastar-patch-elements") {
-				return
-			}
-		}
+		// ReadNEvents (not Must*) so failures surface on the test goroutine
+		// below instead of t.Fatal from this helper goroutine.
+		broadcastEvents, readErr = datastartest.ReadNEvents(resp.Body, 1)
 	}()
 
 	select {
 	case <-done:
+		if readErr != nil {
+			t.Fatalf("read broadcast patch event: %v", readErr)
+		}
+
+		datastartest.RequireEventCount(t, broadcastEvents, 1)
+		datastartest.RequireEventType(t, broadcastEvents[0], "datastar-patch-elements")
 	case <-time.After(2 * time.Second):
 		t.Fatal("timeout waiting for broadcast patch event")
 	}
@@ -236,11 +203,10 @@ func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 	// that lets the handler return. If it leaked, every reconnect would pile up
 	// another goroutine and broadcaster subscriber forever.
 	resp := openSSEStream(t, server)
-	reader := bufio.NewReader(resp.Body)
 
-	// Consume the whole initial event (lines until the blank separator).
-	for line := readSSELine(t, reader); line != "\n"; line = readSSELine(t, reader) {
-	}
+	// Consume the whole initial event so the handler has subscribed before
+	// the body is closed below.
+	datastartest.MustReadNEvents(t, resp.Body, 1)
 
 	waitSubscriberCount(t, d.broadcaster, 1)
 
@@ -484,17 +450,7 @@ func TestHandlePTZ_InvalidAxisReturns400(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := newTestWebServer(t, d)
 
-	req, err := http.NewRequestWithContext(
-		t.Context(), http.MethodPost, server.URL+"/api/ptz/invalid", strings.NewReader(`{}`),
-	)
-	if err != nil {
-		t.Fatalf("create request: %v", err)
-	}
-
-	resp, err := server.Client().Do(req)
-	if err != nil {
-		t.Fatalf("POST /api/ptz/invalid: %v", err)
-	}
+	resp := doSSE(t, t.Context(), server, http.MethodPost, "/api/ptz/invalid", strings.NewReader(`{}`))
 
 	defer func() { _ = resp.Body.Close() }()
 

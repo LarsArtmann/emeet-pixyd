@@ -22,89 +22,45 @@ func newTestWebServer(t *testing.T, daemon *Daemon) *httptest.Server {
 	return server
 }
 
-func TestWeb_IndexReturnsHTML(t *testing.T) {
+func TestWeb_PagesWithoutDevice(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
 
-	resp := get(t, server.URL+"/")
-	defer resp.Body.Close()
+	_, server := newOfflineWebServer(t)
 
-	assertStatusCode(t, resp, http.StatusOK)
-	body := getBody(t, resp)
-	assertContains(t, body, "<!doctype html>", "index page")
-	assertContains(t, body, "EMEET PIXY", "index page title")
-	assertContains(t, body, "status-panel", "index has status panel")
-}
-
-func TestWeb_IndexShowsOfflineWhenNoDevice(t *testing.T) {
-	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
-
-	resp := get(t, server.URL+"/")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-	assertContains(t, body, "Offline", "offline badge")
-	assertContains(t, body, "Camera offline", "camera offline text")
-}
-
-func TestWeb_IndexShowsOnlineWithDevice(t *testing.T) {
-	t.Parallel()
-	daemon := newDaemonWithDevice(t)
-	server := newTestWebServer(t, daemon)
-
-	resp := get(t, server.URL+"/")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-	assertContains(t, body, "Online", "online badge")
-	assertNotContains(t, body, "Offline", "should not show offline")
-}
-
-func TestWeb_PanelReturnsHTMLFragment(t *testing.T) {
-	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
-
-	resp := get(t, server.URL+"/panel")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-	assertContains(t, body, "status-panel", "panel has status-panel div")
-	assertContains(t, body, "Track", "panel has track button")
-	assertContains(t, body, "Privacy", "panel has privacy button")
-	assertContains(t, body, "Noise Cancel", "panel has audio buttons")
-}
-
-func TestWeb_PanelReflectsDaemonState(t *testing.T) {
-	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
-
-	resp := get(t, server.URL+"/panel")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-	assertContains(t, body, "privacy", "panel shows privacy state")
-	assertContains(t, body, "gesture", "panel has gesture control")
+	assertPages(t, server.URL, []pageExpectation{
+		{
+			name: "index is HTML with offline badge", path: "/", status: http.StatusOK,
+			contains: []string{"<!doctype html>", "EMEET PIXY", "status-panel", "Offline", "Camera offline"},
+		},
+		{
+			name: "panel fragment", path: "/panel", status: http.StatusOK,
+			contains: []string{"status-panel", "Track", "Privacy", "Noise Cancel", "privacy", "gesture"},
+			lacks:    []string{"preset-section"},
+		},
+		{
+			name: "snapshot has no frame", path: "/api/snapshot", status: http.StatusServiceUnavailable,
+			contains: []string{"no frame available"},
+		},
+		{
+			name: "health is offline", path: "/api/health", status: http.StatusServiceUnavailable,
+			contains: []string{`"status":"offline"`, `"version":"dev"`},
+		},
+		{name: "unknown route", path: "/api/nonexistent", status: http.StatusNotFound},
+		{
+			name: "status JSON shape", path: "/api/status", status: http.StatusOK,
+			contains: []string{`"camera":"privacy"`, `"online":false`, `"controllable":false`, `"inCall":false`, `"version":"dev"`},
+			lacks:    []string{`"battery"`},
+		},
+	})
 }
 
 func TestWeb_AutoToggleOff(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
+	daemon, server := newOfflineWebServer(t)
 
-	resp := post(t, server.URL+"/api/auto", "", nil)
-	defer resp.Body.Close()
+	postPage(t, server.URL+"/api/auto", http.StatusOK)
 
-	assertStatusCode(t, resp, http.StatusOK)
-	daemon.mu.Lock()
-	isAuto := daemon.state.AutoMode
-	daemon.mu.Unlock()
-
-	if !isAuto.IsOff() {
+	if isAuto := readAutoMode(daemon); !isAuto.IsOff() {
 		t.Errorf("expected auto=off after toggle, got %q", isAuto)
 	}
 }
@@ -115,63 +71,41 @@ func TestWeb_AutoToggleOn(t *testing.T) {
 	daemon.state.AutoMode = pixy.AutoOff
 	server := newTestWebServer(t, daemon)
 
-	resp := post(t, server.URL+"/api/auto", "", nil)
-	defer resp.Body.Close()
+	postPage(t, server.URL+"/api/auto", http.StatusOK)
 
-	assertStatusCode(t, resp, http.StatusOK)
-	daemon.mu.Lock()
-	isAuto := daemon.state.AutoMode
-	daemon.mu.Unlock()
-
-	if isAuto.IsOff() {
+	if isAuto := readAutoMode(daemon); isAuto.IsOff() {
 		t.Errorf("expected auto!=off after toggle, got %q", isAuto)
 	}
 }
 
 func TestWeb_AutoToggleRoundTrip(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
+	daemon, server := newOfflineWebServer(t)
 
-	resp := post(t, server.URL+"/api/auto", "", nil)
-	defer resp.Body.Close()
+	postPage(t, server.URL+"/api/auto", http.StatusOK)
 
-	daemon.mu.Lock()
-	if !daemon.state.AutoMode.IsOff() {
+	if !readAutoMode(daemon).IsOff() {
 		t.Fatal("first toggle should turn auto off")
 	}
-	daemon.mu.Unlock()
 
-	resp2 := post(t, server.URL+"/api/auto", "", nil)
-	defer resp2.Body.Close()
+	postPage(t, server.URL+"/api/auto", http.StatusOK)
 
-	daemon.mu.Lock()
-	if daemon.state.AutoMode.IsOff() {
+	if readAutoMode(daemon).IsOff() {
 		t.Fatal("second toggle should turn auto back on")
 	}
-	daemon.mu.Unlock()
 }
 
 func TestWeb_GestureToggleEndpoint(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
-
-	resp := post(t, server.URL+"/api/gesture", "", nil)
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusOK)
+	testWebEndpointReturnsOK(t, "/api/gesture")
 }
 
 func TestWeb_GestureToggleReturnsPanel(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
+	_, server := newOfflineWebServer(t)
 
-	resp := post(t, server.URL+"/api/gesture", "", nil)
-	defer resp.Body.Close()
-
-	assertResponseContains(t, resp, "status-panel", "gesture response is panel fragment")
+	body := postPage(t, server.URL+"/api/gesture", http.StatusOK)
+	assertContains(t, body, "status-panel", "gesture response is panel fragment")
 }
 
 func TestWeb_TrackEndpointNoDevice(t *testing.T) {
@@ -201,38 +135,17 @@ func TestWeb_CenterEndpointNoDevice(t *testing.T) {
 
 func TestWeb_ProbeEndpoint(t *testing.T) {
 	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
+	_, server := newOfflineWebServer(t)
 
-	resp := post(t, server.URL+"/api/probe", "", nil)
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusOK)
-	assertResponseContains(t, resp, "status-panel", "probe returns panel")
-}
-
-func TestWeb_SyncEndpointNoDevice(t *testing.T) {
-	t.Parallel()
-	daemon := newIntegrationDaemon(t)
-	server := newTestWebServer(t, daemon)
-
-	resp := post(t, server.URL+"/api/sync", "", nil)
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusOK)
+	body := postPage(t, server.URL+"/api/probe", http.StatusOK)
+	assertContains(t, body, "status-panel", "probe returns panel")
 }
 
 func TestWeb_IndexContainsCameraButtons(t *testing.T) {
 	t.Parallel()
 
-	daemon := newDaemonWithDevice(t)
-	srv := newTestWebServer(t, daemon)
-
-	resp := get(t, srv.URL+"/")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-	html := body
+	_, server := newDeviceWebServer(t)
+	html := getPage(t, server.URL+"/", http.StatusOK)
 
 	for _, endpoint := range []string{
 		`/api/track`,
@@ -250,90 +163,47 @@ func TestWeb_IndexContainsCameraButtons(t *testing.T) {
 		}
 	}
 
-	if !strings.Contains(html, "data-on:click") {
-		t.Error("index HTML missing data-on:click attributes")
-	}
+	assertContains(t, html, "data-on:click", "index page")
+	assertNotContains(t, html, "hx-post", "index page")
 
-	if strings.Contains(html, "hx-post") {
-		t.Error("index HTML still contains hx-post (DataStar migration incomplete)")
-	}
-
-	bad := []string{`hx-post`, `aria-label="ariaLabel"`}
-	for _, b := range bad {
-		if strings.Contains(html, b) {
-			t.Errorf("index HTML contains literal template variable: %q", b)
-		}
+	for _, banned := range []string{`aria-label="ariaLabel"`} {
+		assertNotContains(t, html, banned, "index page")
 	}
 }
 
-func TestWeb_PanelEndpointReturnsStatusPanel(t *testing.T) {
+func TestWeb_PagesWithDevice(t *testing.T) {
 	t.Parallel()
 
-	daemon := newDaemonWithDevice(t)
-	srv := newTestWebServer(t, daemon)
+	_, server := newDeviceWebServer(t)
 
-	resp := get(t, srv.URL+"/panel")
-	defer resp.Body.Close()
-
-	assertHTTPStatusOK(t, resp)
-
-	body := getBody(t, resp)
-	html := body
-
-	if !strings.Contains(html, `id="status-panel"`) {
-		t.Error("panel response missing #status-panel div")
-	}
-
-	if strings.Contains(html, `hx-trigger=`) {
-		t.Error("panel should not have any hx-trigger attributes")
-	}
-
-	if strings.Contains(html, `hx-get=`) {
-		t.Error("panel should not have any hx-get attributes")
-	}
+	assertPages(t, server.URL, []pageExpectation{
+		{name: "index shows online", path: "/", status: http.StatusOK, contains: []string{"Online"}, lacks: []string{"Offline"}},
+		{
+			name: "panel is DataStar markup", path: "/panel", status: http.StatusOK,
+			contains: []string{`id="status-panel"`},
+			lacks:    []string{"hx-trigger=", "hx-get="},
+		},
+		{name: "health is ok", path: "/api/health", status: http.StatusOK, contains: []string{`"status":"ok"`}},
+	})
 }
 
 func TestWeb_PanelShowsPresetsWhenOnline(t *testing.T) {
 	t.Parallel()
 
-	daemon := newDaemonWithDevice(t)
-	daemon.mu.Lock()
+	daemon, server := newDeviceWebServer(t)
 	daemon.state.Presets = map[string]pixy.PTZValues{
 		"home":    {Pan: 0, Tilt: 0, Zoom: 100},
 		"wide":    {Pan: 30, Tilt: -10, Zoom: 120},
 		"closeup": {Pan: -20, Tilt: 5, Zoom: 140},
 	}
-	daemon.mu.Unlock()
 
-	srv := newTestWebServer(t, daemon)
-
-	resp := get(t, srv.URL+"/panel")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-
-	assertContains(t, body, "preset-section", "preset section")
-	assertContains(t, body, "preset-chip", "preset chips")
-	assertContains(t, body, "/api/preset/load/home", "load home preset")
-	assertContains(t, body, "/api/preset/delete/wide", "delete wide preset")
-	assertContains(t, body, "preset-name-input", "save input")
-	assertContains(t, body, "3/16", "preset count")
-}
-
-func TestWeb_PanelHidesPresetsWhenOffline(t *testing.T) {
-	t.Parallel()
-
-	daemon := newIntegrationDaemon(t)
-	srv := newTestWebServer(t, daemon)
-
-	resp := get(t, srv.URL+"/panel")
-	defer resp.Body.Close()
-
-	body := getBody(t, resp)
-
-	if strings.Contains(body, "preset-section") {
-		t.Error("preset section should not appear when offline")
-	}
+	assertPages(t, server.URL, []pageExpectation{{
+		name: "panel lists presets", path: "/panel", status: http.StatusOK,
+		contains: []string{
+			"preset-section", "preset-chip", "/api/preset/load/home", "/api/preset/delete/wide",
+			"preset-name-input", "3/16",
+		},
+	}})
 }
 
 func TestWeb_PresetSaveRejectsInvalidName(t *testing.T) {

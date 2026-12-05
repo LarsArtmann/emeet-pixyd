@@ -78,19 +78,7 @@ func TestDatastarTest_SignalPatch(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(
-		ctx, http.MethodPost, server.URL+"/api/ptz/pan", strings.NewReader(`{"pan":50}`),
-	)
-	if err != nil {
-		t.Fatalf("new request: %v", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := server.Client().Do(req)
-	if err != nil {
-		t.Fatalf("POST /api/ptz/pan: %v", err)
-	}
+	resp := doSSE(t, ctx, server, http.MethodPost, "/api/ptz/pan", strings.NewReader(`{"pan":50}`))
 
 	defer func() { _ = resp.Body.Close() }()
 

@@ -71,10 +71,7 @@ func TestUnsupportedHint_AbsentWhenUnset(t *testing.T) {
 
 	d := testDaemonWithState(t, pixy.DesiredIdle, false)
 
-	var waybarOut map[string]any
-	if err := json.Unmarshal([]byte(d.waybarOutput(t.Context())), &waybarOut); err != nil {
-		t.Fatalf("unmarshal waybar JSON: %v", err)
-	}
+	waybarOut := decodeWaybar(t, d)
 
 	if _, present := waybarOut["unsupportedHint"]; present {
 		t.Errorf("waybar unsupportedHint present without a hint, want omitted: %v", waybarOut["unsupportedHint"])

@@ -6,22 +6,22 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-func newStreamDaemon(t *testing.T) (*Daemon, *webServer, *httptest.Server) {
+func newStreamDaemon(t *testing.T) (*Daemon, *httptest.Server) {
 	t.Helper()
 
 	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	webSrv := &webServer{daemon: d}
-	mux := newWebMux(webSrv)
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
+	server := newTestWebServer(t, d)
 
-	return d, webSrv, server
+	return d, server
 }
 
 func getStream(t *testing.T, url string) *http.Response {
@@ -36,7 +36,7 @@ func getStream(t *testing.T, url string) *http.Response {
 func TestHandleStream_SemaphoreFull(t *testing.T) {
 	t.Parallel()
 
-	d, _, server := newStreamDaemon(t)
+	d, server := newStreamDaemon(t)
 
 	// Fill the semaphore
 	d.streamSema <- struct{}{}
@@ -51,11 +51,8 @@ func TestHandleStream_SemaphoreFull(t *testing.T) {
 func TestHandleStream_NoDevice(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
-	webSrv := &webServer{daemon: d}
-	mux := newWebMux(webSrv)
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
+	d := newIntegrationDaemon(t)
+	server := newTestWebServer(t, d)
 
 	resp := getStream(t, server.URL+"/api/stream")
 	defer resp.Body.Close()
@@ -63,25 +60,63 @@ func TestHandleStream_NoDevice(t *testing.T) {
 	assertStatusCode(t, resp, http.StatusServiceUnavailable)
 }
 
-func TestHandleStream_NoFFmpeg(t *testing.T) {
-	t.Parallel()
+// fakeFFmpegScript prints one minimal JPEG frame, then idles until killed.
+const fakeFFmpegScript = `#!/bin/sh
+printf '\377\330\377\340\003\030\120\057\377\331'
+while :; do sleep 1; done
+`
 
-	// Daemon with device but ffmpeg likely not in PATH during test
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	webSrv := &webServer{daemon: d}
-	mux := newWebMux(webSrv)
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
+// withFakeFFmpeg puts a scripted ffmpeg first on PATH, so the stream tests
+// never depend on a real ffmpeg or a real /dev/video0 being present.
+func withFakeFFmpeg(t *testing.T) {
+	t.Helper()
 
-	// This test passes if ffmpeg is not found (503) or if it is found
-	// but the stream fails for another reason (we can't control that in CI)
+	binDir := t.TempDir()
+	scriptPath := filepath.Join(binDir, ffmpegBin)
+
+	writeErr := os.WriteFile(scriptPath, []byte(fakeFFmpegScript), 0o700)
+	if writeErr != nil {
+		t.Fatalf("write fake ffmpeg: %v", writeErr)
+	}
+
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func withNoFFmpeg(t *testing.T) {
+	t.Helper()
+
+	t.Setenv("PATH", t.TempDir())
+}
+
+func TestHandleStream_NoFFmpeg(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
+	withNoFFmpeg(t)
+
+	_, server := newStreamDaemon(t)
+
 	resp := getStream(t, server.URL+"/api/stream")
 	defer resp.Body.Close()
 
-	// Either 503 (no ffmpeg) or 200 (ffmpeg available) is acceptable
-	// We're mainly testing that the handler doesn't panic
-	if resp.StatusCode != http.StatusServiceUnavailable && resp.StatusCode != http.StatusOK {
-		t.Errorf("expected 503 or 200, got %d", resp.StatusCode)
+	assertStatusCode(t, resp, http.StatusServiceUnavailable)
+}
+
+func TestHandleStream_FramesFromFFmpeg(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
+	withFakeFFmpeg(t)
+
+	_, server := newStreamDaemon(t)
+
+	resp := getStream(t, server.URL+"/api/stream")
+	defer resp.Body.Close()
+
+	assertStatusCode(t, resp, http.StatusOK)
+
+	ct := resp.Header.Get("Content-Type")
+	if !strings.HasPrefix(ct, "multipart/x-mixed-replace; boundary=frame") {
+		t.Errorf("Content-Type = %q, want multipart/x-mixed-replace", ct)
+	}
+
+	cc := resp.Header.Get("Cache-Control")
+	if cc != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", cc)
 	}
 }
 
@@ -89,10 +124,7 @@ func TestHandleSnapshot_NoFrame(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	webSrv := &webServer{daemon: d}
-	mux := newWebMux(webSrv)
-	server := httptest.NewServer(mux)
-	t.Cleanup(server.Close)
+	server := newTestWebServer(t, d)
 
 	resp := getStream(t, server.URL+"/api/snapshot")
 	defer resp.Body.Close()

@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **Panic recovery on the web UI**: the HTTP server now runs the `github.com/larsartmann/httputil` middleware stack — Recovery outermost, then request ID, request logging and security headers — so a panicking handler answers 500 and logs `panic recovered` instead of dropping the connection. The stack is built at daemon construction (`newHTTPMiddlewareStack` in `http.go`) and a broken chain fails startup. Security headers are byte-identical to the previous hand-rolled ones (pinned by `middleware_stack_test.go`, `TestMiddlewareStack_SecurityHeadersExact`); SSE flush, the `/api/health` 503 body, the `/api/status` fields and `/api/snapshot` are pinned through the real stack (`stack_contract_test.go`).
 - **Typed DataStar SSE tests**: `github.com/larsartmann/go-datastar/datastartest` (test-only) replaces raw line greps in the new tests for panel patches, signal patches and toast scripts (`sse_datastartest_test.go`), so an event-shape regression fails on the parsed event instead of on a string that no longer matches.
+- **Website download CTA**: the landing-page hero now leads with a prominent "Download for Linux (amd64)" button linking the stable `releases/latest/download/emeet-pixyd_linux_amd64.tar.gz` asset, beside the existing quick-start link (TODO #205).
 
 ### Changed
 
@@ -17,10 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **DataStar client bundle is a dependency**: `GET /static/datastar.js` now serves `github.com/larsartmann/go-datastar/static` (`static.Bytes()`, upstream client v1.0.4) instead of a hand-downloaded, reformatted v1.0.2 file, and the cache-buster `?v=` is keyed on `static.Version`. Browser-verified on headless Chromium (panel renders, zero console errors, SSE connected, action round trip); pinned by `static_test.go`.
 - **Errors name what they touched**: hidraw, identity, motor and socket wrap errors carry structured context (`device`, `report_head`, `axis`, `field`, `socket_path`, `command`) via `errorfamily` `WithContext`; netlink read errors log at Debug when retryable and Warn otherwise; `pixy.Config.Validate()` reports every invalid field at once (classification unchanged, `TestConfigValidate_ClassificationUnchangedByCompose`).
 - **Reviewed but not adopted** (reasons in `docs/review/libs/`): the `httputil` `server_timing` and `endpoints` sub-modules, the CSRF middleware (owner decision pending, TODO #210), go-retry, go-idempotency, go-business-rules, go-etag, go-codec, go-htmx and the go-sse root.
+- **Static assets cache immutably on release builds**: `/static/` and `/static/datastar.js` serve `public, max-age=604800, immutable` when built from a release tag (`buildVersion != "dev"`), while dev builds keep plain `max-age=604800` so edited assets are re-fetched (`staticCacheControl` in `middleware.go`, both variants pinned by `TestStaticCacheControl`).
+- **Docs hygiene**: the 2026-05-03 architecture diagram's web-UI edge now reads "HTTP + DataStar (SSE)" (HTMX is gone), the ROADMAP SSE-heartbeat idea is narrowed to heartbeat only (the `LastEventID` replay half is dropped — the stream is level-triggered, go-sse review), and the go-idempotency/go-business-rules rejections are recorded as Won't-do rows in `ROADMAP.md`.
 
-### Fixed
-
-- Nothing yet.
+- **Stream tests no longer depend on the host**: `TestHandleStream_NoFFmpeg` hit the 5s first-frame timeout on any machine with a real `ffmpeg` and raced a 2s client deadline (a flaky `test-race` failure). It is now two deterministic tests driven by a scripted `ffmpeg` on `PATH`: the 503 no-ffmpeg path and a 200 `multipart/x-mixed-replace` stream carrying frames.
+- **Deterministic SSE and error-family assertions**: the remaining `sse_test.go` stream tests assert through `datastartest` instead of hand-read lines, and 31 hand-written error family/code/status/exit checks use `errorfamilytest` helpers (#211, #218).
 
 ### Removed
 

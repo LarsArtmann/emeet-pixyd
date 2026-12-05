@@ -474,7 +474,7 @@ func (s *webServer) handlePresetPull(responseWriter http.ResponseWriter, request
 
 func serveDatastarJS(responseWriter http.ResponseWriter, _ *http.Request) {
 	responseWriter.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	responseWriter.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int64(staticCacheMaxAge.Seconds())))
+	responseWriter.Header().Set("Cache-Control", staticCacheControl(buildVersion))
 	_, _ = responseWriter.Write(static.Bytes())
 }
 

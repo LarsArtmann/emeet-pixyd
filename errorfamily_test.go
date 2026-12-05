@@ -11,6 +11,7 @@ import (
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
 func TestErrorFamilies_InfrastructureSentinels(t *testing.T) {
@@ -25,17 +26,9 @@ func TestErrorFamilies_InfrastructureSentinels(t *testing.T) {
 	}
 
 	for _, err := range cases {
-		if got := errorfamily.Classify(err); got != errorfamily.Infrastructure {
-			t.Errorf("Classify(%v) = %v, want Infrastructure", err, got)
-		}
-
-		if got := errorfamily.HTTPStatus(err); got != http.StatusServiceUnavailable {
-			t.Errorf("HTTPStatus(%v) = %d, want %d", err, got, http.StatusServiceUnavailable)
-		}
-
-		if got := errorfamily.ExitCode(err); got != 69 {
-			t.Errorf("ExitCode(%v) = %d, want 69", err, got)
-		}
+		errorfamilytest.AssertFamily(t, err, errorfamily.Infrastructure)
+		errorfamilytest.AssertHTTPStatus(t, err, http.StatusServiceUnavailable)
+		errorfamilytest.AssertExitCode(t, err, 69)
 	}
 }
 
@@ -57,13 +50,8 @@ func TestErrorFamilies_RejectionSentinels(t *testing.T) {
 	}
 
 	for _, err := range cases {
-		if got := errorfamily.Classify(err); got != errorfamily.Rejection {
-			t.Errorf("Classify(%v) = %v, want Rejection", err, got)
-		}
-
-		if got := errorfamily.HTTPStatus(err); got != http.StatusBadRequest {
-			t.Errorf("HTTPStatus(%v) = %d, want %d", err, got, http.StatusBadRequest)
-		}
+		errorfamilytest.AssertFamily(t, err, errorfamily.Rejection)
+		errorfamilytest.AssertHTTPStatus(t, err, http.StatusBadRequest)
 	}
 }
 
@@ -79,13 +67,8 @@ func TestErrorFamilies_TransientSentinels(t *testing.T) {
 	}
 
 	for _, err := range cases {
-		if got := errorfamily.Classify(err); got != errorfamily.Transient {
-			t.Errorf("Classify(%v) = %v, want Transient", err, got)
-		}
-
-		if !errorfamily.IsRetryable(err) {
-			t.Errorf("IsRetryable(%v) = false, want true", err)
-		}
+		errorfamilytest.AssertFamily(t, err, errorfamily.Transient)
+		errorfamilytest.AssertRetryable(t, err, true)
 	}
 }
 
@@ -95,33 +78,18 @@ func TestErrorFamilies_WrappedErrorsStillClassify(t *testing.T) {
 
 	wrapped := fmt.Errorf("outer context: %w", pixy.ErrPIXYNotConnected)
 
-	if got := errorfamily.Classify(wrapped); got != errorfamily.Infrastructure {
-		t.Errorf("Classify(wrapped ErrPIXYNotConnected) = %v, want Infrastructure", got)
-	}
-
-	if got := errorfamily.ExitCode(wrapped); got != 69 {
-		t.Errorf("ExitCode(wrapped ErrPIXYNotConnected) = %d, want 69", got)
-	}
+	errorfamilytest.AssertFamily(t, wrapped, errorfamily.Infrastructure)
+	errorfamilytest.AssertExitCode(t, wrapped, 69)
 
 	wrappedRejection := fmt.Errorf("bad input: %w", ErrInvalidValue)
 
-	if got := errorfamily.Classify(wrappedRejection); got != errorfamily.Rejection {
-		t.Errorf("Classify(wrapped ErrInvalidValue) = %v, want Rejection", got)
-	}
-
-	if got := errorfamily.ExitCode(wrappedRejection); got != 1 {
-		t.Errorf("ExitCode(wrapped ErrInvalidValue) = %d, want 1", got)
-	}
+	errorfamilytest.AssertFamily(t, wrappedRejection, errorfamily.Rejection)
+	errorfamilytest.AssertExitCode(t, wrappedRejection, 1)
 
 	wrappedTransient := fmt.Errorf("hid timeout: %w", errNoHIDResponse)
 
-	if got := errorfamily.Classify(wrappedTransient); got != errorfamily.Transient {
-		t.Errorf("Classify(wrapped errNoHIDResponse) = %v, want Transient", got)
-	}
-
-	if got := errorfamily.ExitCode(wrappedTransient); got != 75 {
-		t.Errorf("ExitCode(wrapped errNoHIDResponse) = %d, want 75", got)
-	}
+	errorfamilytest.AssertFamily(t, wrappedTransient, errorfamily.Transient)
+	errorfamilytest.AssertExitCode(t, wrappedTransient, 75)
 }
 
 func TestErrorFamilies_CLIExitCodes(t *testing.T) {
@@ -144,9 +112,7 @@ func TestErrorFamilies_CLIExitCodes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := errorfamily.ExitCode(tc.err); got != tc.want {
-				t.Errorf("ExitCode(%v) = %d, want %d", tc.err, got, tc.want)
-			}
+			errorfamilytest.AssertExitCode(t, tc.err, tc.want)
 		})
 	}
 }
@@ -155,13 +121,8 @@ func TestErrorFamilies_StdlibDefaults(t *testing.T) {
 	t.Parallel()
 	registerErrorFamilies()
 
-	if got := errorfamily.Classify(context.Canceled); got != errorfamily.Rejection {
-		t.Errorf("Classify(context.Canceled) = %v, want Rejection", got)
-	}
-
-	if got := errorfamily.Classify(context.DeadlineExceeded); got != errorfamily.Transient {
-		t.Errorf("Classify(context.DeadlineExceeded) = %v, want Transient", got)
-	}
+	errorfamilytest.AssertFamily(t, context.Canceled, errorfamily.Rejection)
+	errorfamilytest.AssertFamily(t, context.DeadlineExceeded, errorfamily.Transient)
 }
 
 func TestErrorFamilies_StreamErrorsAreInfrastructure(t *testing.T) {
@@ -178,19 +139,9 @@ func TestErrorFamilies_StreamErrorsAreInfrastructure(t *testing.T) {
 	}
 
 	for _, err := range streamErrs {
-		code := errorfamily.Code(err)
-
-		if got := errorfamily.HTTPStatus(err); got != http.StatusServiceUnavailable {
-			t.Errorf("HTTPStatus(%v) = %d, want 503", code, got)
-		}
-
-		if got := errorfamily.ExitCode(err); got != 69 {
-			t.Errorf("ExitCode(%v) = %d, want 69 (Infrastructure)", code, got)
-		}
-
-		if got := errorfamily.Classify(err); got != errorfamily.Infrastructure {
-			t.Errorf("Classify(%v) = %v, want Infrastructure", code, got)
-		}
+		errorfamilytest.AssertHTTPStatus(t, err, http.StatusServiceUnavailable)
+		errorfamilytest.AssertExitCode(t, err, 69)
+		errorfamilytest.AssertFamily(t, err, errorfamily.Infrastructure)
 	}
 }
 
@@ -199,13 +150,8 @@ func TestErrorFamilies_UnknownErrorDefaultsToTransient(t *testing.T) {
 
 	unknown := errors.New("something unexpected")
 
-	if got := errorfamily.Classify(unknown); got != errorfamily.Transient {
-		t.Errorf("Classify(unknown) = %v, want Transient (fail-open default)", got)
-	}
-
-	if got := errorfamily.HTTPStatus(unknown); got != http.StatusServiceUnavailable {
-		t.Errorf("HTTPStatus(unknown) = %d, want 503", got)
-	}
+	errorfamilytest.AssertFamily(t, unknown, errorfamily.Transient)
+	errorfamilytest.AssertHTTPStatus(t, unknown, http.StatusServiceUnavailable)
 }
 
 // TestErrorFamilies_ErrorsIsThroughComposeTrees pins sentinel matching and
@@ -233,13 +179,8 @@ func TestErrorFamilies_ErrorsIsThroughComposeTrees(t *testing.T) {
 		t.Error("errors.Is(flat, closeErr) = false, want true")
 	}
 
-	if got := errorfamily.Classify(flat); got != errorfamily.Infrastructure {
-		t.Errorf("Classify(flat) = %v, want Infrastructure (first non-Transient branch)", got)
-	}
-
-	if got := errorfamily.HTTPStatus(flat); got != http.StatusServiceUnavailable {
-		t.Errorf("HTTPStatus(flat) = %d, want 503", got)
-	}
+	errorfamilytest.AssertFamily(t, flat, errorfamily.Infrastructure)
+	errorfamilytest.AssertHTTPStatus(t, flat, http.StatusServiceUnavailable)
 
 	// A join whose branches are themselves joins (auto.go shape: per-step
 	// results composed into one autoError).
@@ -252,9 +193,7 @@ func TestErrorFamilies_ErrorsIsThroughComposeTrees(t *testing.T) {
 		t.Error("errors.Is through nested Compose = false, want true for both leaves")
 	}
 
-	if got := errorfamily.Code(flat); got != "hid.recv_write" {
-		t.Errorf("Code(flat) = %q, want hid.recv_write (Coded survives the join)", got)
-	}
+	errorfamilytest.AssertCode(t, flat, "hid.recv_write")
 
 	// The wrap-depth case: cause two wraps below the join surface.
 	deep := errorfamily.Compose(fmt.Errorf("outer: %w", primary), closeErr)

@@ -3,9 +3,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,12 +67,7 @@ func TestHandleQueryCommand_Probe_DeviceFoundWinsOverHint(t *testing.T) {
 // stays plugged; per-probe logging would flood the journal) and that
 // different hint texts rate-limit independently.
 func TestLogUnsupportedHintLimited_RateLimitedPerHint(t *testing.T) { //nolint:paralleltest // mutates global slog
-	var buf bytes.Buffer
-
-	prev := slog.Default()
-
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	buf := captureLogs(t)
 
 	limiter := newWarnLimiter(unsupportedWarnInterval)
 	now := time.Unix(0, 0)

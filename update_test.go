@@ -12,6 +12,7 @@ import (
 	"time"
 
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
 func TestIsNewerRelease(t *testing.T) {
@@ -104,9 +105,7 @@ func TestReleaseFromFeed(t *testing.T) {
 			t.Fatal("releaseFromFeed: expected error for 403, got nil")
 		}
 
-		if errorfamily.Classify(err) != errorfamily.Transient {
-			t.Errorf("classify = %v, want Transient", errorfamily.Classify(err))
-		}
+		errorfamilytest.AssertFamily(t, err, errorfamily.Transient)
 	})
 
 	t.Run("incomplete feed is an error", func(t *testing.T) {

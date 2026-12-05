@@ -21,6 +21,9 @@ const wantDatastarVersion = "1.0.4"
 
 // DataStar JS bundles are immutable per version — a week of browser caching
 // keeps reloads cheap without risking a stale client after an upgrade deploy.
+// Tests run as the "dev" build, so the served header is this dev variant; on
+// release builds (buildVersion != "dev") staticCacheControl appends
+// ", immutable" — pinned by TestStaticCacheControl in middleware_test.go.
 const wantDatastarCacheControl = "public, max-age=604800"
 
 // TestStaticDatastarBundle asserts the DataStar JS bundle served by the daemon

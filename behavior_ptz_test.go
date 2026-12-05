@@ -176,11 +176,7 @@ func TestBehavior_PTZWebSliderReflectsUserInput(t *testing.T) {
 		withNoopV4L2(),
 		withSeededPTZCache(),
 	)
-	webSrv := &webServer{daemon: d}
-	mux := newWebMux(webSrv)
-
-	server := httptest.NewServer(mux)
-	defer server.Close()
+	server := newTestWebServer(t, d)
 
 	// When user sets pan to 50 via the web interface
 	resp, body := postPTZSignals(t, server, "/api/ptz/pan", "50")
@@ -206,11 +202,7 @@ func TestBehavior_PTZWebSliderShowsErrorOnFailure(t *testing.T) {
 	// irrelevant here and can no longer BE "offline" — that value is a
 	// connectivity observation, not a DesiredCameraMode)
 	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "", withNoopV4L2())
-	webSrv := &webServer{daemon: d}
-	mux := newWebMux(webSrv)
-
-	server := httptest.NewServer(mux)
-	defer server.Close()
+	server := newTestWebServer(t, d)
 
 	// When user tries to set pan
 	resp, html := postPTZSignals(t, server, "/api/ptz/pan", "50")

@@ -9,6 +9,7 @@ import (
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
 // TestWatchdogStall_HungV4L2BoundsLoopIteration pins the subprocess timeout
@@ -54,9 +55,7 @@ func TestWatchdogStall_HungV4L2BoundsLoopIteration(t *testing.T) {
 	// The #190 comment's classification claim: the deadline error the
 	// commander surfaces classifies as Transient, so callers retry or
 	// degrade instead of treating the wedge as a fatal condition.
-	if got := errorfamily.Classify(moveErr); got != errorfamily.Transient {
-		t.Errorf("Classify(hung v4l2-ctl error) = %v, want Transient (DeadlineExceeded)", got)
-	}
+	errorfamilytest.AssertFamily(t, moveErr, errorfamily.Transient)
 
 	// The loop's uevent re-probe (takes v4l2Mu then hidMu) must complete
 	// once the wedged write released the lock.

@@ -108,15 +108,7 @@ func TestIsCameraInUse_NonexistentOrEmptyDev(t *testing.T) {
 
 func TestIsCameraInUse_SelfFd(t *testing.T) {
 	t.Parallel()
-	tmpDir := t.TempDir()
-	devPath := filepath.Join(tmpDir, "fake_dev")
-
-	f, err := os.Create(devPath)
-	if err != nil {
-		t.Fatalf("create fake dev: %v", err)
-	}
-
-	_ = f.Close()
+	devPath := createEmptyFile(t, "fake_dev")
 
 	// The file exists but no other process holds it open via /proc/*/fd
 	// (except perhaps our own process, which is excluded)
@@ -127,15 +119,7 @@ func TestIsCameraInUse_SelfFd(t *testing.T) {
 
 func TestIsCameraInUse_CurrentProcessHoldsFD(t *testing.T) {
 	t.Parallel()
-	tmpDir := t.TempDir()
-	devPath := filepath.Join(tmpDir, "video_test_dev")
-
-	f, err := os.Create(devPath)
-	if err != nil {
-		t.Fatalf("create fake dev: %v", err)
-	}
-
-	_ = f.Close()
+	devPath := createEmptyFile(t, "fake_dev")
 
 	// isCameraInUse should return false because the current process and its
 	// descendants are excluded from the check

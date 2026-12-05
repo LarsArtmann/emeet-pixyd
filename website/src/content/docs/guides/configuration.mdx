@@ -50,7 +50,7 @@ Both build channels compare correctly: release binaries carry a semver tag (nume
 | Option                             | Type   | Default  | Description                             |
 | ---------------------------------- | ------ | -------- | --------------------------------------- |
 | `hardware.emeet-pixy.enable`       | bool   | `false`  | Enable the daemon                       |
-| `hardware.emeet-pixy.user`         | string | `"lars"` | User owning the runtime state directory |
+| `hardware.emeet-pixy.user`         | string | required | User owning the runtime state directory; set it to your login user (the module defines no default) |
 | `hardware.emeet-pixy.port`         | port   | `8090`   | Web UI/API listen port (loopback-only)  |
 | `hardware.emeet-pixy.auto`         | enum   | `"full"` | Auto-management strategy                |
 | `hardware.emeet-pixy.defaultAudio` | enum   | `"nc"`   | Default audio mode                      |

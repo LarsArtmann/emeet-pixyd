@@ -107,7 +107,11 @@ func TestStackContract_SSEStream(t *testing.T) {
 
 	reader := bufio.NewReader(resp.Body)
 
-	firstEvent := readSSELine(t, reader)
+	firstEvent, readErr := reader.ReadString('\n')
+	if readErr != nil {
+		t.Fatalf("read first sse line: %v", readErr)
+	}
+
 	if !strings.Contains(firstEvent, "datastar-patch-elements") {
 		t.Fatalf("first event = %q, want datastar-patch-elements", firstEvent)
 	}
@@ -137,12 +141,7 @@ func TestStackContract_HealthBodyUnchanged(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := startStackServer(t, d)
 
-	resp := getThroughStack(t, server, "/api/health")
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusServiceUnavailable {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
-	}
+	resp := getStackUnavailable(t, server, "/api/health")
 
 	body := readStackBody(t, resp)
 
@@ -180,6 +179,19 @@ func TestStackContract_StatusJSONFields(t *testing.T) {
 	}
 }
 
+func getStackUnavailable(t *testing.T, server stackServer, path string) *http.Response {
+	t.Helper()
+
+	resp := getThroughStack(t, server, path)
+	t.Cleanup(func() { _ = resp.Body.Close() })
+
+	if resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
+	}
+
+	return resp
+}
+
 func sortedKeys(payload map[string]any) []string {
 	keys := make([]string, 0, len(payload))
 	for key := range payload {
@@ -197,12 +209,7 @@ func TestStackContract_SnapshotHeaders(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := startStackServer(t, d)
 
-	resp := getThroughStack(t, server, "/api/snapshot")
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusServiceUnavailable {
-		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
-	}
+	resp := getStackUnavailable(t, server, "/api/snapshot")
 
 	if got := resp.Header.Get("X-Frame-Options"); got != wantXFrameOptions {
 		t.Errorf("X-Frame-Options = %q, want %q", got, wantXFrameOptions)

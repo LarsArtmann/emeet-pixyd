@@ -97,12 +97,7 @@ func lastTrackingConfigIndex(sim *pixySimulator, modeByte byte) int {
 //
 //nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_ReassertsModeAfterTrapRace(t *testing.T) {
-	withShortReassertDelay(t, 30*time.Millisecond)
-
-	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
-
-	d.armPrivacyTrap()
+	d, sim := newArmedTrapDaemon(t, 30*time.Millisecond)
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
 		t.Fatalf("setTracking: %v", err)
@@ -144,12 +139,7 @@ func TestSetTracking_ReassertsModeAfterTrapRace(t *testing.T) {
 //
 //nolint:paralleltest // mutates the package-level re-assert delay
 func TestHandleShutdown_DrainsInFlightTrapReassert(t *testing.T) {
-	withShortReassertDelay(t, 250*time.Millisecond)
-
-	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
-
-	d.armPrivacyTrap()
+	d, sim := newArmedTrapDaemon(t, 30*time.Millisecond)
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
 		t.Fatalf("setTracking: %v", err)
@@ -197,12 +187,7 @@ func TestSetTracking_NoReassertOutsideTrapWindow(t *testing.T) {
 //
 //nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_ReassertSkippedAfterIntentChange(t *testing.T) {
-	withShortReassertDelay(t, 500*time.Millisecond)
-
-	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
-
-	d.armPrivacyTrap()
+	d, sim := newArmedTrapDaemon(t, 250*time.Millisecond)
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
 		t.Fatalf("setTracking(tracking): %v", err)
@@ -288,12 +273,7 @@ func TestSetTracking_PrivacyWriteNeverReasserts(t *testing.T) {
 //
 //nolint:paralleltest // mutates the package-level re-assert delay
 func TestHandleCommand_TrackDuringTrapSchedulesReassert(t *testing.T) {
-	withShortReassertDelay(t, 30*time.Millisecond)
-
-	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
-
-	d.armPrivacyTrap()
+	d, sim := newArmedTrapDaemon(t, 500*time.Millisecond)
 
 	result := d.handleCommand(context.Background(), cmdTrack)
 	if result.IsError() {

@@ -19,13 +19,9 @@ import (
 func TestBatteryCommand_SimulatorReading(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	result := d.handleCommand(t.Context(), "battery")
-	if result.IsError() {
-		t.Fatalf("battery failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "battery")
 
 	if want := "battery: 87% (discharging)"; result.String() != want {
 		t.Errorf("response = %q, want %q", result.String(), want)
@@ -72,8 +68,7 @@ func TestBatteryCommand_NoDevice(t *testing.T) {
 func TestPowerStatus_FailureIsCached(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
 	sim.sendRecvErr = errors.New("simulated battery query failure")
 
@@ -226,17 +221,11 @@ func TestParseV2_HeadEchoMismatch(t *testing.T) {
 func TestPresetPush_SimulatorSequence(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}}
-	d.mu.Unlock()
+	setPresets(d, pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}})
 
-	result := d.handleCommand(t.Context(), "preset push home")
-	if result.IsError() {
-		t.Fatalf("preset push failed: %s", result.String())
-	}
+	result := runCommandOK(t, d, "preset push home")
 
 	if want := "preset pushed: home -> slot 1"; result.String() != want {
 		t.Errorf("response = %q, want %q", result.String(), want)
@@ -305,10 +294,7 @@ func TestPresetSave_MultiWordNameTruncates(t *testing.T) {
 	// `preset save my home` saves the preset "my" and silently drops
 	// "home". The web UI (data-bind input) does not have this problem.
 	// See docs/adr/2026-09-18_multi-word-preset-names.md.
-	result := d.handleCommand(t.Context(), "preset save my home")
-	if result.IsError() {
-		t.Fatalf("preset save failed: %s", result.String())
-	}
+	runCommandOK(t, d, "preset save my home")
 
 	d.mu.RLock()
 	_, homeExists := d.state.Presets["my home"]

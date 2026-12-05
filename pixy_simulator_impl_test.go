@@ -527,8 +527,7 @@ func TestAudioModeFromHIDByte(t *testing.T) {
 func TestSimulator_DaemonSetTracking_RoundTrip(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
 	if err != nil {
@@ -564,8 +563,7 @@ func TestSimulator_DaemonSetTracking_RoundTrip(t *testing.T) {
 func TestSimulator_DaemonSetAudio_RoundTrip(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	err := d.deps.setAudio(context.Background(), pixy.AudioLive)
 	if err != nil {
@@ -584,8 +582,7 @@ func TestSimulator_DaemonSetAudio_RoundTrip(t *testing.T) {
 func TestSimulator_DaemonSetGesture_RoundTrip(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	err := d.deps.setGesture(context.Background(), true)
 	if err != nil {
@@ -604,8 +601,7 @@ func TestSimulator_DaemonSetGesture_RoundTrip(t *testing.T) {
 func TestSimulator_SyncState_ReadsFromSimulator(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	// Change device state directly on the simulator (simulates physical button press)
 	sim.state.mu.Lock()
@@ -636,8 +632,7 @@ func TestSimulator_SyncState_ReadsFromSimulator(t *testing.T) {
 func TestSimulator_DaemonSetTracking_ProtocolBytesValid(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	_ = d.deps.setTracking(context.Background(), pixy.StateTracking)
 
@@ -708,8 +703,7 @@ func TestSimulator_SendRecvResponse_ProducesCorrectBytes(t *testing.T) {
 func TestSimulator_CircuitBreaker_Accumulation(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	// Pre-load threshold-1 failures so the next failure opens the circuit
 	// without triggering a real sysfs re-probe (which would clear hidDev).
@@ -751,8 +745,7 @@ func TestSimulator_CircuitBreaker_Accumulation(t *testing.T) {
 func TestSimulator_CircuitBreaker_ResetOnSuccess(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	// Pre-load a partial failure count.
 	d.mu.Lock()
@@ -781,8 +774,7 @@ func TestSimulator_CircuitBreaker_ResetOnSuccess(t *testing.T) {
 func TestSimulator_CircuitBreaker_CommitFailure(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	commitErr := errors.New("commit write failed")
 	sim.commitErr = commitErr
@@ -823,8 +815,7 @@ func TestSimulator_CircuitBreaker_CommitFailure(t *testing.T) {
 func TestSimulator_200msSleepBetweenConfigAndCommit(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
 	if err != nil {
@@ -956,8 +947,7 @@ func TestPixyCommit_ByteLayout(t *testing.T) {
 func TestSimulator_DaemonSetAudio_ProtocolBytesValid(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	_ = d.deps.setAudio(context.Background(), pixy.AudioLive)
 
@@ -991,8 +981,7 @@ func TestSimulator_DaemonSetAudio_ProtocolBytesValid(t *testing.T) {
 func TestSimulator_DaemonSetGesture_ProtocolBytesValid(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	_ = d.deps.setGesture(context.Background(), true)
 
@@ -1035,8 +1024,7 @@ func TestSimulator_DaemonSetGesture_ProtocolBytesValid(t *testing.T) {
 func TestSimulator_CircuitBreaker_RealAccumulationViaCommitFailures(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	commitErr := errors.New("commit write I/O error")
 	sim.commitErr = commitErr
@@ -1085,8 +1073,7 @@ func TestSimulator_CircuitBreaker_RealAccumulationViaCommitFailures(t *testing.T
 func TestSimulator_ContextCancellationDuringSleep(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -1429,8 +1416,7 @@ func TestSimulator_QueryHIDState_CorruptResponse(t *testing.T) {
 func TestSimulator_SyncState_WriteThenReadRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	sim, opt := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, opt)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	// Step 1: Set tracking to Privacy via daemon (write path through protocol).
 	err := d.deps.setTracking(context.Background(), pixy.StatePrivacy)
