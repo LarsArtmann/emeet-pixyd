@@ -294,12 +294,13 @@ func getPage(t *testing.T, url string, wantStatus int) string {
 	return getBody(t, resp)
 }
 
-func postPage(t *testing.T, url string, wantStatus int) string {
+func postOK(t *testing.T, url string) string {
 	t.Helper()
 
 	resp := post(t, url, "", nil)
+	t.Cleanup(func() { _ = resp.Body.Close() })
 
-	assertStatusCode(t, resp, wantStatus)
+	assertStatusCode(t, resp, http.StatusOK)
 
 	return getBody(t, resp)
 }
@@ -343,7 +344,7 @@ func testWebEndpointReturnsOK(t *testing.T, endpoint string) {
 	t.Helper()
 
 	_, server := newOfflineWebServer(t)
-	postPage(t, server.URL+endpoint, http.StatusOK)
+	postOK(t, server.URL+endpoint)
 }
 
 func testGETEndpoint503(t *testing.T, path string) {

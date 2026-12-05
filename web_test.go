@@ -47,9 +47,13 @@ func TestWeb_PagesWithoutDevice(t *testing.T) {
 		},
 		{name: "unknown route", path: "/api/nonexistent", status: http.StatusNotFound},
 		{
-			name: "status JSON shape", path: "/api/status", status: http.StatusOK,
-			contains: []string{`"camera":"privacy"`, `"online":false`, `"controllable":false`, `"inCall":false`, `"version":"dev"`},
-			lacks:    []string{`"battery"`},
+			name:   "status JSON shape",
+			path:   "/api/status",
+			status: http.StatusOK,
+			contains: []string{
+				`"camera":"privacy"`, `"online":false`, `"controllable":false`, `"inCall":false`, `"version":"dev"`,
+			},
+			lacks: []string{`"battery"`},
 		},
 	})
 }
@@ -58,7 +62,7 @@ func TestWeb_AutoToggleOff(t *testing.T) {
 	t.Parallel()
 	daemon, server := newOfflineWebServer(t)
 
-	postPage(t, server.URL+"/api/auto", http.StatusOK)
+	postOK(t, server.URL+"/api/auto")
 
 	if isAuto := readAutoMode(daemon); !isAuto.IsOff() {
 		t.Errorf("expected auto=off after toggle, got %q", isAuto)
@@ -71,7 +75,7 @@ func TestWeb_AutoToggleOn(t *testing.T) {
 	daemon.state.AutoMode = pixy.AutoOff
 	server := newTestWebServer(t, daemon)
 
-	postPage(t, server.URL+"/api/auto", http.StatusOK)
+	postOK(t, server.URL+"/api/auto")
 
 	if isAuto := readAutoMode(daemon); isAuto.IsOff() {
 		t.Errorf("expected auto!=off after toggle, got %q", isAuto)
@@ -82,13 +86,13 @@ func TestWeb_AutoToggleRoundTrip(t *testing.T) {
 	t.Parallel()
 	daemon, server := newOfflineWebServer(t)
 
-	postPage(t, server.URL+"/api/auto", http.StatusOK)
+	postOK(t, server.URL+"/api/auto")
 
 	if !readAutoMode(daemon).IsOff() {
 		t.Fatal("first toggle should turn auto off")
 	}
 
-	postPage(t, server.URL+"/api/auto", http.StatusOK)
+	postOK(t, server.URL+"/api/auto")
 
 	if readAutoMode(daemon).IsOff() {
 		t.Fatal("second toggle should turn auto back on")
@@ -104,7 +108,7 @@ func TestWeb_GestureToggleReturnsPanel(t *testing.T) {
 	t.Parallel()
 	_, server := newOfflineWebServer(t)
 
-	body := postPage(t, server.URL+"/api/gesture", http.StatusOK)
+	body := postOK(t, server.URL+"/api/gesture")
 	assertContains(t, body, "status-panel", "gesture response is panel fragment")
 }
 
@@ -137,7 +141,7 @@ func TestWeb_ProbeEndpoint(t *testing.T) {
 	t.Parallel()
 	_, server := newOfflineWebServer(t)
 
-	body := postPage(t, server.URL+"/api/probe", http.StatusOK)
+	body := postOK(t, server.URL+"/api/probe")
 	assertContains(t, body, "status-panel", "probe returns panel")
 }
 

@@ -179,6 +179,10 @@ func TestStackContract_StatusJSONFields(t *testing.T) {
 	}
 }
 
+// getStackUnavailable asserts the offline 503 and hands the open response to
+// the caller, who reads the body or headers.
+//
+//nolint:bodyclose // ownership passes to the caller
 func getStackUnavailable(t *testing.T, server stackServer, path string) *http.Response {
 	t.Helper()
 

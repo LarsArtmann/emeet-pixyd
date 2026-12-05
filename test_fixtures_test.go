@@ -78,6 +78,7 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 	var buf bytes.Buffer
 
 	prev := slog.Default()
+
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
