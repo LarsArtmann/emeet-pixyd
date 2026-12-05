@@ -200,32 +200,40 @@ var (
 )
 
 // Validate checks that all required config fields are set and sane.
+// It reports every invalid field at once (joined with errorfamily.Compose), so
+// a user with several bad environment variables fixes them in one pass instead
+// of one restart per field.
 func (c Config) Validate() error {
+	var errs []error
+
 	if c.StateDir == "" {
-		return ErrStateDirEmpty
+		errs = append(errs, ErrStateDirEmpty)
 	}
 
 	if c.PollInterval <= 0 {
-		return ErrPollIntervalZero
+		errs = append(errs, ErrPollIntervalZero)
 	}
 
 	if c.DebounceCount <= 0 {
-		return ErrDebounceCountZero
+		errs = append(errs, ErrDebounceCountZero)
 	}
 
 	if c.WebAddr == "" {
-		return ErrWebAddrEmpty
+		errs = append(errs, ErrWebAddrEmpty)
 	}
 
 	if !c.AutoMode.Valid() {
-		return Wrapf(ErrInvalidAutoMode, "config.validate_auto", "config auto mode %q", c.AutoMode)
+		errs = append(errs, Wrapf(ErrInvalidAutoMode, "config.validate_auto", "config auto mode %q", c.AutoMode))
 	}
 
 	if !c.DefaultAudio.Valid() {
-		return Wrapf(ErrInvalidDefaultAudio, "config.validate_audio", "config default audio %q", c.DefaultAudio)
+		errs = append(
+			errs,
+			Wrapf(ErrInvalidDefaultAudio, "config.validate_audio", "config default audio %q", c.DefaultAudio),
+		)
 	}
 
-	return nil
+	return errorfamily.Compose(errs...)
 }
 
 // StateFile returns the path to the JSON state file within the state directory.

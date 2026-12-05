@@ -15,7 +15,7 @@
 | `listeners/otel` tag      | none (untagged sub-module, local `replace` to root)                  |
 | `examples/sse` tag        | none (untagged example sub-module)                                   |
 
-Source read: `README.md`, `FEATURES.md`, `CHANGELOG.md` (Unreleased + 2.2.0), `TODO_LIST.md`, `ROADMAP.md`, `doc.go`, `rule.go`, `validator.go`, `adapters/cqrslite/adapter.go`, `listeners/otel/adapter.go`, all four `go.mod` files. `go doc` was not run; the API below is taken from source.
+Source read: `README.md`, `FEATURES.md`, `CHANGELOG.md` (Unreleased + 2.2.0), `TODO_LIST.md`, `ROADMAP.md`, `go-business-rules/doc.go`, `go-business-rules/rule.go`, `go-business-rules/validator.go`, `adapters/cqrslite/adapter.go`, `listeners/otel/adapter.go`, all four `go.mod` files. `go doc` was not run; the API below is taken from source.
 
 ## Library surface
 
@@ -30,8 +30,8 @@ Facts that shape the decision:
 
 - The library is a validator, not a rules engine. Despite the name there is no CQRS or event sourcing in the root module; `adapters/cqrslite` only forwards validation events to a separate event bus.
 - Root has one runtime dependency (`go-finding v1.15.1`, for the `Severity` alias). `adapters/cqrslite` pulls in go-cqrs-lite plus about 30 indirect modules.
-- `errors.go` and `validation_result.go` import `encoding/json/v2`; the README still states `GOEXPERIMENT=jsonv2` is required. emeet-pixyd dropped that flag from its flake and docs (`/home/lars/projects/emeet-pixyd/CHANGELOG.md:176`) and imports `encoding/json/v2` natively on Go 1.27 (`state.go:6`, `http.go:7`), so the experiment is not a build blocker; the DO NOT ADOPT verdict rests on fit alone.
-- `doc.go:135` reports `Version = "2.2.0"` while the tag is `v2.2.1` (cosmetic drift).
+- `errors.go` and `go-business-rules/validation_result.go` import `encoding/json/v2`; the README still states `GOEXPERIMENT=jsonv2` is required. emeet-pixyd dropped that flag from its flake and docs (`/home/lars/projects/emeet-pixyd/CHANGELOG.md:176`) and imports `encoding/json/v2` natively on Go 1.27 (`state.go:6`, `http.go:7`), so the experiment is not a build blocker; the DO NOT ADOPT verdict rests on fit alone.
+- `go-business-rules/doc.go:135` reports `Version = "2.2.0"` while the tag is `v2.2.1` (cosmetic drift).
 - Untagged sub-modules cannot be consumed by version through the module proxy without a pseudo-version.
 - ROADMAP lists as not implemented: async rules, validation groups, `Priority()`, short-circuit on `Critical`.
 

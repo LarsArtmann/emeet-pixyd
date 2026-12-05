@@ -159,7 +159,7 @@ func TestProductIDs(t *testing.T) {
 		{
 			name:   "fixed-UVC family",
 			family: FamilyFixedUVC,
-			want:   []USBProductID{0x002d, 0x003f, 0x0073, 0x007c, 0x00ef, 0x2013},
+			want:   []USBProductID{0x002d, 0x003f, 0x0073, 0x007c, 0x00a3, 0x00ef, 0x2013},
 		},
 		{
 			name:   "unknown family",

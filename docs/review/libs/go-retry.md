@@ -19,10 +19,10 @@ Verdict: **DO NOT ADOPT**
 
 | Module path | Latest tag | Purpose | Consumer status |
 | --- | --- | --- | --- |
-| `github.com/larsartmann/go-retry` | v0.9.0 | Count-based retry loop with capped exponential backoff plus additive jitter, pluggable `IsRetryable`, `DelayFunc`, `OnRetry`/`OnExhausted` hooks, context cancel/deadline sentinels, built on `go-error-family`. Exports: `Do`, `DoWithValue[T]`, `AttemptFunc`, `ResultFunc[T]`, `Config`, `DefaultConfig`, `FromPolicy`, `Backoff`, `ComputeDelay`, `Option`, `WithIsRetryable`, `WithDelayFunc`, `WithOnRetry`, `WithExhausted`, `WithJitter`, `WithRandomSource`, `JitterAdditive`, `JitterNone`, `ErrExhausted`, `ErrCanceled`, `ErrDeadlineExceeded` (verified in `retry.go`, `config.go`, `options.go`). | Not used. DO NOT ADOPT. |
+| `github.com/larsartmann/go-retry` | v0.9.0 | Count-based retry loop with capped exponential backoff plus additive jitter, pluggable `IsRetryable`, `DelayFunc`, `OnRetry`/`OnExhausted` hooks, context cancel/deadline sentinels, built on `go-error-family`. Exports: `Do`, `DoWithValue[T]`, `AttemptFunc`, `ResultFunc[T]`, `Config`, `DefaultConfig`, `FromPolicy`, `Backoff`, `ComputeDelay`, `Option`, `WithIsRetryable`, `WithDelayFunc`, `WithOnRetry`, `WithExhausted`, `WithJitter`, `WithRandomSource`, `JitterAdditive`, `JitterNone`, `ErrExhausted`, `ErrCanceled`, `ErrDeadlineExceeded` (verified in `go-retry/retry.go`, `config.go`, `go-retry/options.go`). | Not used. DO NOT ADOPT. |
 | `github.com/larsartmann/go-retry/tools` | none | Dev-tooling module (actionlint, govulncheck) for the library's own CI. No importable package. | Not applicable. |
 
-Explicit non-features (FEATURES.md "WORTH_CONSIDERING", `doc.go`): no circuit breaker, no bulkhead, no deadline-aware attempt budget (budget is `MaxAttempts` only), no perpetual/scheduled loop.
+Explicit non-features (FEATURES.md "WORTH_CONSIDERING", `go-retry/doc.go`): no circuit breaker, no bulkhead, no deadline-aware attempt budget (budget is `MaxAttempts` only), no perpetual/scheduled loop.
 
 ## Current usage in emeet-pixyd
 
@@ -51,7 +51,7 @@ No import of the library. Retry-like mechanisms that exist today, all hand-rolle
 | 3 | HID read-only GETs (`queryHIDState`, V2 battery/speed queries) | Wired-firmware V2 queries "answer unreliably" and time out (AGENTS.md Testing section, TODO #166). Retrying a GET is side-effect-free, but each attempt holds `hidMu` and blocks user commands behind `hidResponseTimeout`; battery is already TTL-cached with shorter failure TTL (`power.go:42-55`). | None from this library. If flakiness becomes a measured problem, a single immediate re-query inside `queryHIDState` is cheaper than a dependency. | S | Low | WONT |
 | 4 | Socket accept loop (`socket.go:62-110`) | Infinite service loop with degraded-mark semantics; `retry.Do` is bounded and would exit. Not a fit. | None | none | n/a | WONT |
 | 5 | v4l2 / `wpctl` subprocess readback (`ptz.go:231`, `commander.go` 5 s timeouts) | Single delayed read, failures degrade by omission. No evidence of flakiness that justifies retries; a repeated `wpctl set-source` is a state write and should not be blindly repeated. | None | none | n/a | WONT |
-| 6 | Circuit breaker | Not provided by the library (explicit non-goal, `doc.go` and FEATURES.md). | Keep `circuitbreaker.go` | none | n/a | N/A |
+| 6 | Circuit breaker | Not provided by the library (explicit non-goal, `go-retry/doc.go` and FEATURES.md). | Keep `circuitbreaker.go` | none | n/a | N/A |
 | 7 | Daily/periodic scheduling (`update.go:373-381`, `main.go:342`) | Not provided by the library (count-based only). | Keep ticker loops | none | n/a | N/A |
 | 8 | Dependency cost | Library requires `go 1.27` at HEAD, matching the daemon. It would be the only import for one call site (#1), and every bump forces a `vendorHash` update in two Nix files. | Weigh only if #1 is done | n/a | n/a | n/a |
 

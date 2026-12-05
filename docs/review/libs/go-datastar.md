@@ -1,6 +1,6 @@
 # Library review: larsartmann/go-datastar
 
-**Verdict: ADOPT (partial: the `static` and `datastartest` sub-modules; root and `broadcast` are WONT).** emeet-pixyd does not use go-datastar at all today; it drives the upstream SDK directly and hand-rolls the three things the library packages: a 70-line fan-out hub, a 56 KB self-hosted `datastar.js` with no update mechanism, and line-by-line SSE assertions in tests. go-datastar is NOT a wrapper of the upstream SDK but a reimplementation on `go-sse`, so a full swap of the SDK is a rewrite with no functional gain for this daemon; the `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK.
+**Verdict: ADOPT, partial.** emeet-pixyd does not use go-datastar at all today; it drives the upstream SDK directly and hand-rolls the three things the library packages: a 70-line fan-out hub, a 56 KB self-hosted `datastar.js` with no update mechanism, and line-by-line SSE assertions in tests. go-datastar is NOT a wrapper of the upstream SDK but a reimplementation on `go-sse`, so a full swap of the SDK is a rewrite with no functional gain for this daemon; the `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK.
 
 ## Versions reviewed
 
@@ -61,7 +61,7 @@ Risk: client jumps 1.0.2 to 1.0.4 (minor protocol-compatible releases; library p
 
 ### 2. `static` alone does not give ETag; `ScriptHandler` lives in the root module (P2, S, low risk)
 
-What: `datastar.ScriptHandler()` (`script_handler.go:37`) serves the embedded bundle with a sha256 ETag and `Cache-Control: public, max-age=86400`; `ScriptTagVersioned("/datastar.js")` appends `?v=<static.Version>`; `ETagFor` is exported.
+What: `datastar.ScriptHandler()` (`go-datastar/script_handler.go:37`) serves the embedded bundle with a sha256 ETag and `Cache-Control: public, max-age=86400`; `ScriptTagVersioned("/datastar.js")` appends `?v=<static.Version>`; `ETagFor` is exported.
 
 Why it matters: the consumer's `cachingFS` sends no ETag, so a cached copy is never revalidated within its 7 day max-age.
 
@@ -101,7 +101,7 @@ Why not:
 - No consumer need is unmet. The patch-as-value payoff (store, filter, replay, broadcast) is unused because item 4 is WONT.
 - Losses: built-in SSE compression (gzip/Brotli/Zstd), first-party release cadence.
 - Cost: 9 `NewSSE` sites in `handlers.go`, `sse.Context()` at `:274` (becomes request context), `ExecuteScript` changes from no-return to `error` (fine), a new transport dependency (`go-sse`), regression risk across 60+ web tests, and it makes the daemon depend on a v0.x library for its core UI loop.
-- Minor gain only: `NotificationResponse` (`response.go:259`) sends a `{notification:{message,kind,time}}` signals patch instead of the `ExecuteScript("window.__showToast(...)")` at `handlers.go:299-315`. Switching would require a client-side watcher in `app.js`; the current script approach is CSP `'unsafe-eval'`-dependent but already accepted (`AGENTS.md:127`).
+- Minor gain only: `NotificationResponse` (`go-datastar/response.go:259`) sends a `{notification:{message,kind,time}}` signals patch instead of the `ExecuteScript("window.__showToast(...)")` at `handlers.go:299-315`. Switching would require a client-side watcher in `app.js`; the current script approach is CSP `'unsafe-eval'`-dependent but already accepted (`AGENTS.md:127`).
 
 ### 6. Documentation drift in the consumer (P3, S, no code)
 
@@ -117,3 +117,4 @@ Why not:
 6. Update `AGENTS.md` "DataStar UI patterns" and "External libraries" after steps 1-2 (P3).
 
 Re-review trigger: go-datastar reaches v1.0.0 or adds a way to clear the write deadline or an initial-snapshot hook in `broadcast.Broadcaster.ServeHTTP`; the consumer needs per-subscriber SSE content or reconnect replay; upstream `datastar-go` releases a breaking wire change; or `static` falls more than one upstream client release behind.
+- The next go-sse tag that drops the exact `templ v0.3.1100` requirement re-opens the root-SDK swap question: master already requires `templ v0.3.1118`, while the consumer pins `templ v0.3.1100` (`go.mod:6`).
