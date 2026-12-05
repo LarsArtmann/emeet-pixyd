@@ -159,7 +159,7 @@ func TestLoggingMiddleware_CapturesStatus(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		capturedStatus = http.StatusNotFound
 	})
-	handler := httputil.Logging(discardLogger())(inner)
+	handler := httputil.Logging(slog.New(slog.DiscardHandler))(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/test", nil)
 	rec := httptest.NewRecorder()
@@ -178,7 +178,7 @@ func TestLoggingMiddleware_DefaultStatusOK(t *testing.T) {
 	t.Parallel()
 
 	inner := okHandler()
-	handler := httputil.Logging(discardLogger())(inner)
+	handler := httputil.Logging(slog.New(slog.DiscardHandler))(inner)
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	rec := httptest.NewRecorder()
@@ -209,7 +209,7 @@ func TestLoggingMiddleware_Flusher(t *testing.T) {
 		flushed = true
 	})
 
-	handler := httputil.Logging(discardLogger())(inner)
+	handler := httputil.Logging(slog.New(slog.DiscardHandler))(inner)
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/stream", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
