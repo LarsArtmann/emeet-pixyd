@@ -141,9 +141,7 @@ func TestStackContract_HealthBodyUnchanged(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := startStackServer(t, d)
 
-	resp := getStackUnavailable(t, server, "/api/health")
-
-	body := readStackBody(t, resp)
+	_, body := getStackUnavailable(t, server, "/api/health")
 
 	for _, want := range []string{`"status":"offline"`, `"version":"dev"`} {
 		if !strings.Contains(body, want) {
@@ -179,21 +177,19 @@ func TestStackContract_StatusJSONFields(t *testing.T) {
 	}
 }
 
-// getStackUnavailable asserts the offline 503 and hands the open response to
-// the caller, who reads the body or headers.
-//
-//nolint:bodyclose // ownership passes to the caller
-func getStackUnavailable(t *testing.T, server stackServer, path string) *http.Response {
+// getStackUnavailable asserts the offline 503 and returns the response
+// headers and the fully read, closed body.
+func getStackUnavailable(t *testing.T, server stackServer, path string) (http.Header, string) {
 	t.Helper()
 
 	resp := getThroughStack(t, server, path)
-	t.Cleanup(func() { _ = resp.Body.Close() })
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
 	}
 
-	return resp
+	return resp.Header, readStackBody(t, resp)
 }
 
 func sortedKeys(payload map[string]any) []string {
@@ -213,9 +209,9 @@ func TestStackContract_SnapshotHeaders(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := startStackServer(t, d)
 
-	resp := getStackUnavailable(t, server, "/api/snapshot")
+	header, _ := getStackUnavailable(t, server, "/api/snapshot")
 
-	if got := resp.Header.Get("X-Frame-Options"); got != wantXFrameOptions {
+	if got := header.Get("X-Frame-Options"); got != wantXFrameOptions {
 		t.Errorf("X-Frame-Options = %q, want %q", got, wantXFrameOptions)
 	}
 }

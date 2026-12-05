@@ -181,7 +181,11 @@ func TestWeb_PagesWithDevice(t *testing.T) {
 	_, server := newDeviceWebServer(t)
 
 	assertPages(t, server.URL, []pageExpectation{
-		{name: "index shows online", path: "/", status: http.StatusOK, contains: []string{"Online"}, lacks: []string{"Offline"}},
+		{
+			name: "index shows online", path: "/", status: http.StatusOK,
+			contains: []string{"Online"},
+			lacks:    []string{"Offline"},
+		},
 		{
 			name: "panel is DataStar markup", path: "/panel", status: http.StatusOK,
 			contains: []string{`id="status-panel"`},

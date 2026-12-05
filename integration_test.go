@@ -288,6 +288,7 @@ func getPage(t *testing.T, url string, wantStatus int) string {
 	t.Helper()
 
 	resp := get(t, url)
+	t.Cleanup(func() { _ = resp.Body.Close() })
 
 	assertStatusCode(t, resp, wantStatus)
 
