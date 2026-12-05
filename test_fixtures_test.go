@@ -23,7 +23,9 @@ func newSimulatorDaemon(t *testing.T, mode pixy.DesiredCameraMode, opts ...testD
 
 	sim, withSim := withPixySimulator()
 
-	return newTestDaemon(t, mode, testVideoDev, testHIDDev, append(opts, withSim)...), sim
+	all := append([]testDaemonOption{withSim}, opts...)
+
+	return newTestDaemon(t, mode, testVideoDev, testHIDDev, all...), sim
 }
 
 func runCommandOK(t *testing.T, d *Daemon, cmd string) CommandResult {
