@@ -66,7 +66,8 @@ func TestStaticDatastarBundle(t *testing.T) {
 		mux := newWebMux(&webServer{daemon: d})
 
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/static/datastar.js", nil))
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(
+			context.Background(), http.MethodGet, "/static/datastar.js", nil))
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /static/datastar.js status = %d, want %d (body: %.200s)",

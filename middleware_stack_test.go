@@ -73,14 +73,17 @@ func serveCapturingPanic(
 ) (*httptest.ResponseRecorder, any) {
 	var recovered any
 
-	defer func() {
-		if r := recover(); r != nil {
-			recovered = r
-		}
-	}()
-
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				recovered = r
+			}
+		}()
+
+		h.ServeHTTP(rec, req)
+	}()
 
 	return rec, recovered
 }
