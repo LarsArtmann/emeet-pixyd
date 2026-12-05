@@ -46,9 +46,8 @@ func okBodyHandler() http.HandlerFunc {
 func newStackHandler(t *testing.T, logger *slog.Logger, next http.Handler) http.Handler {
 	t.Helper()
 
-	stack, err := newHTTPMiddlewareStack(
-		logger,
-	) //nolint:typecheck // defined in http.go; golangci-lint type-checks a lone file arg standalone
+	//nolint:typecheck // newHTTPMiddlewareStack is defined in http.go; golangci-lint type-checks a lone file arg standalone
+	stack, err := newHTTPMiddlewareStack(logger)
 	if err != nil {
 		t.Fatalf("newHTTPMiddlewareStack() error = %v", err)
 	}
