@@ -49,6 +49,14 @@ func (b *Broadcaster) Unsubscribe(ch <-chan struct{}) {
 	}
 }
 
+// SubscriberCount returns the number of currently subscribed SSE clients.
+func (b *Broadcaster) SubscriberCount() int {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+
+	return len(b.subscribers)
+}
+
 // Broadcast sends a notification to all subscribers. Slow subscribers with
 // full buffers have the event dropped — the broadcaster never blocks.
 func (b *Broadcaster) Broadcast() {

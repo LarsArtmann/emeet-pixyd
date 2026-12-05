@@ -8,15 +8,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- Nothing yet.
+- **Panic recovery on the web UI**: the HTTP server now runs the `github.com/larsartmann/httputil` middleware stack — Recovery outermost, then request ID, request logging and security headers — so a panicking handler answers 500 and logs `panic recovered` instead of dropping the connection. The stack is built at daemon construction (`newHTTPMiddlewareStack` in `http.go`) and a broken chain fails startup. Security headers are byte-identical to the previous hand-rolled ones (pinned by `middleware_stack_test.go`, `TestMiddlewareStack_SecurityHeadersExact`); SSE flush, the `/api/health` 503 body, the `/api/status` fields and `/api/snapshot` are pinned through the real stack (`stack_contract_test.go`).
+- **Typed DataStar SSE tests**: `github.com/larsartmann/go-datastar/datastartest` (test-only) replaces raw line greps in the new tests for panel patches, signal patches and toast scripts (`sse_datastartest_test.go`), so an event-shape regression fails on the parsed event instead of on a string that no longer matches.
 
 ### Changed
 
-- Nothing yet.
+- **Streams no longer depend on per-handler deadline resets**: `http.Server.WriteTimeout` is 0 (`httpWriteTimeoutDisabled`) and the two `SetWriteDeadline` workarounds in the SSE and MJPEG handlers are gone. Pinned by `TestHTTPServerConfig_HasNoWriteTimeout` and `TestSSEEndpoint_HandlerExitsOnClientDisconnect` (a client disconnect ends the handler: the broadcaster subscriber count returns to zero).
+- **DataStar client bundle is a dependency**: `GET /static/datastar.js` now serves `github.com/larsartmann/go-datastar/static` (`static.Bytes()`, upstream client v1.0.4) instead of a hand-downloaded, reformatted v1.0.2 file, and the cache-buster `?v=` is keyed on `static.Version`. Browser-verified on headless Chromium (panel renders, zero console errors, SSE connected, action round trip); pinned by `static_test.go`.
+- **Errors name what they touched**: hidraw, identity, motor and socket wrap errors carry structured context (`device`, `report_head`, `axis`, `field`, `socket_path`, `command`) via `errorfamily` `WithContext`; netlink read errors log at Debug when retryable and Warn otherwise; `pixy.Config.Validate()` reports every invalid field at once (classification unchanged, `TestConfigValidate_ClassificationUnchangedByCompose`).
+- **Reviewed but not adopted** (reasons in `docs/review/libs/`): the `httputil` `server_timing` and `endpoints` sub-modules, the CSRF middleware (owner decision pending, TODO #210), go-retry, go-idempotency, go-business-rules, go-etag, go-codec, go-htmx and the go-sse root.
 
 ### Fixed
 
 - Nothing yet.
+
+### Removed
+
+- **Hand-rolled HTTP middleware**: `chain`, `statusRecorder`, the logging/security/request-ID middlewares and their globals are deleted after the httputil stack passed header parity; `static/datastar.js` is deleted with the bundle now coming from the dependency.
 
 ## [0.7.0] - 2026-12-04
 

@@ -4,13 +4,11 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"runtime/pprof"
 	"strings"
 	"testing"
 	"time"
@@ -212,15 +210,18 @@ func TestHTTPServerConfig_HasNoWriteTimeout(t *testing.T) {
 
 // handleEventsGoroutineCount returns how many goroutines are currently inside
 // the SSE handler, according to the goroutine profile.
-func handleEventsGoroutineCount(t *testing.T) int {
+func waitSubscriberCount(t *testing.T, b *Broadcaster, want int) {
 	t.Helper()
 
-	var buf bytes.Buffer
-	if err := pprof.Lookup("goroutine").WriteTo(&buf, 1); err != nil {
-		t.Fatalf("write goroutine profile: %v", err)
-	}
+	deadline := time.Now().Add(3 * time.Second)
 
-	return strings.Count(buf.String(), "handleEvents")
+	for b.SubscriberCount() != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("broadcaster subscribers = %d, want %d", b.SubscriberCount(), want)
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
@@ -234,9 +235,6 @@ func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 	// so request-context cancellation on client disconnect is the only thing
 	// that lets the handler return. If it leaked, every reconnect would pile up
 	// another goroutine and broadcaster subscriber forever.
-	baseline := handleEventsGoroutineCount(t)
-
-	// Body closed via t.Cleanup in openSSEStream.
 	resp := openSSEStream(t, server)
 	reader := bufio.NewReader(resp.Body)
 
@@ -244,28 +242,13 @@ func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 	for line := readSSELine(t, reader); line != "\n"; line = readSSELine(t, reader) {
 	}
 
+	waitSubscriberCount(t, d.broadcaster, 1)
+
 	if err := resp.Body.Close(); err != nil {
 		t.Fatalf("close sse body: %v", err)
 	}
 
-	deadline := time.Now().Add(3 * time.Second)
-
-	for {
-		got := handleEventsGoroutineCount(t)
-		if got <= baseline {
-			if got != baseline {
-				t.Fatalf("handleEvents goroutines = %d, want baseline %d", got, baseline)
-			}
-
-			return
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("handleEvents goroutines = %d after client disconnect, want baseline %d", got, baseline)
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
+	waitSubscriberCount(t, d.broadcaster, 0)
 }
 
 func TestBroadcaster_SubscribeBroadcastReceive(t *testing.T) {
