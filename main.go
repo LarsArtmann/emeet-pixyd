@@ -161,7 +161,6 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	// programming error, so it must fail startup via this error path, before
 	// any listener binds and before READY=1, not at first request.
 	stack, stackErr := newHTTPMiddlewareStack(slog.Default())
-
 	if stackErr != nil {
 		return nil, errorfamily.Wrap(
 			stackErr,
@@ -170,6 +169,7 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 			"build middleware stack",
 		)
 	}
+
 	d.mwStack = stack
 
 	// Persisted state wins on subsequent restarts; env-configured defaults apply
@@ -410,10 +410,7 @@ func (d *Daemon) eventLoop(
 				continue
 			}
 
-			d.handleShutdown(
-				cancel,
-				httpSrv,
-			) //nolint:contextcheck // shutdown cancels the parent context
+			d.handleShutdown(cancel, httpSrv) //nolint:contextcheck // shutdown cancels the parent context
 
 			return
 		case <-ueventCh:
