@@ -53,47 +53,39 @@ func TestSimulator_HandleConfig_ValidGesture(t *testing.T) {
 	}
 }
 
-func TestSimulator_HandleConfig_InvalidPrefix(t *testing.T) {
-	t.Parallel()
+func withReportByte(report []byte, offset int, value byte) []byte {
+	report[offset] = value
 
-	s := newPixyProtocolState()
-
-	report := pixyConfig(hidInterfaceTracking, hidByteTracking)
-	report[0] = 0xFF
-
-	err := s.handleConfig(report)
-	if err == nil {
-		t.Fatal("expected error for invalid prefix")
-	}
+	return report
 }
 
-func TestSimulator_HandleConfig_UnknownInterface(t *testing.T) {
+func TestSimulator_HandleConfig_RejectsMalformed(t *testing.T) {
 	t.Parallel()
 
-	s := newPixyProtocolState()
-
-	report := pixyConfig(hidInterfaceTracking, hidByteTracking)
-	report[1] = 0x99
-
-	err := s.handleConfig(report)
-	if err == nil {
-		t.Fatal("expected error for unknown interface")
-	}
-}
-
-func TestSimulator_HandleConfig_InvalidModeByte(t *testing.T) {
-	t.Parallel()
-
-	s := newPixyProtocolState()
-
-	err := s.handleConfig(pixyConfig(hidInterfaceTracking, 0xFF))
-	if err == nil {
-		t.Fatal("expected error for invalid tracking mode byte 0xFF")
+	tests := []struct {
+		name   string
+		report []byte
+	}{
+		{
+			name:   "invalid prefix",
+			report: withReportByte(pixyConfig(hidInterfaceTracking, hidByteTracking), 0, 0xFF),
+		},
+		{
+			name:   "unknown interface",
+			report: withReportByte(pixyConfig(hidInterfaceTracking, hidByteTracking), 1, 0x99),
+		},
+		{name: "invalid tracking mode byte", report: pixyConfig(hidInterfaceTracking, 0xFF)},
+		{name: "invalid audio mode byte", report: pixyConfig(hidInterfaceAudio, 0xFF)},
 	}
 
-	err = s.handleConfig(pixyConfig(hidInterfaceAudio, 0xFF))
-	if err == nil {
-		t.Fatal("expected error for invalid audio mode byte 0xFF")
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if err := newPixyProtocolState().handleConfig(tc.report); err == nil {
+				t.Error("expected error")
+			}
+		})
 	}
 }
 
