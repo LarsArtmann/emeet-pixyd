@@ -46,7 +46,9 @@ func okBodyHandler() http.HandlerFunc {
 func newStackHandler(t *testing.T, logger *slog.Logger, next http.Handler) http.Handler {
 	t.Helper()
 
-	stack, err := newHTTPMiddlewareStack(logger)
+	stack, err := newHTTPMiddlewareStack(
+		logger,
+	) //nolint:typecheck // defined in http.go; golangci-lint type-checks a lone file arg standalone
 	if err != nil {
 		t.Fatalf("newHTTPMiddlewareStack() error = %v", err)
 	}
@@ -65,10 +67,10 @@ func headerNames(h http.Header) map[string]struct{} {
 	return names
 }
 
-// serveCapturingPanic serves req through h inside a recovering wrapper,
-// returning the recorder and any panic value that escapes h.
+// serveCapturingPanic serves req through handler inside a recovering wrapper,
+// returning the recorder and any panic value that escapes handler.
 func serveCapturingPanic(
-	h http.Handler,
+	handler http.Handler,
 	req *http.Request,
 ) (*httptest.ResponseRecorder, any) {
 	var recovered any
@@ -82,7 +84,7 @@ func serveCapturingPanic(
 			}
 		}()
 
-		h.ServeHTTP(rec, req)
+		handler.ServeHTTP(rec, req)
 	}()
 
 	return rec, recovered
@@ -224,6 +226,7 @@ func TestMiddlewareStack_Recovery(t *testing.T) {
 		t.Parallel()
 
 		var buf bytes.Buffer
+
 		stacked := newStackHandler(
 			t,
 			slog.New(slog.NewTextHandler(&buf, nil)),
@@ -258,6 +261,7 @@ func TestMiddlewareStack_Recovery(t *testing.T) {
 		t.Parallel()
 
 		var buf bytes.Buffer
+
 		stacked := newStackHandler(
 			t,
 			slog.New(slog.NewTextHandler(&buf, nil)),
