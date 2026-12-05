@@ -67,7 +67,10 @@ func (d *Daemon) queryIdentityString(
 ) (string, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := d.v2Read(ctx, head)
 	if err != nil {
-		return "", errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.string", "identity string %x", head)
+		return "", withIdentityField(
+			errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.string", "identity string %x", head),
+			head,
+		)
 	}
 
 	return pixy.ParseString(head, resp)
@@ -80,7 +83,10 @@ func (d *Daemon) queryIdentityU16(
 ) (uint16, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := d.v2Read(ctx, head)
 	if err != nil {
-		return 0, errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.u16", "identity u16 %x", head)
+		return 0, withIdentityField(
+			errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.u16", "identity u16 %x", head),
+			head,
+		)
 	}
 
 	return pixy.ParseU16(head, resp)
@@ -93,10 +99,36 @@ func (d *Daemon) queryIdentityU32(
 ) (uint32, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	resp, err := d.v2Read(ctx, head)
 	if err != nil {
-		return 0, errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.u32", "identity u32 %x", head)
+		return 0, withIdentityField(
+			errorfamily.Wrapf(err, errorfamily.Classify(err), "identity.u32", "identity u32 %x", head),
+			head,
+		)
 	}
 
 	return pixy.ParseU32(head, resp)
+}
+
+// withIdentityField attaches the `device` output field an identity answer
+// feeds to a wrap error; the command head is already in the message.
+func withIdentityField(err *errorfamily.Error, head pixy.V2Head) *errorfamily.Error {
+	return err.WithContext("field", identityFieldName(head))
+}
+
+// identityFieldName maps an identity head to the `device` output field its
+// answer feeds (see formatIdentity), for the error `field` context.
+func identityFieldName(head pixy.V2Head) string {
+	switch head {
+	case pixy.V2GetSN:
+		return "sn"
+	case pixy.V2GetVer:
+		return "ver"
+	case pixy.V2GetDeviceVer:
+		return "devver"
+	case pixy.V2GetFuncSta:
+		return "func"
+	default:
+		return fmt.Sprintf("%x", head)
+	}
 }
 
 // formatIdentity renders the answered identity fields as additional

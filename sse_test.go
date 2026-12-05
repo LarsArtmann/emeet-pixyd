@@ -4,11 +4,13 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime/pprof"
 	"strings"
 	"testing"
 	"time"
@@ -185,63 +187,84 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 	}
 }
 
-// TestSSEEndpoint_SurvivesServerWriteTimeout pins that the events handler clears
-// the global http.Server WriteTimeout. Without it the persistent stream is
-// force-closed at the timeout, so the DataStar client reconnects in a loop
-// (observed as ERR_HTTP2_PROTOCOL_ERROR behind a reverse proxy).
-func TestSSEEndpoint_SurvivesServerWriteTimeout(t *testing.T) {
+// TestHTTPServerConfig_HasNoWriteTimeout pins the server invariant behind the
+// SSE and MJPEG streams: WriteTimeout must stay at 0. A global write deadline
+// would cut every persistent stream, and the per-handler deadline-clearing
+// workarounds were removed, so nothing else would rescue them.
+func TestHTTPServerConfig_HasNoWriteTimeout(t *testing.T) {
+	t.Parallel()
+
+	if httpWriteTimeoutDisabled != 0 {
+		t.Fatalf("httpWriteTimeoutDisabled = %v, want 0", httpWriteTimeoutDisabled)
+	}
+
+	d := testDaemonNoDevice(t)
+	server := d.newHTTPServer()
+
+	if server.WriteTimeout != 0 {
+		t.Errorf("http.Server.WriteTimeout = %v, want 0", server.WriteTimeout)
+	}
+
+	if server.ReadHeaderTimeout <= 0 {
+		t.Errorf("http.Server.ReadHeaderTimeout = %v, want > 0 (slowloris protection)", server.ReadHeaderTimeout)
+	}
+}
+
+// handleEventsGoroutineCount returns how many goroutines are currently inside
+// the SSE handler, according to the goroutine profile.
+func handleEventsGoroutineCount(t *testing.T) int {
+	t.Helper()
+
+	var buf bytes.Buffer
+	if err := pprof.Lookup("goroutine").WriteTo(&buf, 1); err != nil {
+		t.Fatalf("write goroutine profile: %v", err)
+	}
+
+	return strings.Count(buf.String(), "handleEvents")
+}
+
+func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 	t.Parallel()
 
 	d := testDaemonNoDevice(t)
-	mux := newWebMux(&webServer{daemon: d})
-
-	server := httptest.NewUnstartedServer(mux)
-	server.Config.WriteTimeout = 150 * time.Millisecond
-	server.Start()
+	server := httptest.NewServer(newWebMux(&webServer{daemon: d}))
 	t.Cleanup(server.Close)
 
-	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
+	// With WriteTimeout at 0 nothing on the server side ever ends the stream,
+	// so request-context cancellation on client disconnect is the only thing
+	// that lets the handler return. If it leaked, every reconnect would pile up
+	// another goroutine and broadcaster subscriber forever.
+	baseline := handleEventsGoroutineCount(t)
+
+	// Body closed via t.Cleanup in openSSEStream.
+	resp := openSSEStream(t, server)
 	reader := bufio.NewReader(resp.Body)
 
-	// Consume the whole initial event (lines until the blank separator) so the
-	// later scan only matches a post-timeout broadcast.
+	// Consume the whole initial event (lines until the blank separator).
 	for line := readSSELine(t, reader); line != "\n"; line = readSSELine(t, reader) {
 	}
 
-	time.Sleep(100 * time.Millisecond) // let the handler enter its subscribe loop
+	if err := resp.Body.Close(); err != nil {
+		t.Fatalf("close sse body: %v", err)
+	}
 
-	// Sleep past the server WriteTimeout, then broadcast. A stream that still
-	// honors the deadline is already dead here and this event never arrives.
-	time.Sleep(250 * time.Millisecond)
+	deadline := time.Now().Add(3 * time.Second)
 
-	d.broadcastStateChanged()
-
-	found := make(chan bool, 1)
-
-	go func() {
-		for {
-			line, err := reader.ReadString('\n')
-			if err != nil {
-				found <- false
-
-				return
+	for {
+		got := handleEventsGoroutineCount(t)
+		if got <= baseline {
+			if got != baseline {
+				t.Fatalf("handleEvents goroutines = %d, want baseline %d", got, baseline)
 			}
 
-			if strings.Contains(line, "datastar-patch-elements") {
-				found <- true
-
-				return
-			}
+			return
 		}
-	}()
 
-	select {
-	case ok := <-found:
-		if !ok {
-			t.Fatal("SSE stream died at the server WriteTimeout")
+		if time.Now().After(deadline) {
+			t.Fatalf("handleEvents goroutines = %d after client disconnect, want baseline %d", got, baseline)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("timeout waiting for post-timeout broadcast event")
+
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

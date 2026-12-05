@@ -8,8 +8,11 @@ import (
 	"net"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	errorfamily "github.com/larsartmann/go-error-family"
 )
 
 func TestDefaultState(t *testing.T) {
@@ -207,6 +210,89 @@ func TestConfigValidate(t *testing.T) {
 				t.Errorf("Validate() = %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestConfigValidate_MultipleInvalidFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		mutate   func(*Config)
+		wants    []error
+		messages []string
+	}{
+		{
+			"three invalid fields",
+			func(c *Config) {
+				c.StateDir = ""
+				c.PollInterval = -1
+				c.WebAddr = ""
+			},
+			[]error{ErrStateDirEmpty, ErrPollIntervalZero, ErrWebAddrEmpty},
+			[]string{"state directory", "poll interval", "web address"},
+		},
+		{
+			"two invalid fields",
+			func(c *Config) {
+				c.DebounceCount = 0
+				c.AutoMode = AutoMode("bogus")
+			},
+			[]error{ErrDebounceCountZero, ErrInvalidAutoMode},
+			[]string{"debounce count", "config auto mode \"bogus\""},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := DefaultConfig()
+			tc.mutate(&cfg)
+
+			err := cfg.Validate()
+			if err == nil {
+				t.Fatal("Validate() = nil, want joined field errors")
+			}
+
+			for _, want := range tc.wants {
+				if !errors.Is(err, want) {
+					t.Errorf("Validate() = %v, want errors.Is match for %v", err, want)
+				}
+			}
+
+			for _, msg := range tc.messages {
+				if !strings.Contains(err.Error(), msg) {
+					t.Errorf("Validate() message %q does not name the field: %q", err.Error(), msg)
+				}
+			}
+		})
+	}
+}
+
+func TestConfigValidate_ClassificationUnchangedByCompose(t *testing.T) {
+	t.Parallel()
+
+	cfg := DefaultConfig()
+	cfg.WebAddr = ""
+
+	single := ErrWebAddrEmpty
+
+	composed := cfg.Validate()
+	if composed == nil {
+		t.Fatal("Validate() = nil, want ErrWebAddrEmpty")
+	}
+
+	if got, want := errorfamily.Classify(composed), errorfamily.Classify(single); got != want {
+		t.Errorf("Classify(Validate()) = %v, want %v", got, want)
+	}
+
+	if got, want := errorfamily.ExitCode(composed), errorfamily.ExitCode(single); got != want {
+		t.Errorf("ExitCode(Validate()) = %d, want %d", got, want)
+	}
+
+	if got, want := errorfamily.Code(composed), errorfamily.Code(single); got != want {
+		t.Errorf("Code(Validate()) = %q, want %q", got, want)
 	}
 }
 

@@ -84,7 +84,7 @@ Middleware ordering contract against an SSE + MJPEG server (from the library's `
 
 ### 1. `ResponseRecorder` has no `Unwrap`: `SetWriteDeadline` fails through `Logging`
 
-Verified at v1.9.1: `recorder.go` defines `Status`, `WroteHeader`, `HeaderSnapshot`, `WriteHeader`, `Write`, `Flush`, `Hijack`, `Push` and nothing else. `ResponseRecorder` embeds the `http.ResponseWriter` interface, which does not promote `Unwrap`. A probe program wrapping a writer that implements `SetWriteDeadline` gave `nil` directly and `feature not supported` through `httputil.Logging`.
+Verified at v1.9.1: `httputil/recorder.go` defines `Status`, `WroteHeader`, `HeaderSnapshot`, `WriteHeader`, `Write`, `Flush`, `Hijack`, `Push` and nothing else. `ResponseRecorder` embeds the `http.ResponseWriter` interface, which does not promote `Unwrap`. A probe program wrapping a writer that implements `SetWriteDeadline` gave `nil` directly and `feature not supported` through `httputil.Logging`.
 
 Effect on the daemon: the calls at `handlers.go:256` and `stream.go:190` would log a warning on every stream connect and leave the 30s `WriteTimeout` in place, so SSE and MJPEG would be cut after 30 seconds. The daemon's own `statusRecorder` (`http.go:91-93`) has `Unwrap`, which is why it works today.
 

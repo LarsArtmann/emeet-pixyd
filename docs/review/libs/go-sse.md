@@ -1,6 +1,6 @@
 # Library review: go-sse in emeet-pixyd
 
-Verdict: **DO NOT ADOPT** (root module); **ADOPT (test-only, optional)** for `ssetest`; `sseparse` N/A.
+**Verdict: DO NOT ADOPT root.** The local hub is the right design; `ssetest` is covered by `datastartest`, and `sseparse` is N/A (transitive).
 
 emeet-pixyd carries a 70-line level-triggered notification hub (`sse.go`) plus the DataStar SDK for the wire format. go-sse's runtime surface (wire writer, `Stream`, generic `Broadcaster`, `Last-Event-ID` replay) duplicates what the SDK plus the local hub already do, and its replay and filter features answer questions this daemon does not have. The one real gap in the daemon, an SSE heartbeat for proxies, is already on the daemon ROADMAP and is better taken from `go-datastar/broadcast` (which wraps go-sse) than from go-sse directly, because mixing go-sse `Stream` writes with the SDK generator on one `ResponseWriter` is unsafe. `ssetest` can replace the hand-rolled line scanning and fixed sleeps in `sse_test.go` and is the only part worth adopting.
 
@@ -43,7 +43,7 @@ Dependencies a root adoption would add: `go-sse` `v0.7.0` requires `a-h/templ v0
 
 ### 1. Replace the local `Broadcaster` with `sse.Broadcaster[T]`: DO NOT ADOPT (WONT)
 
-- What go-sse offers over the local hub (`fanout.go`, `fanout_lifecycle.go` at `v0.7.0`): generic payload, `SubscribeFilter`, `WithBufferSize`, `WithOnDrop`, `SubscriberCount`, `Health`, `OnSubscribe`/`OnUnsubscribe`, `Shutdown(ctx)` drain, O(1) `Unsubscribe` by channel pointer.
+- What go-sse offers over the local hub (`go-sse/fanout.go`, `go-sse/fanout_lifecycle.go` at `v0.7.0`): generic payload, `SubscribeFilter`, `WithBufferSize`, `WithOnDrop`, `SubscriberCount`, `Health`, `OnSubscribe`/`OnUnsubscribe`, `Shutdown(ctx)` drain, O(1) `Unsubscribe` by channel pointer.
 - Why not: the daemon broadcasts a coalescible "refresh" token, so the documented drop-on-full policy of both hubs is harmless by design (a dropped kick is covered by the next kick or by the full snapshot sent on reconnect). `SubscribeFilter` needs a payload to filter on; there is none. `Replay` needs ordered, ID-stamped events; kicks are not events. `Shutdown` drain of `struct{}` tokens has no value. O(n) `Unsubscribe` (`sse.go:42-48`) is irrelevant at n equal to a handful of browser tabs. The swap would add a dependency for zero behavior change.
 - Effort: S. Risk: low. Priority: WONT.
 
@@ -81,4 +81,5 @@ Dependencies a root adoption would add: `go-sse` `v0.7.0` requires `a-h/templ v0
 3. (P2) Keep the heartbeat item from `ROADMAP.md:67`, drop the `LastEventID` replay half of that line (level-triggered snapshots make it unnecessary), and scope heartbeat to whichever DataStar implementation the daemon uses when it is picked up (prefer `go-datastar/broadcast` over raw go-sse).
 4. Update `AGENTS.md:48` wording only if item 2 lands ("test parsing via go-sse/ssetest; wire format still the DataStar SDK").
 
-Re-review triggers: (a) the daemon switches from `starfederation/datastar-go` to `go-datastar` (then go-sse arrives transitively through `broadcast` and this verdict flips to USED for the root module); (b) the daemon moves from full-panel snapshots to delta events, which would make `Replay` and `SubscribeFilter` relevant; (c) a user reports proxy idle disconnects on `/api/events`, which raises the heartbeat item to P1; (d) go-sse ships `v0.8.0` or later with a `Stream` that can share a writer with an external generator.
+Re-review triggers: (a) the daemon switches from `starfederation/datastar-go` to `go-datastar` (then go-sse arrives transitively through `broadcast` and this verdict flips to USED for the root module); (b) the daemon moves from full-panel snapshots to delta events, which would make `Replay` and `SubscribeFilter` relevant; (c) a user reports proxy idle disconnects on `/api/events`, which raises the heartbeat item to P1; (d) go-sse ships `v0.8.0` or later with a `Stream` that can share a writer with an external generator;
+- (e) the next go-sse tag that drops the exact `templ v0.3.1100` requirement re-opens the root-SDK swap question: master already requires `templ v0.3.1118`, while the consumer pins `templ v0.3.1100` (`go.mod:6`).

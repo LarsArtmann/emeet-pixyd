@@ -15,6 +15,7 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	"github.com/a-h/templ"
 	"github.com/dustin/go-humanize"
+	"github.com/larsartmann/go-datastar/static"
 	errorfamily "github.com/larsartmann/go-error-family"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/starfederation/datastar-go/datastar"
@@ -248,15 +249,9 @@ func (s *webServer) handleStatusPanel(responseWriter http.ResponseWriter, reques
 // data-init="@get('/api/events', {openWhenHidden: true})". It sends the current
 // panel on connect, then patches on every state-change broadcast.
 func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *http.Request) {
-	// The server's global WriteTimeout would cut this persistent stream at 30s;
-	// clear it so the connection lives until the client disconnects (mirrors the
-	// MJPEG path in stream.go). An abandoned client still ends the handler via
-	// sse.Context().Done().
-	rc := http.NewResponseController(responseWriter)
-	if dlErr := rc.SetWriteDeadline(time.Time{}); dlErr != nil {
-		slog.Warn("could not clear write deadline; SSE may be cut off by server timeout", "error", dlErr)
-	}
-
+	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so this
+	// persistent stream needs no per-handler deadline reset. An abandoned client
+	// still ends the handler via sse.Context().Done().
 	sse := datastar.NewSSE(responseWriter, request)
 
 	// Send initial panel state
@@ -477,8 +472,15 @@ func (s *webServer) handlePresetPull(responseWriter http.ResponseWriter, request
 	s.patchPresetResult(responseWriter, request, cmdPreset+" "+presetPull)
 }
 
+func serveDatastarJS(responseWriter http.ResponseWriter, _ *http.Request) {
+	responseWriter.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	responseWriter.Header().Set("Cache-Control", fmt.Sprintf("public, max-age=%d", int64(staticCacheMaxAge.Seconds())))
+	_, _ = responseWriter.Write(static.Bytes())
+}
+
 func newWebMux(server *webServer) *http.ServeMux {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /static/datastar.js", serveDatastarJS)
 	mux.Handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS))})
 	mux.HandleFunc("GET /{$}", server.handleIndex)
 	mux.HandleFunc("GET /panel", server.handleStatusPanel)

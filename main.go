@@ -21,6 +21,7 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	"github.com/coreos/go-systemd/v22/daemon"
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/httputil"
 )
 
 // Build info, overridden via -ldflags.
@@ -95,6 +96,14 @@ type Daemon struct {
 	broadcaster *Broadcaster
 
 	deps Dependencies
+
+	// mwStack is the validated HTTP middleware stack built once in NewDaemon
+	// and applied to the web mux in newHTTPServer. It stays nil for daemons
+	// constructed directly (tests); httpMiddlewareStack builds one lazily
+	// then, where a validation failure is a programming error (the stack's
+	// inputs are the fixed securityHeadersConfig), so it panics instead of
+	// discarding the error.
+	mwStack *httputil.MiddlewareStack
 }
 
 const hidCircuitBreakerThreshold = 3
@@ -102,17 +111,26 @@ const hidCircuitBreakerThreshold = 3
 const (
 	httpReadHeaderTimeout = 5 * time.Second
 	httpReadTimeout       = 10 * time.Second
-	httpWriteTimeout      = 30 * time.Second
-	httpIdleTimeout       = 60 * time.Second
-	httpMaxHeaderBytes    = 1 << 20
-	ueventChBufSize       = 8
-	shutdownTimeout       = 5 * time.Second
+	// httpWriteTimeoutDisabled keeps http.Server.WriteTimeout at 0: the SSE and
+	// MJPEG handlers hold a response open indefinitely, so a global write
+	// deadline would cut every stream. Slow-client protection is the reverse
+	// proxy's job (the daemon binds loopback only).
+	httpWriteTimeoutDisabled time.Duration = 0
+	httpIdleTimeout                        = 60 * time.Second
+	httpMaxHeaderBytes                     = 1 << 20
+	ueventChBufSize                        = 8
+	shutdownTimeout                        = 5 * time.Second
 )
 
 func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	err := cfg.Validate()
 	if err != nil {
-		return nil, errorfamily.Wrap(err, errorfamily.Classify(err), "daemon.validate_config", "validate config")
+		return nil, errorfamily.Wrap(
+			err,
+			errorfamily.Classify(err),
+			"daemon.validate_config",
+			"validate config",
+		)
 	}
 
 	d := &Daemon{
@@ -138,6 +156,22 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	d.deps.centerCamera = d.centerCamera
 	d.deps.v4l2Set = d.v4l2Set
 	d.deps.parsePTZ = d.parsePTZValues
+
+	// Build the HTTP middleware stack at construction: a broken chain is a
+	// programming error, so it must fail startup via this error path, before
+	// any listener binds and before READY=1, not at first request.
+	stack, stackErr := newHTTPMiddlewareStack(slog.Default())
+	if stackErr != nil {
+		return nil, errorfamily.Wrap(
+			stackErr,
+			errorfamily.Classify(stackErr),
+			"daemon.middleware_stack",
+			"build middleware stack",
+		)
+	}
+
+	d.mwStack = stack
+
 	// Persisted state wins on subsequent restarts; env-configured defaults apply
 	// only on first run (no valid state file present). This way EMEET_PIXYD_AUTO
 	// and EMEET_PIXYD_DEFAULT_AUDIO seed initial state, then the daemon takes over.
@@ -198,18 +232,34 @@ func sdNotify(state string) {
 	}
 }
 
+// httpMiddlewareStack returns the daemon's validated middleware stack,
+// building one lazily for daemons constructed outside NewDaemon (tests).
+// newHTTPMiddlewareStack already validates, and the stack's inputs (the fixed
+// securityHeadersConfig) are compile-time constants, so a build error here is
+// a programming error that cannot be returned: it panics, never discarded.
+func (d *Daemon) httpMiddlewareStack() *httputil.MiddlewareStack {
+	if d.mwStack != nil {
+		return d.mwStack
+	}
+
+	stack, err := newHTTPMiddlewareStack(slog.Default())
+	if err != nil {
+		panic(err)
+	}
+
+	return stack
+}
+
 func (d *Daemon) newHTTPServer() *http.Server {
 	webSrv := &webServer{daemon: d}
 	mux := newWebMux(webSrv)
 
 	return &http.Server{
-		Addr: d.config.WebAddr,
-		Handler: chain(
-			securityHeaderMiddleware, loggingMiddleware, requestIDMW,
-		)(mux),
+		Addr:              d.config.WebAddr,
+		Handler:           d.httpMiddlewareStack().Build(mux),
 		ReadHeaderTimeout: httpReadHeaderTimeout,
 		ReadTimeout:       httpReadTimeout,
-		WriteTimeout:      httpWriteTimeout,
+		WriteTimeout:      httpWriteTimeoutDisabled,
 		IdleTimeout:       httpIdleTimeout,
 		MaxHeaderBytes:    httpMaxHeaderBytes,
 	}
@@ -319,7 +369,10 @@ func (d *Daemon) handleShutdown(cancel context.CancelFunc, httpSrv *http.Server)
 	d.mu.Unlock()
 	cancel()
 
-	if removeErr := os.Remove(d.config.SocketPath()); removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
+	if removeErr := os.Remove(
+		d.config.SocketPath(),
+	); removeErr != nil &&
+		!errors.Is(removeErr, fs.ErrNotExist) {
 		slog.Debug("stale socket removal on shutdown failed", "err", removeErr)
 	}
 

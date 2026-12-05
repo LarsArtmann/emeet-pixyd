@@ -186,10 +186,7 @@ func (s *webServer) setupStream(
 		return streamResult{}
 	}
 
-	rc := http.NewResponseController(responseWriter)
-	if dlErr := rc.SetWriteDeadline(time.Time{}); dlErr != nil {
-		slog.Warn("could not clear write deadline; stream may be cut off by server timeout", "error", dlErr)
-	}
+	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so the stream needs no per-handler deadline reset.
 
 	cmd := ffmpegStreamCmd(ctx, status.Device)
 
