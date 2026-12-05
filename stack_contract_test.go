@@ -22,7 +22,7 @@ func startStackServer(t *testing.T, d *Daemon) stackServer {
 
 	server := d.newHTTPServer()
 
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen on free port: %v", err)
 	}
@@ -56,8 +56,6 @@ func getThroughStack(t *testing.T, server stackServer, path string) *http.Respon
 	if err != nil {
 		t.Fatalf("GET %s: %v", path, err)
 	}
-
-	t.Cleanup(func() { _ = resp.Body.Close() })
 
 	return resp
 }
@@ -93,6 +91,7 @@ func TestStackContract_SSEStream(t *testing.T) {
 	server := startStackServer(t, d)
 
 	resp := getThroughStack(t, server, "/api/events")
+	t.Cleanup(func() { _ = resp.Body.Close() })
 
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
@@ -139,6 +138,7 @@ func TestStackContract_HealthBodyUnchanged(t *testing.T) {
 	server := startStackServer(t, d)
 
 	resp := getThroughStack(t, server, "/api/health")
+	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
@@ -160,6 +160,7 @@ func TestStackContract_StatusJSONFields(t *testing.T) {
 	server := startStackServer(t, d)
 
 	resp := getThroughStack(t, server, "/api/status")
+	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
@@ -197,6 +198,7 @@ func TestStackContract_SnapshotHeaders(t *testing.T) {
 	server := startStackServer(t, d)
 
 	resp := getThroughStack(t, server, "/api/snapshot")
+	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusServiceUnavailable)
