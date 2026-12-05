@@ -105,7 +105,7 @@ func listenNetlinkUevents(ctx context.Context, ch chan<- struct{}) {
 				return
 			}
 
-			slog.Debug("uevent read error, retrying", "error", readErr)
+			logUeventReadError(readErr)
 
 			continue
 		}
@@ -124,6 +124,20 @@ func listenNetlinkUevents(ctx context.Context, ch chan<- struct{}) {
 			return
 		}
 	}
+}
+
+// logUeventReadError reports a uevent socket read error that is about to be
+// retried. Transient errors (EAGAIN, timeouts, deadlines) are expected on a
+// non-blocking netlink socket and stay at Debug; anything non-retryable is
+// worth surfacing at Warn. The loop always retries either way.
+func logUeventReadError(err error) {
+	if errorfamily.IsRetryable(err) {
+		slog.Debug("uevent read error, retrying", "error", err)
+
+		return
+	}
+
+	slog.Warn("uevent read error, retrying", "error", err)
 }
 
 // noopUeventListener is a no-op UeventListener for tests.
