@@ -85,13 +85,7 @@ func runDaemonCommand(t *testing.T, d *Daemon, cmd string) {
 }
 
 func TestIntegration_TiltPrivacyTrap(t *testing.T) {
-	probeResult := probeDevices(nil)
-
-	if probeResult.VideoDev == "" || probeResult.HidrawDev == "" {
-		t.Skip("no PIXY device found — connect hardware to run this test")
-	}
-
-	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
+	d, probeResult := requireHardwareDaemon(t)
 	dev := newHIDRawDevice(probeResult.HidrawDev)
 
 	// Baseline: known mode and position.
@@ -245,29 +239,29 @@ func trapEngaged(luma, baseline float64) bool { return luma < baseline*trapCover
 // lensOpen reports whether the lens reads open relative to baseline.
 func lensOpen(luma, baseline float64) bool { return luma >= baseline*lensOpenRatio }
 
-// TestIntegration_PrivacyTrapRecovery measures privacy optically (a covered
-// lens is dark) and answers the reported bug with clean sequencing: NO HID
-// queries run between the trap and the recovery attempts, so nothing pokes
-// the mode interface and contaminates the result.
-func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
-	probeResult := probeDevices(nil)
+func requireHardwareDaemon(t *testing.T) (*Daemon, probeResult) {
+	t.Helper()
 
-	if probeResult.VideoDev == "" || probeResult.HidrawDev == "" {
+	result := probeDevices(nil)
+	if result.VideoDev == "" || result.HidrawDev == "" {
 		t.Skip("no PIXY device found — connect hardware to run this test")
 	}
 
-	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
+	return newTestDaemon(t, pixy.DesiredIdle, result.VideoDev, result.HidrawDev), result
+}
 
-	frameLuma := lumaProbeWithTilt(t, d, probeResult.VideoDev)
+func openLensTracking(t *testing.T, d *Daemon) {
+	t.Helper()
 
-	// Sanity: camera open and the room is lit — otherwise luma verdicts are
-	// meaningless. One retry absorbs state left by whichever hardware test
-	// ran before this one.
 	runDaemonCommand(t, d, "tilt 0")
 	runDaemonCommand(t, d, "track")
 	time.Sleep(motorSettleWait)
+}
 
-	baseline := frameLuma("baseline: tracking, tilt 0")
+func litBaseline(t *testing.T, d *Daemon, frameLuma func(string) float64, step string) float64 {
+	t.Helper()
+
+	baseline := frameLuma(step)
 	if baseline < lumaMinBaseline {
 		runDaemonCommand(t, d, "track")
 		time.Sleep(motorSettleWait)
@@ -277,6 +271,25 @@ func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
 	if baseline < lumaMinBaseline {
 		t.Skipf("baseline luma %.1f too dark to judge privacy optically — light the room", baseline)
 	}
+
+	return baseline
+}
+
+// TestIntegration_PrivacyTrapRecovery measures privacy optically (a covered
+// lens is dark) and answers the reported bug with clean sequencing: NO HID
+// queries run between the trap and the recovery attempts, so nothing pokes
+// the mode interface and contaminates the result.
+func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
+	d, probeResult := requireHardwareDaemon(t)
+
+	frameLuma := lumaProbeWithTilt(t, d, probeResult.VideoDev)
+
+	// Sanity: camera open and the room is lit — otherwise luma verdicts are
+	// meaningless. One retry absorbs state left by whichever hardware test
+	// ran before this one.
+	openLensTracking(t, d)
+
+	baseline := litBaseline(t, d, frameLuma, "baseline: tracking, tilt 0")
 
 	// Confirm the mode write path optically before judging the trap.
 	runDaemonCommand(t, d, "privacy")
@@ -352,9 +365,7 @@ func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
 	}
 
 	// Leave the camera open, centered, consistent with the running daemon.
-	runDaemonCommand(t, d, "tilt 0")
-	runDaemonCommand(t, d, "track")
-	time.Sleep(motorSettleWait)
+	openLensTracking(t, d)
 	frameLuma("cleanup: tilt 0, tracking")
 }
 
@@ -364,24 +375,13 @@ func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
 // must recover the lens within the measurement window. Before the fix every
 // delay round below stayed covered (luma 12-34).
 func TestIntegration_PrivacyTrapTimingRace(t *testing.T) {
-	probeResult := probeDevices(nil)
-
-	if probeResult.VideoDev == "" || probeResult.HidrawDev == "" {
-		t.Skip("no PIXY device found — connect hardware to run this test")
-	}
-
-	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
+	d, probeResult := requireHardwareDaemon(t)
 
 	frameLuma := lumaProbe(t, d, probeResult.VideoDev)
 
-	runDaemonCommand(t, d, "tilt 0")
-	runDaemonCommand(t, d, "track")
-	time.Sleep(motorSettleWait)
+	openLensTracking(t, d)
 
-	baseline := frameLuma("baseline")
-	if baseline < lumaMinBaseline {
-		t.Skipf("baseline luma %.1f too dark to judge privacy optically — light the room", baseline)
-	}
+	baseline := litBaseline(t, d, frameLuma, "baseline")
 
 	for _, delay := range []time.Duration{0, 300 * time.Millisecond, 800 * time.Millisecond, 1500 * time.Millisecond} {
 		t.Run("delay_"+delay.String(), func(t *testing.T) {
@@ -419,9 +419,7 @@ func TestIntegration_PrivacyTrapTimingRace(t *testing.T) {
 		})
 	}
 
-	runDaemonCommand(t, d, "tilt 0")
-	runDaemonCommand(t, d, "track")
-	time.Sleep(motorSettleWait)
+	openLensTracking(t, d)
 	frameLuma("cleanup: tilt 0, tracking")
 }
 
@@ -430,13 +428,7 @@ func TestIntegration_PrivacyTrapTimingRace(t *testing.T) {
 // Candidates: (A) a later same-mode write at +5s — distinguishes window
 // extension from state latching; (B) privacy then track — a mode bounce.
 func TestIntegration_TrapRecoveryMatrix(t *testing.T) {
-	probeResult := probeDevices(nil)
-
-	if probeResult.VideoDev == "" || probeResult.HidrawDev == "" {
-		t.Skip("no PIXY device found — connect hardware to run this test")
-	}
-
-	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
+	d, probeResult := requireHardwareDaemon(t)
 
 	frameLuma := lumaProbe(t, d, probeResult.VideoDev)
 
@@ -517,9 +509,7 @@ func TestIntegration_TrapRecoveryMatrix(t *testing.T) {
 		t.Log("D: idle→track ends covered — tracking cannot stick in the zone once poisoned")
 	}
 
-	runDaemonCommand(t, d, "tilt 0")
-	runDaemonCommand(t, d, "track")
-	time.Sleep(motorSettleWait)
+	openLensTracking(t, d)
 	frameLuma("cleanup: tilt 0, tracking")
 }
 
@@ -527,24 +517,13 @@ func TestIntegration_TrapRecoveryMatrix(t *testing.T) {
 // does leaving the tilt zone re-open the lens on its own, and how does idle
 // interact with the cover. All verdicts optical, all writes settled.
 func TestIntegration_PrivacyTrapBoundaries(t *testing.T) {
-	probeResult := probeDevices(nil)
-
-	if probeResult.VideoDev == "" || probeResult.HidrawDev == "" {
-		t.Skip("no PIXY device found — connect hardware to run this test")
-	}
-
-	d := newTestDaemon(t, pixy.DesiredIdle, probeResult.VideoDev, probeResult.HidrawDev)
+	d, probeResult := requireHardwareDaemon(t)
 
 	frameLuma := lumaProbeWithTilt(t, d, probeResult.VideoDev)
 
-	runDaemonCommand(t, d, "tilt 0")
-	runDaemonCommand(t, d, "track")
-	time.Sleep(motorSettleWait)
+	openLensTracking(t, d)
 
-	baseline := frameLuma("baseline: tracking, tilt 0")
-	if baseline < lumaMinBaseline {
-		t.Skipf("baseline luma %.1f too dark to judge privacy optically — light the room", baseline)
-	}
+	baseline := litBaseline(t, d, frameLuma, "baseline: tracking, tilt 0")
 
 	// Trap, then leave the zone with NO mode write in between.
 	runDaemonCommand(t, d, "tilt -85")
@@ -585,9 +564,7 @@ func TestIntegration_PrivacyTrapBoundaries(t *testing.T) {
 		t.Log("settled idle write does NOT recover the trapped lens")
 	}
 
-	runDaemonCommand(t, d, "tilt 0")
-	runDaemonCommand(t, d, "track")
-	time.Sleep(motorSettleWait)
+	openLensTracking(t, d)
 	frameLuma("cleanup: tilt 0, tracking")
 }
 

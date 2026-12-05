@@ -36,52 +36,47 @@ func TestProbeHidraw_PIXYFound(t *testing.T) {
 	}
 }
 
-func TestProbeHidraw_PIXY2KFound(t *testing.T) {
+func TestProbeHidraw_PIXYFamilyVariants(t *testing.T) {
 	t.Parallel()
 
-	// PIXY 2K (328f:0118) reports the same HID layout as the original
-	// (issue #6); only the product ID differs.
-	root := t.TempDir()
-	createFakeHidraw(t, root, []fakeHidrawDev{
+	tests := []struct {
+		name    string
+		hidID   string
+		hidName string
+		want    pixy.Model
+	}{
 		{
-			name:    "hidraw8",
+			name: "PIXY 2K",
+			// Same HID layout as the original (issue #6); only the product ID differs.
 			hidID:   "0003:0000328F:00000118",
 			hidName: "EMEET EMEET PIXY 2K", //nolint:dupword // literal hardware-reported HID_NAME
+			want:    pixy.Model2K,
 		},
-	})
-
-	result, model := probeHidraw(root, nil)
-
-	if result != "/dev/hidraw8" {
-		t.Errorf("expected /dev/hidraw8, got %s", result)
-	}
-
-	if model != pixy.Model2K {
-		t.Errorf("model = %q, want %q", model, pixy.Model2K)
-	}
-}
-
-func TestProbeHidraw_PikoDualFound(t *testing.T) {
-	t.Parallel()
-
-	// EMEET Piko Dual (328f:0101) is classified as PIXY-family (issue #26).
-	root := t.TempDir()
-	createFakeHidraw(t, root, []fakeHidrawDev{
 		{
-			name:    "hidraw9",
+			name:    "Piko Dual",
 			hidID:   "0003:0000328F:00000101",
 			hidName: "EMEET EMEET Piko Dual", //nolint:dupword // literal hardware-reported HID_NAME
+			want:    pixy.ModelPikoDual,
 		},
-	})
-
-	result, model := probeHidraw(root, nil)
-
-	if result != "/dev/hidraw9" {
-		t.Errorf("expected /dev/hidraw9, got %s", result)
 	}
 
-	if model != pixy.ModelPikoDual {
-		t.Errorf("model = %q, want %q", model, pixy.ModelPikoDual)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			createFakeHidraw(t, root, []fakeHidrawDev{{name: "hidraw8", hidID: tc.hidID, hidName: tc.hidName}})
+
+			result, model := probeHidraw(root, nil)
+
+			if want := "/dev/hidraw8"; result != want {
+				t.Errorf("expected %s, got %s", want, result)
+			}
+
+			if model != tc.want {
+				t.Errorf("model = %q, want %q", model, tc.want)
+			}
+		})
 	}
 }
 
