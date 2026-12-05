@@ -223,32 +223,6 @@ func handleEventsGoroutineCount(t *testing.T) int {
 	return strings.Count(buf.String(), "handleEvents")
 }
 
-// waitHandleEventsGoroutineExit polls the goroutine profile until the SSE
-// handler goroutine count returns to baseline after a client disconnect: it
-// passes once the count is exactly baseline, and fails the test if the count
-// drops below baseline or stays above baseline past the deadline.
-func waitHandleEventsGoroutineExit(t *testing.T, baseline int) {
-	t.Helper()
-
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		got := handleEventsGoroutineCount(t)
-		if got <= baseline {
-			if got != baseline {
-				t.Fatalf("handleEvents goroutines = %d, want baseline %d", got, baseline)
-			}
-
-			return
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatalf("handleEvents goroutines = %d after client disconnect, want baseline %d", got, baseline)
-		}
-
-		time.Sleep(20 * time.Millisecond)
-	}
-}
-
 func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 	t.Parallel()
 
@@ -274,7 +248,24 @@ func TestSSEEndpoint_HandlerExitsOnClientDisconnect(t *testing.T) {
 		t.Fatalf("close sse body: %v", err)
 	}
 
-	waitHandleEventsGoroutineExit(t, baseline)
+	deadline := time.Now().Add(3 * time.Second)
+
+	for {
+		got := handleEventsGoroutineCount(t)
+		if got <= baseline {
+			if got != baseline {
+				t.Fatalf("handleEvents goroutines = %d, want baseline %d", got, baseline)
+			}
+
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("handleEvents goroutines = %d after client disconnect, want baseline %d", got, baseline)
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func TestBroadcaster_SubscribeBroadcastReceive(t *testing.T) {
