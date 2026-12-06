@@ -21,6 +21,7 @@ curl -s http://127.0.0.1:8090/api/status
   "device": "/dev/video0",
   "model": "PIXY 2K",
   "online": true,
+  "controllable": true,
   "inCall": true,
   "auto": "full",
   "audio": "nc",
@@ -32,9 +33,9 @@ curl -s http://127.0.0.1:8090/api/status
 
 | Field     | Type    | Notes                                                                                   |
 | --------- | ------- | --------------------------------------------------------------------------------------- |
-| `camera`  | string  | `tracking`, `idle`, `privacy`, or `offline`                                             |
+| `camera`  | string  | `tracking`, `idle`, or `privacy`: the desired mode, kept while unplugged; see `online`  |
 | `device`  | string  | Video device path (`/dev/videoX`); empty when no camera is present                      |
-| `model`   | string  | `PIXY` or `PIXY 2K`; empty when unknown                                                 |
+| `model`   | string  | `PIXY`, `PIXY 2K`, or `Piko Dual`; empty when unknown                                  |
 | `online`  | bool    | `false` when the daemon runs but no camera is attached                                  |
 | `controllable` | bool | `false` when the HID node is missing (device present but vendor commands cannot reach it, e.g. missing udev permissions) |
 | `inCall`  | bool    | Call detection is active                                                                |
@@ -119,13 +120,20 @@ PluginComponent {
 
     property string daemonUrl: pluginData.daemonUrl || "http://127.0.0.1:8090"
     property bool daemonUp: false
-    property string camera: "offline"
+    property bool cameraOnline: false
+    property string camera: "idle"
 
-    // "off" means the daemon itself is unreachable (connection refused),
-    // which is distinct from the camera reporting the "offline" state.
-    readonly property string statusLabel: root.daemonUp ? root.camera : "off"
+    // "off" means the daemon itself is unreachable (connection refused).
+    // "offline" means it answers but reports no camera (`online` false).
+    // `camera` is the desired mode and outlives an unplug, so the label
+    // must key on `online`, not on `camera`.
+    readonly property string statusLabel: {
+        if (!root.daemonUp) return "off";
+        if (!root.cameraOnline) return "offline";
+        return root.camera;
+    }
     readonly property color stateColor: {
-        if (!root.daemonUp) return Theme.outline;
+        if (!root.daemonUp || !root.cameraOnline) return Theme.outline;
         if (root.camera === "privacy") return Theme.error;
         if (root.camera === "idle") return Theme.warning;
         if (root.camera === "tracking") return Theme.primary;
@@ -142,10 +150,11 @@ PluginComponent {
                 try {
                     var data = JSON.parse(this.text);
                     root.daemonUp = true;
-                    root.camera = data.camera || "offline";
+                    root.cameraOnline = data.online === true;
+                    root.camera = data.camera || "idle";
                 } catch (e) {
                     root.daemonUp = false;
-                    root.camera = "offline";
+                    root.cameraOnline = false;
                 }
             }
         }

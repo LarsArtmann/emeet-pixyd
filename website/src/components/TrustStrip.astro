@@ -1,0 +1,40 @@
+---
+// Four trust claims under the hero CTAs, each checked against the code and
+// linked to the docs page where a visitor can verify it:
+//   loopback only: internal/pixy/pixy.go DefaultWebAddr = 127.0.0.1:8090
+//   no telemetry: update.go holds the only outbound call (one daily release check)
+//   signed releases: .goreleaser.yaml signs checksums.txt with cosign (+ SLSA provenance)
+//   no root: modules/nixos.nix runs the daemon as a systemd user service
+const chips = [
+  {
+    label: 'Loopback only',
+    title: 'The web panel defaults to 127.0.0.1:8090, never exposed to the network',
+    href: '/guides/web-ui/',
+  },
+  {
+    label: 'No telemetry',
+    title: 'No analytics or data collection; the only outbound call is one daily GitHub release check, which can be turned off',
+    href: '/guides/configuration/',
+  },
+  {
+    label: 'Signed releases',
+    title: 'checksums.txt is cosign-signed and carries SLSA build provenance',
+    href: '/getting-started/installation/',
+  },
+  {
+    label: 'No root',
+    title: 'Runs as a systemd user service; udev rules grant device access to your user',
+    href: '/getting-started/installation/',
+  },
+];
+---
+
+<ul class="flex flex-wrap items-center justify-center gap-2 mb-12">
+  {chips.map((chip) => (
+    <li>
+      <a href={chip.href} data-astro-prefetch title={chip.title} class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border bg-bg-card-solid text-xs text-text-muted hover:text-text-primary hover:border-border-hover transition-colors duration-150 no-underline">
+        {chip.label}
+      </a>
+    </li>
+  ))}
+</ul>

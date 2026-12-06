@@ -4,7 +4,7 @@
     "public": "dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "**/src/**"],
     "cleanUrls": true,
-    "trailingSlash": false,
+    "trailingSlash": true,
     "redirects": [
       {
         "source": "/docs/:path*",
@@ -33,10 +33,6 @@
             "value": "DENY"
           },
           {
-            "key": "X-XSS-Protection",
-            "value": "1; mode=block"
-          },
-          {
             "key": "Referrer-Policy",
             "value": "strict-origin-when-cross-origin"
           },
@@ -63,8 +59,20 @@
           }
         ]
       },
+      // Only content-hashed output may be immutable. Everything else (unhashed
+      // public/ files like js, screenshots, the demo video and the favicon)
+      // keeps must-revalidate so replacements actually reach returning visitors.
       {
-        "source": "**/*.@(css|js|jpg|jpeg|gif|png|svg|ico|webp|avif|woff|woff2|mp4|webm|mov)",
+        "source": "**/_astro/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "**/*.woff2",
         "headers": [
           {
             "key": "Cache-Control",

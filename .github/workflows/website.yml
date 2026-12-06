@@ -186,3 +186,33 @@ jobs:
           done
           echo "ERROR: https://emeet-pixyd.lars.software did not serve the new release"
           exit 1
+
+      # URL-shape and cache contract (2026-12-06): Astro emits `/path/` links,
+      # so the slash form must be the canonical 200 and the slash-less form a
+      # 301. Only content-hashed `_astro/` assets may be cached immutable; the
+      # unhashed files under public/ (js, screenshots, video) must revalidate.
+      - name: Smoke test URL shape and cache headers
+        if: steps.secret.outputs.present == 'true'
+        run: |
+          base=https://emeet-pixyd.lars.software
+          asset=$(grep -o '/_astro/[^"]*\.\(css\|js\)' dist/index.html | head -1)
+          contract() {
+            local code cache
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$base/getting-started/installation/")
+            [ "$code" = "200" ] || { echo "slash URL answered $code, expected 200"; return 1; }
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$base/getting-started/installation")
+            [ "$code" = "301" ] || { echo "slash-less URL answered $code, expected 301"; return 1; }
+            cache=$(curl -sI "$base$asset" | tr -d '\r' | grep -i '^cache-control:')
+            case "$cache" in *[Ii]mmutable*) ;; *) echo "$asset cache-control: ${cache:-none}, expected immutable"; return 1 ;; esac
+            cache=$(curl -sI "$base/js/header.js" | tr -d '\r' | grep -i '^cache-control:')
+            case "$cache" in *[Ii]mmutable*) echo "/js/header.js must not be immutable: $cache"; return 1 ;; esac
+          }
+          for attempt in 1 2 3; do
+            if contract; then
+              echo "URL shape and cache headers OK ($asset, attempt $attempt)"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "ERROR: URL shape or cache headers violate the hosting contract in firebase.json"
+          exit 1

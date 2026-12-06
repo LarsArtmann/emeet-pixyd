@@ -1,33 +1,47 @@
 ---
 title: Installation
-description: Install emeet-pixyd — prebuilt binaries, NixOS module, or build from source
+description: Install emeet-pixyd with prebuilt binaries, the NixOS module, or from source
 ---
 
 import { CardGrid, Card } from "@astrojs/starlight/components";
 
-emeet-pixyd runs on Linux (x86_64 + aarch64) and requires an EMEET PIXY dual-camera AI webcam (USB `328f:00c0`), PIXY 2K (`328f:0118`), or Piko Dual (`328f:0101`, experimental) — see [Supported Devices](/getting-started/supported-devices/) for the full compatibility matrix, including which other EMEET webcams are recognized.
+emeet-pixyd runs on Linux (x86_64 + aarch64) and requires an EMEET PIXY dual-camera AI webcam (USB `328f:00c0`), PIXY 2K (`328f:0118`), or Piko Dual (`328f:0101`, experimental). See [Supported Devices](/getting-started/supported-devices/) for the full compatibility matrix, including which other EMEET webcams are recognized.
 
 ## Prerequisites
 
-- **Linux** (x86_64 or aarch64) — the daemon uses Linux-specific APIs (`/proc`, netlink, V4L2, hidraw)
+- **Linux** (x86_64 or aarch64): the daemon uses Linux-specific APIs (`/proc`, netlink, V4L2, hidraw)
 - **EMEET PIXY** webcam connected via USB
 - **Go 1.27+** (only for building from source)
 
 ## Download a Release
 
-Every release ships static linux binaries (amd64 + arm64) with checksums — no runtime installs needed:
+Every release ships static linux binaries (amd64 + arm64) with checksums. No runtime installs needed:
 
 ```bash
 wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz
 wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt
 sha256sum -c checksums.txt --ignore-missing
 tar -xzf emeet-pixyd_linux_amd64.tar.gz
-./emeet-pixyd
+install -Dm 755 emeet-pixyd ~/.local/bin/emeet-pixyd
 ```
 
-Replace `amd64` with `arm64` on aarch64. The checksums file is cosign-signed and carries SLSA build provenance — verification instructions are in each release's notes.
+Make sure `~/.local/bin` is on your `PATH` (it is by default on most desktop distributions).
 
-## NixOS (recommended)
+Replace `amd64` with `arm64` on aarch64. The checksums file is keylessly signed with cosign via GitHub OIDC:
+
+```bash
+wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt.bundle.json
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.bundle.json \
+  --certificate-identity-regexp '^https://github\.com/LarsArtmann/emeet-pixyd/\.github/workflows/release\.yml@refs/tags/' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+```
+
+Releases also carry SLSA build provenance over `checksums.txt` (which transitively covers every tarball); the attestation is on each release page.
+
+## Run the daemon
+
+### NixOS (recommended)
 
 Add the flake input and enable the module:
 
@@ -60,6 +74,87 @@ That's it. The module installs:
 - All runtime dependencies in PATH (`v4l-utils`, `wireplumber`, `libnotify`)
 - A tmpfiles.d entry for `/run/emeet-pixyd`
 
+### Other distributions (Arch, Fedora, Ubuntu, and friends)
+
+These steps are derived from the NixOS module (`modules/nixos.nix`) and checked with `systemd-analyze --user verify`, but they are tested on NixOS only until a non-NixOS report lands. If a step fails, open an issue at [github.com/LarsArtmann/emeet-pixyd/issues](https://github.com/LarsArtmann/emeet-pixyd/issues) with your distribution and the output of `emeet-pixyd device`.
+
+The daemon shells out to these helpers and checks for them at startup:
+
+| Tool          | Comes with                 | What it enables                    | If it is missing                    |
+| ------------- | -------------------------- | ---------------------------------- | ----------------------------------- |
+| `v4l2-ctl`    | `v4l-utils`                | pan/tilt/zoom control              | PTZ control unavailable             |
+| `ffmpeg`      | `ffmpeg`                   | MJPEG preview in the web UI        | MJPEG streaming unavailable         |
+| `wpctl`       | `wireplumber` (PipeWire)   | switching the default source       | PipeWire source switching unavailable |
+| `notify-send` | `libnotify`                | desktop call notifications         | desktop notifications unavailable   |
+
+Install them with your distribution's package manager. Every miss is reported at startup and shows up as an `extdep:<binary>` reason in `/api/health`, `/api/status`, and the web panel banner; installing the tool and restarting the service clears it.
+
+#### 1. Device access
+
+Create `/etc/udev/rules.d/70-emeet-pixy.rules` (the same two rules the NixOS module ships):
+
+```ini
+# EMEET PIXY HID access for camera control (tracking, audio, gesture, privacy).
+# 00c0 = PIXY, 0118 = PIXY 2K (issue #6), 0101 = Piko Dual (issue #26).
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0101|0118", GROUP="video", MODE="0660", TAG+="uaccess"
+# EMEET PIXY video device access
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0101|0118", GROUP="video", MODE="0660", TAG+="uaccess"
+```
+
+```bash
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Unplug and replug the camera; `ls -l /dev/hidraw*` must show group `video` for the PIXY nodes. If permission problems persist, see [Troubleshooting](/getting-started/troubleshooting/).
+
+#### 2. systemd user service
+
+Create `~/.config/systemd/user/emeet-pixyd.service`:
+
+```ini
+[Unit]
+Description=EMEET PIXY Webcam Auto-Activation Daemon
+After=pipewire.service graphical-session.target
+Wants=pipewire.service
+
+[Service]
+Type=notify
+ExecStart=%h/.local/bin/emeet-pixyd
+Environment=EMEET_PIXYD_STATE_DIR=%t/emeet-pixyd
+Environment=EMEET_PIXYD_AUTO=full
+Environment=EMEET_PIXYD_DEFAULT_AUDIO=nc
+Environment=EMEET_PIXYD_WEB_ADDR=127.0.0.1:8090
+Restart=on-failure
+RestartSec=3
+WatchdogSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%t/emeet-pixyd
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
+```
+
+This unit is the NixOS module's service adapted for a plain user session: the state directory moves from the root-owned `/run/emeet-pixyd` to `%t/emeet-pixyd` (your `XDG_RUNTIME_DIR`; the socket and `state.json` both live there, and the daemon creates the directory itself), and `WantedBy=default.target` starts the daemon at login regardless of how your display manager wires up `graphical-session.target`. Two lines from the module were dropped because a user manager cannot apply them: `OOMScoreAdjust=-100` (a negative score needs root privileges) and `PartOf=graphical-session.target` (it would stop the daemon at logout without restarting it at the next login). The remaining sandbox lines need unprivileged user namespaces and cgroup delegation for user units, which current Arch, Fedora, and Ubuntu ship by default; if the service fails to start with a mount-namespacing or memory-controller error, remove `PrivateTmp`, `ProtectSystem`, `ReadWritePaths`, or `MemoryMax` accordingly.
+
+:::note[No root anywhere]
+The daemon never needs root: it talks to the camera through the udev rules above and keeps its socket and state under your runtime directory.
+:::
+
+#### 3. Start
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now emeet-pixyd.service
+systemctl --user status emeet-pixyd.service
+emeet-pixyd status
+```
+
+Logs follow with `journalctl --user -u emeet-pixyd -f`; the other environment variables are listed in the [Configuration](/guides/configuration/) guide.
+
 ## Build from Source
 
 ```bash
@@ -72,20 +167,18 @@ nix build    # or: go build -o emeet-pixyd .
 If building with `go build` directly, run `templ generate` first if you've modified any `.templ` files. The Nix build compiles the committed generated files as-is, so it never regenerates them.
 :::
 
-### Manual Dependencies
+## Upgrade and uninstall
 
-If not using the NixOS module, ensure these are in your `PATH`:
+| Path    | Upgrade                                                                                                                     | Uninstall                                                                                                                                                                                                                                                     |
+| ------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tarball | Download and verify the new tarball, replace `~/.local/bin/emeet-pixyd`, then `systemctl --user restart emeet-pixyd.service` | `systemctl --user disable --now emeet-pixyd.service`, delete `~/.config/systemd/user/emeet-pixyd.service` and `/etc/udev/rules.d/70-emeet-pixy.rules`, run `systemctl --user daemon-reload` and `sudo udevadm control --reload-rules`, delete `~/.local/bin/emeet-pixyd` |
+| NixOS   | Update the flake input and rebuild your system                                                                              | Set `hardware.emeet-pixy.enable = false` (or remove the module) and rebuild                                                                                                                                                                                    |
 
-| Tool          | Purpose                           | Required            |
-| ------------- | --------------------------------- | ------------------- |
-| `v4l2-ctl`    | Pan/tilt/zoom control via V4L2    | Yes                 |
-| `ffmpeg`      | MJPEG streaming in web UI         | For preview only    |
-| `wpctl`       | PipeWire default source switching | For audio switching |
-| `notify-send` | Desktop notifications             | Optional            |
+The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and either bring their own user unit (the one above works as-is) or enable the NixOS module through NixOS.
 
 ## Verify Installation
 
-Start the daemon:
+If you run the daemon without a service, start it in a terminal:
 
 ```bash
 emeet-pixyd
@@ -101,7 +194,7 @@ If the PIXY is connected, you should see camera state, audio mode, PTZ position,
 
 ## Where to go next
 
-- [Quick Start](/getting-started/quick-start/) — get running in 5 minutes
-- [Auto Modes](/guides/auto-modes/) — understand the four automation strategies
-- [CLI Reference](/guides/cli-reference/) — all available commands
-- [Configuration](/guides/configuration/) — env vars and NixOS options
+- [Quick Start](/getting-started/quick-start/): get running in 5 minutes
+- [Auto Modes](/guides/auto-modes/): understand the four automation strategies
+- [CLI Reference](/guides/cli-reference/): all available commands
+- [Configuration](/guides/configuration/): env vars and NixOS options

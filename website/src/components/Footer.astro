@@ -2,18 +2,42 @@
 import Logo from './Logo.astro';
 import Newsletter from './Newsletter.astro';
 import { siteConfig } from '../data/config';
+
+// Build provenance, injected through vite.define in astro.config.mjs.
+// Both values are null when the site is built outside a git checkout,
+// and the build line stays hidden in that case.
+const buildDate = import.meta.env.BUILD_DATE;
+const buildSha = import.meta.env.BUILD_SHA;
+
+const showBuildLine = buildDate !== null && buildSha !== null;
+
+const links = [
+  { label: 'Install', href: '/getting-started/installation/', external: false },
+  { label: 'Supported devices', href: '/getting-started/supported-devices/', external: false },
+  { label: 'Troubleshooting', href: '/troubleshooting/', external: false },
+  { label: 'Changelog', href: '/changelog/', external: false },
+  { label: 'Report a problem', href: `${siteConfig.github}/issues`, external: true },
+];
 ---
 
 <footer role="contentinfo" class="border-t border-border mt-24" data-animate>
   <Newsletter maxWidth="max-w-7xl" />
-  <div class="max-w-7xl mx-auto px-6 py-12 flex flex-col md:flex-row items-center justify-between gap-4">
-    <div class="flex items-center gap-2.5">
-      <Logo width={20} height={20} />
-      <span class="text-sm text-text-muted">MIT License &middot; Built by <a href={siteConfig.author.url} target="_blank" rel="noopener noreferrer" class="text-text-secondary hover:text-text-primary transition-colors duration-150 underline underline-offset-2">{siteConfig.author.name}</a></span>
+  <div class="max-w-7xl mx-auto px-6 py-12">
+    <div class="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+      <div class="flex items-center gap-2.5">
+        <Logo width={20} height={20} />
+        <span class="text-sm text-text-muted">MIT License &middot; Built by <a href={siteConfig.author.url} target="_blank" rel="noopener noreferrer" class="text-text-secondary hover:text-text-primary transition-colors duration-150 underline underline-offset-2">{siteConfig.author.name}</a>{showBuildLine && <span> &middot; Site built {buildDate.slice(0, 10)} ({buildSha})</span>}</span>
+      </div>
+      <nav aria-label="Footer" class="flex items-center justify-center flex-wrap gap-5 text-sm">
+        {links.map((link) => (
+          link.external
+            ? <a href={link.href} target="_blank" rel="noopener noreferrer" class="text-text-muted hover:text-text-primary transition-colors duration-150 no-underline">{link.label}</a>
+            : <a href={link.href} data-astro-prefetch class="text-text-muted hover:text-text-primary transition-colors duration-150 no-underline">{link.label}</a>
+        ))}
+      </nav>
     </div>
-    <div class="flex items-center gap-5 text-sm">
-      <a href="/getting-started/installation/" data-astro-prefetch class="text-text-muted hover:text-text-primary transition-colors duration-150 no-underline">Documentation</a>
-      <a href={siteConfig.github} target="_blank" rel="noopener noreferrer" class="text-text-muted hover:text-text-primary transition-colors duration-150 no-underline">GitHub</a>
-    </div>
+    <p class="text-xs text-text-muted text-center leading-relaxed max-w-2xl mx-auto">
+      Independent project, not affiliated with, endorsed by, or sponsored by EMEET. EMEET, PIXY, and related product names are trademarks of their respective owners.
+    </p>
   </div>
 </footer>

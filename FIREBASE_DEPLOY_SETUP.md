@@ -18,7 +18,7 @@ manual `workflow_dispatch` trigger for re-deploys and verification.
 | Role            | `roles/firebasehosting.admin` (already granted)               |
 | GitHub secret   | `FIREBASE_SERVICE_ACCOUNT` (the service account's JSON key)   |
 | Hosting target  | `emeet-pixyd` (Firebase project `lars-software`)              |
-| Hosting site id | `emeet-pixyd` (same as the target; needed for rollback)        |
+| Hosting site id | `emeet-pixyd` (same as the target)                            |
 | firebase-tools  | `15.35.0` (pinned in `website.yml`; bump deliberately)         |
 
 The deploy job writes the secret to a temporary file, exports
@@ -97,18 +97,28 @@ npx --yes firebase-tools@15.35.0 deploy --only hosting:emeet-pixyd --project lar
 
 ## Rollback (bad release live)
 
-Firebase Hosting keeps release history; rollback re-activates the previous
-release atomically (no rebuild needed):
+Firebase Hosting keeps a release history; re-activating an earlier release
+swaps the content atomically (no rebuild needed). Prefer the console:
+
+1. Firebase console, project `lars-software`, Hosting, site `emeet-pixyd`.
+2. Open the site's release history and note the release just before the bad
+   one.
+3. On the bad release choose **Rollback to the previous release** (or pick an
+   earlier release and roll back to it).
+
+The CLI has no `hosting:releases:list` or `hosting:rollback` command and no
+`--site` flag. Its only rollback route is `hosting:clone`, which copies an
+earlier version onto the live channel; it needs the version id shown in the
+release history:
 
 ```bash
-# List recent releases with their timestamps/versions
-npx --yes firebase-tools@15.35.0 hosting:releases:list \
-  --site emeet-pixyd --project lars-software
-
-# Re-activate the previous release
-npx --yes firebase-tools@15.35.0 hosting:rollback \
-  --site emeet-pixyd --project lars-software
+# Copy an earlier version (<VERSION_ID>) onto the live channel
+npx --yes firebase-tools@15.35.0 hosting:clone \
+  lars-software:emeet-pixyd@<VERSION_ID> lars-software:emeet-pixyd:live
 ```
+
+The hosting command above was checked against the help output of firebase-tools
+`15.35.0` (the pinned version) on 2026-12-06.
 
 Verify with the smoke check the CI deploy job uses:
 

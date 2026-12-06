@@ -393,4 +393,12 @@ Sorted by medium task, then in execution order. Every medium task ends with its 
 
 ## Rulings
 
-None yet. G0 to G8 run on their defaults until the owner decides; each decision is recorded here with its date, and the affected tasks change only after that.
+| Date | Ruling |
+| --- | --- |
+| 2026-12-06 | Execution split between the two sessions running this plan in the same tree: the landing-page track (M4, M7, M8 to M17, M19, M20) belongs to the session that landed the trust block and the landing JavaScript; the docs and reference track (M5, M6, M21, M18, M22 to M26, M16) belongs to the subagent-manager session. Before starting a task, each session checks `git status` for work already in the tree. |
+| 2026-12-06 | F2.2: `firebase.json` is strict JSON, so the reason for the narrow immutable glob lives in the AGENTS.md hosting bullet and the CHANGELOG instead of a comment. F2.3: `dist/pagefind` stays out of the immutable rule because `pagefind.js`, `pagefind-ui.css` and the `wasm.*.pagefind` files are not content-hashed. |
+| 2026-12-06 | F2.5: `hosting:releases:list` and `hosting:rollback` do not exist in firebase-tools 15.35.0 (checked against its help output); the runbook now leads with the console path and names the confirmed `hosting:clone` form. |
+| 2026-12-06 | F5.2: the dark muted value is `#8a847f` (5.39, 4.97 and 4.74 to 1 on the page, card and elevated backgrounds) instead of the plan's `#837d78` candidate, which fails on the elevated background. |
+| 2026-12-06 | M3: the intro sentence uses a Markdown link; an angle-bracket autolink (`<https://...>`) breaks the MDX build. |
+
+G0 to G8 run on their defaults until the owner decides; each decision is recorded here with its date, and the affected tasks change only after that.

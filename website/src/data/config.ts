@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "emeet-pixyd",
   title: "emeet-pixyd — Linux Support for the EMEET PIXY Webcam",
   description:
-    "The EMEET PIXY ships its face tracking, privacy shutter, and noise cancellation only in a Windows/macOS app. emeet-pixyd reverse-engineers the camera's HID protocol and gives Linux every feature — automatically, on any app that opens the camera.",
+    "EMEET PIXY on Linux, automated: face tracking at call start, a hardware privacy shutter at call end, PTZ and audio switching. No kernel driver needed.",
   siteUrl: "https://emeet-pixyd.lars.software",
   github: "https://github.com/LarsArtmann/emeet-pixyd",
   author: {

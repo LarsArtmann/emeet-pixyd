@@ -118,10 +118,8 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 	datastartest.RequireEventCount(t, initial, 1)
 	datastartest.RequireEventType(t, initial[0], "datastar-patch-elements")
 
-	// Allow the handler goroutine to subscribe to the broadcaster
-	// after sending the initial patch.
-	time.Sleep(100 * time.Millisecond)
-
+	// The handler subscribes before its initial patch, so the broadcast below
+	// cannot fall into a gap (pinned by TestSSEEndpoint_SubscribesBeforeInitialPatch).
 	d.broadcastStateChanged()
 
 	done := make(chan struct{})
@@ -172,6 +170,25 @@ func TestHTTPServerConfig_HasNoWriteTimeout(t *testing.T) {
 
 	if server.ReadHeaderTimeout <= 0 {
 		t.Errorf("http.Server.ReadHeaderTimeout = %v, want > 0 (slowloris protection)", server.ReadHeaderTimeout)
+	}
+}
+
+// TestSSEEndpoint_SubscribesBeforeInitialPatch pins the ordering that makes
+// broadcasts lossless: once a client can read its initial patch, the handler
+// must already be subscribed. Otherwise a state change landing between the
+// initial patch and the subscription never reaches that client.
+func TestSSEEndpoint_SubscribesBeforeInitialPatch(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonNoDevice(t)
+	server := newTestWebServer(t, d)
+
+	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
+
+	datastartest.MustReadNEvents(t, resp.Body, 1)
+
+	if got := d.broadcaster.SubscriberCount(); got != 1 {
+		t.Fatalf("broadcaster subscribers after initial patch = %d, want 1", got)
 	}
 }
 

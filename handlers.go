@@ -254,14 +254,22 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 	// still ends the handler via sse.Context().Done().
 	sse := datastar.NewSSE(responseWriter, request)
 
-	// Send initial panel state
+	// Subscribe BEFORE the initial patch: a state change landing between the
+	// two would otherwise never reach this client (the broadcaster is
+	// level-triggered, not replayed). A notification that arrived meanwhile is
+	// drained, since the initial patch already carries that state.
+	ch := s.daemon.broadcaster.Subscribe()
+	defer s.daemon.broadcaster.Unsubscribe(ch)
+
 	status := s.getWebStatusWithPTZ(request.Context())
 	if err := sse.PatchElementTempl(statusPanel(status)); err != nil { //nolint:contextcheck
 		return
 	}
 
-	ch := s.daemon.broadcaster.Subscribe()
-	defer s.daemon.broadcaster.Unsubscribe(ch)
+	select {
+	case <-ch:
+	default:
+	}
 
 	for {
 		select {

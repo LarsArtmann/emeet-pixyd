@@ -53,7 +53,7 @@ No setup per app. No browser extension. Works with anything that opens `/dev/vid
 - **Linux users with an EMEET PIXY** who want face tracking and privacy to "just work" on every call.
 - **Remote workers** tired of manually enabling tracking before meetings and remembering privacy mode after.
 - **NixOS users** who want a declarative, reproducible setup via a single module option.
-- **Waybar / Quickshell users** who want live camera status (mode, PTZ, in-call) in their bar.
+- **Waybar / Quickshell users** who want live camera status (mode, in-call) in their bar.
 - **Privacy-conscious users** who want a guaranteed physical lens block whenever no call is active.
 
 ## When NOT to use this
@@ -63,33 +63,44 @@ Skip this daemon if:
 - You don't own a PIXY-family device — the automation targets the EMEET PIXY (`328f:00c0`), PIXY 2K (`328f:0118`), and Piko Dual (`328f:0101`, experimental). Other EMEET webcams (C960, C950, S600, …) are standard UVC cameras that the Linux kernel already drives completely; the daemon recognizes them and says so, but has nothing to automate. See [Supported Devices](#supported-devices). For general webcam tooling, reach for [webcamoid](https://webcamoid.github.io/) instead.
 - You're on **macOS or Windows** — this is Linux-only by design (HID hidraw, V4L2, `/proc`, netlink uevents).
 - The camera's own tracking toggle is enough for you — if you never forget to enable it, you don't need a daemon.
-- You want **cloud or AI features** — this is fully local, no network calls, no telemetry.
+- You want **cloud or AI features** — everything runs locally and there is no telemetry; the only network activity is one daily GitHub release check, on by default and off with `hardware.emeet-pixy.updateCheck = false` (NixOS) or `EMEET_PIXYD_UPDATE_CHECK=off`.
 - You need **multi-vendor webcam management** — this targets one device family. See [Related Tools](https://emeet-pixyd.lars.software/related-tools/) for general-purpose alternatives.
 
 ## Supported Devices
 
-| Device                     | USB ID                                                                                                        | Support                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| EMEET PIXY                 | `328f:00c0`                                                                                                   | **Full** — tracking, privacy, audio, PTZ, presets, battery                                                                    |
-| EMEET PIXY 2K              | `328f:0118`                                                                                                   | **Full** — same protocol as the PIXY                                                                                          |
-| EMEET Piko Dual            | `328f:0101`                                                                                                   | **Experimental** — same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified |
-| EMEET C960 / EMEET C960 2K | `328f:003f` / `328f:2013` / `328f:006d` / `328f:008b` / `328f:00e2` / `328f:0121` / `328f:007c` / `328f:00a3` | Recognized — fixed UVC camera, fully driven by the standard kernel driver; nothing to automate                                |
-| EMEET C950 / EMEET C970    | `328f:0073` / `328f:002c` / `328f:00ba` / `328f:002d`                                                         | Recognized — fixed UVC camera                                                                                                 |
-| EMEET S600L                | `328f:00ef`                                                                                                   | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C960 4K              | `328f:0093` / `328f:00b6` / `328f:00ec`                                                                       | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C960 AF              | `328f:00a7` / `328f:00ed`                                                                                     | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C950 4K              | `328f:00b4`                                                                                                   | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C965                 | `328f:003c`                                                                                                   | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C970L                | `328f:0034`                                                                                                   | Recognized — fixed UVC camera                                                                                                 |
-| EMEET S800                 | `328f:009b`                                                                                                   | Recognized — fixed UVC camera                                                                                                 |
-| EMEET Nova                 | `328f:0078` / `328f:2015`                                                                                     | Recognized — fixed UVC camera                                                                                                 |
-| EMEET Nova 4K              | `328f:00af` / `328f:00eb`                                                                                     | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C60E 4K              | `328f:00a5` / `328f:00e5` / `328f:00f3`                                                                       | Recognized — fixed UVC camera                                                                                                 |
-| EMEET C980 Pro             | `328f:00b7` / `328f:00b3` / `328f:1912`                                                                       | Recognized — fixed UVC camera                                                                                                 |
-| EMEET S600                 | `328f:0050` / `328f:006e` / `328f:00ad` / `328f:00d2` / `328f:00e6`                                           | Recognized — fixed UVC camera                                                                                                 |
-| Other EMEET devices        | `328f:*`                                                                                                      | Detected as "unknown EMEET device" — the daemon logs the product ID and how to report or opt in                               |
+### PIXY family (controlled)
 
-The daemon never sends vendor commands to devices outside the PIXY family: fixed EMEET webcams have no vendor control surface, so there is nothing to automate — and no reason to grant extra device permissions. When a recognized-but-unsupported device is plugged in without a PIXY, the daemon logs one rate-limited hint explaining exactly that, and `emeet-pixyd device` repeats it.
+These devices speak the PIXY HID protocol and are fully automated:
+
+| Status                                                                                                                        | Device          | USB ID      |
+| ----------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------- |
+| **Full support**: tracking, privacy, audio, PTZ, presets, battery                                                              | EMEET PIXY      | `328f:00c0` |
+| **Full support**: same protocol as the original PIXY                                                                        | EMEET PIXY 2K   | `328f:0118` |
+| **Experimental**: same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified | EMEET Piko Dual | `328f:0101` |
+
+### Recognized, not controlled
+
+Every model below is a fixed-lens webcam that the standard UVC kernel driver handles completely: the daemon recognizes it by USB product ID and names it in the logs, never sends vendor HID bytes to it, and needs no udev rule for it.
+
+| Device                        | USB ID                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| EMEET C960<br />EMEET C960 2K | `328f:003f` / `328f:2013` / `328f:006d` / `328f:008b` / `328f:00e2` / `328f:0121` / `328f:007c` / `328f:00a3` |
+| EMEET C950<br />EMEET C970    | `328f:0073` / `328f:002c` / `328f:00ba` / `328f:002d`                                                         |
+| EMEET S600L                   | `328f:00ef`                                                                                                   |
+| EMEET C960 4K                 | `328f:0093` / `328f:00b6` / `328f:00ec`                                                                       |
+| EMEET C960 AF                 | `328f:00a7` / `328f:00ed`                                                                                     |
+| EMEET C950 4K                 | `328f:00b4`                                                                                                   |
+| EMEET C965                    | `328f:003c`                                                                                                   |
+| EMEET C970L                   | `328f:0034`                                                                                                   |
+| EMEET S800                    | `328f:009b`                                                                                                   |
+| EMEET Nova                    | `328f:0078` / `328f:2015`                                                                                     |
+| EMEET Nova 4K                 | `328f:00af` / `328f:00eb`                                                                                     |
+| EMEET C60E 4K                 | `328f:00a5` / `328f:00e5` / `328f:00f3`                                                                       |
+| EMEET C980 Pro                | `328f:00b7` / `328f:00b3` / `328f:1912`                                                                       |
+| EMEET S600                    | `328f:0050` / `328f:006e` / `328f:00ad` / `328f:00d2` / `328f:00e6`                                           |
+| Other EMEET devices           | `328f:*`, detected and logged as "unknown EMEET device" with the product ID and next steps                    |
+
+Run `lsusb | grep 328f` and match the ID against the tables; the daemon logs the same classification at startup.
 
 **Own an unlisted PIXY variant?** Point the daemon at it without waiting for a release:
 
@@ -142,7 +153,7 @@ camera's intelligence underneath it.
 | **Status API**         | `GET /api/status` JSON for Quickshell / DankMaterialShell bar widgets                            |
 | **Hotplug**            | Netlink uevent listener detects USB plug/unplug, auto-re-probes                                  |
 | **Prometheus metrics** | OTel-based metrics at `/metrics` for monitoring                                                  |
-| **NixOS module**       | Systemd user service, udev rules, tmpfiles.d — one option to enable                              |
+| **NixOS module**       | Systemd user service, udev rules, tmpfiles.d, two lines to enable                                |
 
 ## Quick Start
 
@@ -170,7 +181,7 @@ hardware.emeet-pixy = {
 };
 ```
 
-That's it. The module installs the daemon, udev rules, systemd user service, and all runtime dependencies.
+That's it. The module installs the daemon, udev rules, systemd user service, and all runtime dependencies. Both settings are needed: the module has no default for `user`, so `enable = true` alone fails evaluation.
 
 ### Download a Release
 

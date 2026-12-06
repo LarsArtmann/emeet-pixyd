@@ -1,8 +1,32 @@
+import { execSync } from "node:child_process";
+
 import { defineConfig, fontProviders } from "astro/config";
 import starlight from "@astrojs/starlight";
 import sitemap from "@astrojs/sitemap";
 
 import tailwindcss from "@tailwindcss/vite";
+
+// Build provenance for the footer's build line. Read from git so the site
+// states when and from which commit it was built; outside a git checkout
+// (source tarball, sandboxed CI) this fails and both values stay null, which
+// makes the footer omit the line instead of showing a placeholder.
+function readBuildInfo() {
+  try {
+    const raw = execSync("git log -1 --format=%cI%n%h", {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const [date, sha] = raw.split("\n");
+
+    if (!date || !sha) return null;
+
+    return { date, sha };
+  } catch {
+    return null;
+  }
+}
+
+const buildInfo = readBuildInfo();
 
 export default defineConfig({
   site: "https://emeet-pixyd.lars.software",
@@ -122,7 +146,7 @@ export default defineConfig({
           attrs: {
             name: "description",
             content:
-              "Auto-activation daemon for the EMEET PIXY dual-camera AI webcam on Linux. Call detection, face tracking, privacy mode, audio switching, and a DataStar web UI.",
+              "EMEET PIXY on Linux, automated: face tracking at call start, a hardware privacy shutter at call end, PTZ and audio switching. No kernel driver needed.",
           },
         },
       ],
@@ -131,5 +155,9 @@ export default defineConfig({
 
   vite: {
     plugins: [tailwindcss()],
+    define: {
+      "import.meta.env.BUILD_DATE": JSON.stringify(buildInfo?.date ?? null),
+      "import.meta.env.BUILD_SHA": JSON.stringify(buildInfo?.sha ?? null),
+    },
   },
 });

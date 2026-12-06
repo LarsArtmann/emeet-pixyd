@@ -1,0 +1,247 @@
+---
+title: HTTP API reference
+description: Every endpoint of the emeet-pixyd web server, the /api/status field contract and the error format
+---
+
+emeet-pixyd serves a small HTTP API on `http://127.0.0.1:8090` by default.
+The listen address comes from `WEB_ADDR` / `EMEET_PIXYD_WEB_ADDR` and binds
+loopback only. There is no authentication: do not expose the port directly,
+see [Security](/reference/security/).
+
+The field names of `GET /api/status` are a stable public interface. New fields
+are added over time; existing fields are not renamed or removed.
+
+## Endpoints
+
+| Method | Path                          | Purpose                                                                  | Success                                                                          | Failure                                                                                       |
+| ------ | ----------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| GET    | `/`                           | The web UI page                                                          | `200` HTML                                                                       | none (always rendered)                                                                        |
+| GET    | `/panel`                      | The status panel as plain HTML                                           | `200` HTML                                                                       | none (always rendered)                                                                        |
+| GET    | `/static/*`                   | Static assets of the web UI (and `/static/datastar.js`)                  | `200` file                                                                       | `404` from the file server                                                                    |
+| GET    | `/api/events`                 | DataStar SSE stream: panel patch on connect and on every state change    | `200` `text/event-stream`                                                        | none (stream ends with the client)                                                            |
+| GET    | `/api/health`                 | Liveness probe for the camera path, JSON                                 | `200` `{"status":"ok", ...}`                                                     | `503` `{"status":"offline", ...}`                                                             |
+| GET    | `/api/status`                 | Full status JSON for widgets                                             | `200` JSON                                                                       | none while the daemon runs                                                                    |
+| GET    | `/api/snapshot`               | Last captured JPEG frame                                                 | `200` `image/jpeg`                                                               | `503` plain text `[infrastructure:stream.no_frame] no frame available`                        |
+| GET    | `/api/stream`                 | MJPEG stream (scaled to 640 px wide), one viewer at a time               | `200` `multipart/x-mixed-replace`                                                | `503` plain text, e.g. `[infrastructure:stream.in_use] stream already in use`                |
+| GET    | `/metrics`                    | Prometheus text format                                                   | `200` `text/plain`                                                               | none                                                                                          |
+| POST   | `/api/track`                  | Runs the `track` command (tracking on)                                   | `200` SSE panel patch plus a success toast script                                | `200` SSE panel patch plus an error toast script                                              |
+| POST   | `/api/idle`                   | Runs the `idle` command                                                  | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/privacy`                | Runs the `privacy` command                                               | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/toggle-privacy`         | Runs the `toggle-privacy` command                                        | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/auto`                   | Runs the `toggle-auto` command                                           | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/gesture`                | Runs the `toggle-gesture` command                                        | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/center`                 | Runs the `center` command                                                | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/sync`                   | Runs the `sync` command                                                  | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/probe`                  | Runs the `probe` command                                                 | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/audio/{mode}`           | Runs `audio {mode}` (`nc`, `live`, `original`)                           | `200` SSE patch plus toast `Audio: <mode>`                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/ptz/{axis}`             | Absolute move of `pan`, `tilt` or `zoom`; body is JSON signals           | `200` SSE patch of the `pan`/`tilt`/`zoom` signals                               | `400` plain text, or `200` SSE panel patch plus error toast                                   |
+| POST   | `/api/ptz/`                   | PTZ without an axis                                                      | never                                                                            | `400` plain text `missing axis`                                                               |
+| POST   | `/api/speed/{axis}`           | Runs `speed {axis} <value>`; body is JSON signals                        | `200` SSE patch plus toast                                                        | `400` plain text, or `200` SSE patch plus error toast                                         |
+| POST   | `/api/tracking/{variant}`     | Runs `tracking {variant}` (`off`, `face`, `halfbody`, `fullbody`)        | `200` SSE patch plus toast                                                        | `200` SSE patch plus error toast                                                              |
+| POST   | `/api/preset/save/{name}`     | Validates the name, runs `preset save {name}`                            | `200` SSE patch plus toast holding the result text                               | `400` plain text for a bad name, or `200` SSE patch plus error toast                          |
+| POST   | `/api/preset/load/{name}`     | Validates the name, runs `preset load {name}`                            | `200` SSE patch plus toast holding the result text                               | `400` plain text for a bad name, or `200` SSE patch plus error toast                          |
+| POST   | `/api/preset/delete/{name}`   | Validates the name, runs `preset delete {name}`                          | `200` SSE patch plus toast holding the result text                               | `400` plain text for a bad name, or `200` SSE patch plus error toast                          |
+| POST   | `/api/preset/push/{name}`     | Validates the name, runs `preset push {name}` (moves the physical camera) | `200` SSE patch plus toast holding the result text                               | `400` plain text for a bad name, or `200` SSE patch plus error toast                          |
+| POST   | `/api/preset/pull`            | Runs `preset pull` (sweeps hardware slots into software presets)         | `200` SSE patch plus toast holding the result text                               | `200` SSE patch plus error toast                                                              |
+
+In debug mode (`DEBUG`) the mux also registers the Go pprof handlers under
+`/debug/pprof/`; they are absent otherwise.
+
+Preset names must pass `ValidatePresetName`: non-empty after trimming, at most
+32 characters. At most 16 presets can be stored; overwriting an existing name
+is always allowed.
+
+### What a POST answers
+
+Every POST handler reads a body of at most 1 KiB (`maxBodyBytes`) and feeds
+the command string through the same command path as the CLI. The answer is
+always a DataStar server-sent event stream, never plain JSON:
+
+- On success the handler sends an SSE patch of the status panel element and
+  then an `ExecuteScript` event calling `window.__showToast(message, type)`.
+- When the command fails (for example the camera is offline) the HTTP status
+  is still `200`: the panel patch is sent, and the toast script carries the
+  error string with the error toast type. A script client therefore has to
+  read the SSE body to learn the outcome.
+
+Two kinds of failure do answer with a status code and a plain-text body
+(`http.Error`):
+
+- `400` `invalid axis` from `/api/ptz/{axis}` and `/api/speed/{axis}` when
+  the axis segment is not `pan`, `tilt` or `zoom`.
+- `400` `invalid signals` when the body is not valid JSON for the handler's
+  signal struct.
+- `400` `missing axis` from `POST /api/ptz/`.
+- `400` for an invalid preset name; the body is the error string.
+
+The command handlers behind the POST routes are shared with the CLI, see the
+[CLI reference](/guides/cli-reference/).
+
+### PTZ bodies
+
+`/api/ptz/{axis}` decodes the body as JSON `{"pan": <int>, "tilt": <int>,
+"zoom": <int>}` (`pixy.PTZValues`) and uses the field that matches the axis
+segment. The value is clamped to the axis range (`pan` -150 to 150, `tilt`
+-90 to 90, `zoom` 100 to 150) and dispatched as the absolute command
+`<axis> <value>`. A relative move is not accepted here: the handler formats
+the clamped integer, so `rel+10` never reaches `parsePTZValue`. Relative
+moves use the `rel+N` / `rel-N` prefix and are only available through the
+CLI, as documented in [PTZ Control](/guides/ptz-control/).
+
+`/api/speed/{axis}` decodes the body as JSON `{"speedPan": <float>,
+"speedTilt": <float>, "speedZoom": <float>}` and dispatches
+`speed <axis> <value>` with the field matching the axis.
+
+### Streaming and snapshots
+
+`/api/stream` admits a single viewer (`streamSema`, capacity 1) and answers
+`503` `[infrastructure:stream.in_use] stream already in use` while another
+client holds it. `/api/snapshot` answers the last frame the daemon captured
+and `503` while no frame exists.
+
+## Status fields
+
+`GET /api/status` answers `200` with `application/json`:
+
+| Field               | Type     | Always present | Meaning                                                        | Values                                                             |
+| ------------------- | -------- | -------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `camera`            | string   | yes            | Desired camera mode                                            | `idle`, `tracking`, `privacy`                                      |
+| `device`            | string   | yes            | Video device path; empty when no camera is present             | e.g. `/dev/video0`                                                 |
+| `model`             | string   | yes            | Camera model; empty when unknown                               |                                                                    |
+| `online`            | bool     | yes            | The video node is present                                      |                                                                    |
+| `controllable`      | bool     | yes            | The HID node is present                                        |                                                                    |
+| `inCall`            | bool     | yes            | Call detection is active                                       |                                                                    |
+| `auto`              | string   | yes            | Auto-manage mode                                               | `off`, `full`, `tracking-only`, `privacy-only`                     |
+| `audio`             | string   | yes            | Audio mode                                                     | `nc`, `live`, `original`                                           |
+| `gesture`           | bool     | yes            | Gesture control enabled                                        |                                                                    |
+| `battery`           | string   | no             | Battery display string; omitted at the zero value              |                                                                    |
+| `batteryPercent`    | int      | no             | Battery level; omitted when `0`                                |                                                                    |
+| `batteryCharging`   | bool     | no             | Charging state; omitted when `false`                           |                                                                    |
+| `version`           | string   | yes            | Daemon build version                                           |                                                                    |
+| `degraded`          | bool     | yes            | A daemon surface is degraded                                   |                                                                    |
+| `reasons`           | string[] | no             | Degradation reason keys; omitted when empty                    |                                                                    |
+| `unsupportedHint`   | string   | no             | A recognized but unsupported webcam was seen; omitted when empty |                                                                    |
+| `update`            | object   | no             | Newer release available; omitted otherwise                     | `{"version": ..., "url": ...}`                                     |
+
+The three battery fields carry `omitzero`: they are absent whenever the
+device answered no battery query. `reasons` and `unsupportedHint` carry
+`omitempty` and are absent while healthy and unset. `update` is absent while
+the daemon runs the newest release or before the first check. All other
+fields are always present, so a client can decode every key without special
+cases.
+
+The captured offline example (camera unplugged, the desired mode is still
+reported):
+
+```json
+{"camera":"privacy","device":"","model":"","online":false,"controllable":false,"inCall":false,"auto":"tracking-only","audio":"nc","gesture":false,"version":"196decb55683091008dc202c017141fbb399e1b4","degraded":false}
+```
+
+Shape example of an online device, constructed from the struct tags, not
+captured:
+
+```json
+{
+  "camera": "tracking",
+  "device": "/dev/video0",
+  "model": "PIXY 2K",
+  "online": true,
+  "controllable": true,
+  "inCall": false,
+  "auto": "full",
+  "audio": "nc",
+  "gesture": false,
+  "battery": "87% (charging)",
+  "batteryPercent": 87,
+  "batteryCharging": true,
+  "version": "196decb55683091008dc202c017141fbb399e1b4",
+  "degraded": false
+}
+```
+
+## Health
+
+`GET /api/health` is the liveness probe for the camera path:
+
+- `200` with `"status":"ok"` while the video node is present.
+- `503` with `"status":"offline"` otherwise.
+
+The body carries `status`, `camera`, `version`, `degraded` and, when not
+empty, `reasons`. Captured from the running daemon while the camera was
+offline:
+
+```json
+{"status":"offline","camera":"privacy","version":"196decb55683091008dc202c017141fbb399e1b4","degraded":false}
+```
+
+`/api/status` always answers `200` while the daemon runs so a widget can tell
+"daemon down" (connection refused) from "camera offline" (`online` is
+`false`) without parsing error bodies. Alert calibration lives in
+[Monitoring & Health](/guides/monitoring/).
+
+## Calling the API from a shell
+
+Status and health (the status code tells ok from offline):
+
+```bash
+curl -s http://127.0.0.1:8090/api/status
+curl -s -w '%{http_code}\n' http://127.0.0.1:8090/api/health
+```
+
+Tracking on (no body is read):
+
+```bash
+curl -s -X POST http://127.0.0.1:8090/api/track
+```
+
+An absolute pan move (the body is the PTZ signals JSON):
+
+```bash
+curl -s -X POST http://127.0.0.1:8090/api/ptz/pan \
+  -H 'Content-Type: application/json' \
+  -d '{"pan": 42}'
+```
+
+A relative move is not an HTTP operation; use the CLI form:
+
+```bash
+emeet-pixyd pan rel+10
+```
+
+Save and load a preset (the name is the path segment):
+
+```bash
+curl -s -X POST http://127.0.0.1:8090/api/preset/save/desk
+curl -s -X POST http://127.0.0.1:8090/api/preset/load/desk
+```
+
+## Errors
+
+Failures arrive in one of two shapes:
+
+- A status code with a plain-text body: `400` for a bad axis, bad signals or
+  a bad preset name, `503` for the stream and snapshot endpoints. The status
+  is chosen by the error family: `rejection` maps to `400`,
+  `infrastructure` and `transient` map to `503`.
+- A `200` SSE stream whose toast script carries the error string, for every
+  command failure behind a POST route.
+
+Error strings render as `[family:code] message`, with `: cause` appended when
+a cause exists. Two real codes:
+
+- `[rejection:preset.name_invalid] invalid preset name`, the sentinel behind
+  every preset name rejection.
+- `[infrastructure:stream.no_frame] no frame available` from
+  `GET /api/snapshot` while no frame was captured.
+
+The message text is for humans and may change; the code is the stable part.
+Callers should branch on the code, not on the message text.
+
+## Metrics and events
+
+`GET /metrics` exposes the daemon's Prometheus counters and histograms
+beside the Go and process collectors, in Prometheus text format. The metric
+catalogue is documented in [Prometheus Metrics](/guides/metrics/).
+
+`GET /api/events` is the DataStar SSE connection the web UI uses to receive
+panel patches; it is documented with the panel in [Web UI](/guides/web-ui/).

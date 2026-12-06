@@ -2,6 +2,7 @@
 import { siteConfig } from '../data/config';
 import { heroCode, heroLines, renderHighlightedHtml } from '../data/hero-code';
 import Icon from './Icon.astro';
+import TrustStrip from './TrustStrip.astro';
 
 async function getGitHubStars(): Promise<number | null> {
   try {
@@ -74,6 +75,8 @@ const metrics = [
         {starsText}
       </a>
     </div>
+
+    <TrustStrip />
 
     <div class="flex items-center justify-center gap-6 md:gap-10 mb-16 max-w-xl mx-auto">
       {metrics.map((metric, index) => (

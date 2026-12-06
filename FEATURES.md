@@ -97,7 +97,7 @@
 | Device w/ Model     | 🟢 `FULLY_FUNCTIONAL` | Returns `/dev/videoX` + `/dev/hidrawY` + detected model (`PIXY` / `PIXY 2K` / `Piko Dual`); also shown in the web footer badge and Waybar tooltip.                                                  |
 | Sync                | 🟢 `FULLY_FUNCTIONAL` | Queries hardware via HID, reconciles daemon state.                                                                                                                                    |
 | Probe               | 🟢 `FULLY_FUNCTIONAL` | Re-scans sysfs; pure `probeDevices()` returns `probeResult`.                                                                                                                          |
-| Waybar Output       | 🟢 `FULLY_FUNCTIONAL` | JSON `text`/`tooltip`/`class` (`waybar.go`) + additive `model` and battery fields (omitted when absent). Pan/tilt values and charging/discharging classes not yet included (ROADMAP). |
+| Waybar Output       | 🟢 `FULLY_FUNCTIONAL` | JSON `text`/`tooltip`/`class` (`waybar.go`) + additive `model` and battery fields (omitted when absent). The class also tags `charging`/`discharging`; pan/tilt values and the auto mode are not yet JSON fields (ROADMAP). |
 | Version             | 🟢 `FULLY_FUNCTIONAL` | `emeet-pixyd version` via socket; appends `(update available: vX.Y.Z, URL)` when the update checker knows a newer release.                                                              |
 | --version / --help  | 🟢 `FULLY_FUNCTIONAL` | `handleFlag()` before CLI dispatch.                                                                                                                                                   |
 
