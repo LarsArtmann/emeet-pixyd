@@ -16,7 +16,11 @@ import (
 
 func main() {
 	readme := flag.String("readme", "README.md", "path of the README file to update")
-	docs := flag.String("docs", "website/src/content/docs/getting-started/supported-devices.mdx", "path of the docs page to update")
+	docs := flag.String(
+		"docs",
+		"website/src/content/docs/getting-started/supported-devices.mdx",
+		"path of the docs page to update",
+	)
 	flag.Parse()
 
 	if err := run(*readme, *docs); err != nil {

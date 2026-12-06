@@ -54,7 +54,7 @@
     --color-border-accent: rgba(139, 92, 246, 0.3);
     --color-text-primary: #f5f5f4;
     --color-text-secondary: #a8a29e;
-    --color-text-muted: #78716c;
+    --color-text-muted: #8a847f;
     --color-accent: #8b5cf6;
     --color-accent-hover: #a78bfa;
     --color-accent-dim: rgba(139, 92, 246, 0.08);
@@ -62,7 +62,7 @@
     --color-danger: #f87171;
     --color-code-inline-bg: #1c1917;
     --color-code-dot: #44403c;
-    --color-code-comment: #78716c;
+    --color-code-comment: #8a847f;
     --color-success: #4ade80;
     --color-grid-dot: rgba(231, 229, 228, 0.025);
     --animate-fade-in: fade-in 0.6s ease both;
@@ -1036,11 +1036,20 @@
   .\[family\:code\] {
     family: code;
   }
+  .\[infrastructure\:stream\.in_use\] {
+    infrastructure: stream.in use;
+  }
+  .\[infrastructure\:stream\.no_frame\] {
+    infrastructure: stream.no frame;
+  }
   .\[level\:u8\] {
     level: u8;
   }
   .\[mode\:u8\] {
     mode: u8;
+  }
+  .\[rejection\:preset\.name_invalid\] {
+    rejection: preset.name invalid;
   }
   .\[rejection\:ptz\.value_invalid\] {
     rejection: ptz.value invalid;
@@ -1329,6 +1338,7 @@
   --color-accent-hover: #8b5cf6;
   --color-accent-dim: rgba(124, 58, 237, 0.06);
   --color-accent-light: #a78bfa;
+  --color-amber: #b45309;
   --color-danger: #dc2626;
   --color-danger-dim: rgba(220, 38, 38, 0.05);
   --color-code-inline-bg: #f5f5f4;
