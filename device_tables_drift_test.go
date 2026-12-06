@@ -1,11 +1,14 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/devicetables"
 )
+
+const deviceIDsScriptFile = "website/public/js/device-ids.js"
 
 // requireSectionCurrent fails when the generated section name of file differs
 // from the rendering of render.
@@ -39,6 +42,27 @@ func requireDeviceTablesCurrent(t *testing.T, file string) {
 	requireSectionCurrent(t, file, document, devicetables.RecognizedSection, devicetables.Recognized)
 }
 
+// requireDeviceIDsScriptCurrent fails when the generated file differs from its
+// rendering, compared byte for byte.
+func requireDeviceIDsScriptCurrent(t *testing.T, file string) {
+	t.Helper()
+
+	got, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatalf("%s: read file; run: go generate ./internal/devicetables\nerror: %v", file, err)
+	}
+
+	want := devicetables.IDsScript()
+
+	if string(got) != want {
+		t.Errorf(
+			"%s: generated file is stale; run: go generate ./internal/devicetables\n"+
+				"got:\n%s\nwant:\n%s",
+			file, got, want,
+		)
+	}
+}
+
 func TestDeviceRegistry_GeneratedTablesCurrent(t *testing.T) {
 	t.Parallel()
 
@@ -47,18 +71,24 @@ func TestDeviceRegistry_GeneratedTablesCurrent(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		file string
+		name    string
+		file    string
+		current func(t *testing.T, file string)
 	}{
-		{name: "README device tables", file: "README.md"},
-		{name: "docs device tables", file: "website/src/content/docs/getting-started/supported-devices.mdx"},
+		{name: "README device tables", file: "README.md", current: requireDeviceTablesCurrent},
+		{
+			name:    "docs device tables",
+			file:    "website/src/content/docs/getting-started/supported-devices.mdx",
+			current: requireDeviceTablesCurrent,
+		},
+		{name: "website device IDs script", file: deviceIDsScriptFile, current: requireDeviceIDsScriptCurrent},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			requireDeviceTablesCurrent(t, tt.file)
+			tt.current(t, tt.file)
 		})
 	}
 }

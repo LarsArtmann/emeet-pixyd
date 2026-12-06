@@ -185,7 +185,7 @@
               pname = "emeet-pixyd-lint";
               inherit version;
               src = checkSrc;
-              vendorHash = "sha256-UezAr2O5pu4m2ccdIttyRxm50pjpr3Yiltk41cs1fhg=";
+              vendorHash = "sha256-1DcuJQxp4tNHXAYwTutI0t09URRaClZpULZ8Tm1eRAY=";
               proxyVendor = true;
               doCheck = false;
 
