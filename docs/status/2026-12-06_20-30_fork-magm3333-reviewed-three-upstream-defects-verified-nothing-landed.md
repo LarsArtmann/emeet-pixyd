@@ -116,7 +116,7 @@ No repository work was done or intended. The session's deliverables, each with i
 | 7 | "Headless LAN camera" is a real use case with no recorded decision | Undecided means forks keep diverging | Record it as a theme or as a won't-do, with a reason |
 | 8 | Research answers without a pinned sha go stale silently | The reader cannot tell a fresh result from an old one | Pin the sha in the first sentence of any verified claim (personal rule; it belongs in the crush-config lessons, not here) |
 | 9 | Subagent findings used as facts | One weak link in an otherwise first-hand review | Spot-check every load-bearing subagent claim before citing it |
-| 10 | The fork shows where feature accretion leads: about 15 more fields and two more mutexes on `Daemon` | Upstream already declined to decompose it at ~17 fields | Any adopted feature lands as a component (for example a capture hub that owns the fan-out), not as fields on `Daemon` |
+| 10 | The fork shows where feature accretion leads: about 20 more fields and two more mutexes on `Daemon` | Upstream already declined to decompose it at ~17 fields | Any adopted feature lands as a component (for example a capture hub that owns the fan-out), not as fields on `Daemon` |
 
 Architectural note: both preset defects come from one seam. The web builds a string, the daemon splits it, and the template embeds the result in code. Passing structured parts at the HTTP boundary removes the split; quoting at the template removes the code embedding. Neither needs the full structured-command registry, but the registry would have prevented both by construction.
 
