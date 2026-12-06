@@ -29,6 +29,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **Hand-rolled HTTP middleware**: `chain`, `statusRecorder`, the logging/security/request-ID middlewares and their globals are deleted after the httputil stack passed header parity; `static/datastar.js` is deleted with the bundle now coming from the dependency.
 
+### Fixed
+
+- **Documentation defects found by the website audit (2026-12-05)**: the Waybar guide no longer spells the binary `emeet-pixydd` (six places); the PTZ guide's protocol link points at the HID Protocol page instead of a path that did not exist; the compatibility table in the README and on Supported Devices lost four junk separator rows that rendered as rows of dashes; the NixOS install snippets set `hardware.emeet-pixy.user` (the module defines no default, so the snippet failed evaluation) and the options table says required instead of a maintainer-specific default; the CLI symlink is named correctly (`emeet-pixy`); the install page names Go 1.27+ and no longer claims the Nix build regenerates templ files.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added
