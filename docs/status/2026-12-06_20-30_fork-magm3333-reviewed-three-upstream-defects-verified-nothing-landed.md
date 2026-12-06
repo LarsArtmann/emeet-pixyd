@@ -1,7 +1,7 @@
 # Status report: fork magm3333/emeet-pixyd reviewed, three upstream defects verified, nothing landed
 
 **Created:** 2026-12-06 20:30 CET
-**Session:** "What can we learn from https://github.com/magm3333/emeet-pixyd?" (2026-12-06). Analysis pass around 11:00 to 12:30 CET (scratch-test log stamps 11:47); re-verification for this report at 20:30 to 20:40 CET.
+**Session:** "What can we learn from https://github.com/magm3333/emeet-pixyd?" (2026-12-06). The analysis pass ran earlier that day (a scratch-test log carries 11:47 CET); re-verification for this report ran at 20:30 to 20:45 CET.
 **HEAD at report time:** `854338f`
 
 This was a research-only session. It changed no repository file, wrote no test, opened no issue or PR. Everything it produced was one chat answer until this report.
@@ -13,15 +13,15 @@ VERIFIED, by command output:
 - **Fork identity.** `gh repo view magm3333/emeet-pixyd`: a GitHub fork (parent `LarsArtmann/emeet-pixyd`), created 2026-10-27, last push 2026-10-30, issues disabled, 0 stars. In a full clone: `git merge-base 9b5f5cd6 HEAD` = `9b5f5cd6`; `git diff --stat 9b5f5cd6 HEAD` = 56 files, +8,400/−596; 11 commits dated 2026-10-28 to 2026-10-30, all with empty bodies.
 - **Fork against our gates**, run in our devShell (go1.27.4) on the clone: `GOWORK=off go build ./...` exit 0; `GOWORK=off go vet ./...` no output; `GOWORK=off go test -race -count=1 ./...` `ok` for both packages (6.9 s, 1.2 s); `GOWORK=off golangci-lint run --timeout 9m ./...` (v2.15.0, the fork's own `.golangci.yml`, which equals ours at the fork point) = 108 issues: wsl_v5 50, mnd 16, contextcheck 10, exhaustruct_v5 9, golines 6, eleven more linters 17.
 - **Fork upstream footprint.** `gh run list --repo magm3333/emeet-pixyd` = empty; PR and issue searches for `author:magm3333` on `LarsArtmann/emeet-pixyd` = empty.
-- **Published image.** Docker Hub API `v2/repositories/magm3333/emeet-pixy-dual-cam`: OCI image index, last updated 2026-10-30T14:54Z, `pull_count` 1532, about 1.2 GB stored for three platforms.
-- **Three upstream defects, on `854338f`.** Two scratch tests in a `git archive 854338f` export, run at about 20:35 CET (test code in the appendix, export trashed afterwards). Output is quoted in (d).
+- **Published image.** Docker Hub API `v2/repositories/magm3333/emeet-pixy-dual-cam`: OCI image index, last updated 2026-10-30T14:54Z, `pull_count` 1532, about 1.2 GB stored; its description lists amd64, arm64 and arm/v7.
+- **Two upstream defects reproduced on `854338f`**, with two scratch tests in a `git archive 854338f` export, run at about 20:35 CET (test code in the appendix, export trashed afterwards); output is quoted in (d). A third defect is covered by the source read below.
 - **Source reads on `854338f`**: `templates.templ:454,469`, `handlers.go:446,472`, `commands.go:60,649`, `middleware.go:17,19-20`, `internal/pixy/pixy.go:550`, `power_test.go:295`, `FEATURES.md:156`, `ROADMAP.md:109,140`, `AGENTS.md:81`.
 - **Drift since the fork point.** `git rev-list --count 9b5f5cd6..854338f` = 176. `git diff --shortstat 9b5f5cd6 854338f` on the 12 Go files the fork edited = +508/−190; on `templates.templ`, `app.js`, `style.css` = 2 files, +72/−1.
 - **CI at report time.** `gh run list`: Website build, Release, Nix and Go tests all `success` on `854338f` (17:22Z). The website failure flagged in the first answer (run 47621311396: `html-validate` ^11.26.0 in `package.json` against ^11.25.0 in the lockfile) was fixed by another session.
 
 NOT verified:
 
-- **The fork's two hardware claims** (the wired PIXY ignores the `SetMotorPos` payload; the camera's default capture mode is 4K, where digital zoom is off, with 14 MJPEG modes advertised). No PIXY is attached: `/sys/class/video4linux` holds one non-EMEET node and no `328f` device exists on the bus. Not attempted.
+- **The fork's two hardware claims** (the wired PIXY ignores the `SetMotorPos` payload; the camera's default capture mode is 4K, where digital zoom is off, with 14 MJPEG modes advertised). No PIXY is attached: the HID bus lists no `328f` device (vendors found: 3151, 1A2C, 1EA7) and there is a single video node. Not attempted.
 - **Script injection through a preset name.** I showed that the rendered attribute decodes to a broken JavaScript expression. I did not execute a crafted name in a browser; "DataStar evaluates that attribute as JavaScript" is an inference from how `data-on:click` works.
 - **The dev cache header.** Read from source (`middleware.go:19-20`), not observed in a browser.
 - **Most of the fork's frontend and packaging.** The mobile layout rules, the globe geometry and line counts, the CSS dead code and the docker/docs findings were read by one `glm-5.3-flash` subagent each (two in total). I read first-hand only: the i18n mechanism (`static/i18n.js`, parts of `app.js`), the click-attribute fix in `templates.templ`, `docker/Dockerfile`, `docker/compose.yaml`, the `.env` examples, and every Go change.
@@ -40,7 +40,7 @@ No repository work was done or intended. The session's deliverables, each with i
 | 1 | Fork characterized: who, when, how far it diverged | `gh repo view`, merge-base, diff stat in the scope line |
 | 2 | Fork measured against our build, vet, race-test and lint gates | build/vet/race green; lint 108 issues against our bar of 0 |
 | 3 | Fork's Go changes read first-hand | Diffs of the 12 upstream Go files it edited; full reads of `rtsp.go`, `route_commands.go`, `route_playback.go`, `capture_mode.go`, `audio_monitor.go`, `internal/pixy/route.go` |
-| 4 | Three upstream defects reproduced on `854338f` | Scratch tests, output in (d) |
+| 4 | Two upstream defects reproduced on `854338f`, a third confirmed by source read | Scratch tests, output in (d); `middleware.go:17,19-20` |
 | 5 | Published image confirmed real | Docker Hub API |
 | 6 | Answer delivered | First response of this session |
 
@@ -61,7 +61,7 @@ No repository work was done or intended. The session's deliverables, each with i
 | Resolve multi-word preset names (ADR option C, or the fork's structured web call) | ADR has awaited a decision since 2026-09-18 | Owner decision, question 1 |
 | Land pinning tests for both preset defects | Depends on the two rows above | Yes |
 | `no-store` for dev builds | Not requested | Yes, small |
-| Route `preset push` movement over V4L2 | Needs a decision and ideally a hardware confirmation | Probably, question 1 of the #166 session |
+| Route `preset push` movement over V4L2 | Needs a decision, ideally after a hardware confirmation | Probably; the #166 session should confirm first |
 | Add the fork's hardware claims to the #166 checklist | Not requested | Yes |
 | HARVEST of this report | Instruction was to wait | Yes |
 | Revisit `ROADMAP.md:140` (Docker won't-do, "no known consumer") | Not requested | Owner decision, question 2 |
@@ -70,7 +70,7 @@ No repository work was done or intended. The session's deliverables, each with i
 
 ## d) TOTALLY FUCKED UP!
 
-### Defects in our product, reproduced on `854338f`
+### Defects in our product, verified on `854338f`
 
 1. **Multi-word preset names are broken on the web, and four documents say the opposite.**
    - Repro: web save of `desk cam` answers HTTP 200 and the panel reports it saved, but `state.Presets` holds `["desk"]`. A web load of `desk cam` answers "error: preset not found".
@@ -93,14 +93,14 @@ No repository work was done or intended. The session's deliverables, each with i
 
 ### Process
 
-5. **A behavioral claim lived in four places for 79 days with no test behind it.** The ADR has been "awaiting Lars's decision" since 2026-09-18; a fork fixed around it in October; 176 commits landed since the fork point. A "the web handles X" sentence with no pinning test is an opinion.
+5. **A behavioral claim lived in four places with no test behind it.** The ADR has been "awaiting Lars's decision" since 2026-09-18 (79 days); a fork fixed around it in October; 176 commits landed since the fork point. A "the web handles X" sentence with no pinning test is an opinion.
 
 ### Mistakes in this session
 
 6. **"Verified on HEAD" without a sha.** The first answer said "verified on HEAD" while HEAD moved twice during the session. The export it ran on was never pinned. Fixed here by re-running on `854338f`.
 7. **Subagent claims cited without a spot-check.** "Touch layout chosen by media query, with drag-to-pan, a d-pad and safe-area insets" went into the answer on the subagent's word alone. It may well be right; I did not check.
 8. **Sloppy commands.** A typo'd repository name in one `gh` call; `${PIPESTATUS}` in a shell that has none; a scratch test with an unused import (caught by the compiler, fixed); `tail -150` on the lint output hid the summary (re-ran from cache). None changed a result.
-9. **Nothing persisted for eight hours.** Three verified defects sat in chat only. Had the conversation ended, the work would have evaporated.
+9. **Nothing persisted for about eight hours.** Three verified defects sat in chat only. Had the conversation ended, the work would have evaporated.
 10. **The unrelated CI note was true when sent and stale by the evening.** It was fixed by another session. Harmless, but it shows the hazard of an unpinned observation.
 
 ## e) WHAT WE SHOULD IMPROVE
@@ -122,7 +122,7 @@ Architectural note: both preset defects come from one seam. The web builds a str
 
 ## Self-review: the twelve questions
 
-1. **What did you forget?** To persist anything (report only now). To pin the sha in the first answer. To spot-check the subagents. To mention the false comment at `power_test.go:295` as a fifth copy of the claim (now included). To say that the fork's Dockerfile hardcodes the templ generator at the fork's own go.mod version, which must track our `go.mod` if that Dockerfile is ever ported.
+1. **What did you forget?** To persist anything (report only now). To pin the sha in the first answer. To spot-check the subagents. To mention the false comment at `power_test.go:295` as a fourth copy of the claim (now included). To say that the fork's Dockerfile hardcodes the templ generator at the fork's own go.mod version, which must track our `go.mod` if that Dockerfile is ever ported.
 2. **What is something stupid that we do anyway?** Items 1 to 3 in (e): untested claims in steering documents, a simulator that turns assumptions into green tests, and a dev cache that fights the developer.
 3. **What could you have done better?** A tighter first answer. First-hand reads of the three load-bearing frontend claims. Fewer wasted commands.
 4. **What could you still improve?** Everything in (f); the hardware verification first, because it decides whether defect 4 is real.
@@ -144,7 +144,7 @@ Twenty-five real items, ranked by impact. Not padded to fifty: everything else I
 | 1 | Escape preset names in the three chip actions (`templates.templ:454,461,469`) with `strconv.Quote` plus `encodeURIComponent` | High | S | Bug |
 | 2 | Land pinning tests for both preset defects (appendix), to be inverted by the fixes | High | S | Quality |
 | 3 | Resolve multi-word preset names: ADR option C (CLI and web) or the fork's structured web call (question 1) | High | S | Bug |
-| 4 | Restrict `ValidatePresetName` to a safe character set, or escape at every sink, and decide how stored names migrate; raises the priority of #210, since a cross-origin POST can create names | High | M | Security |
+| 4 | Restrict `ValidatePresetName` to a safe character set, or escape at every sink, and decide how stored names migrate. This is what #210 (CSRF) is about: `POST /api/preset/save/{name}` reads only its path (cross-origin reach not tested here) | High | M | Security |
 | 5 | Route `preset push` movement over V4L2 and keep HID for the slot write only; word the result as "slot write sent" | High | M | Bug |
 | 6 | Add the fork's hardware claims to the #166 checklist: does `SetMotorPos` move the camera; which capture mode is default; does zoom work in 4K and 1080p60; does the 14-mode table match `v4l2-ctl --list-formats-ext` | High | S | Quality |
 | 7 | Run that #166 session with a PIXY attached | High | M | Quality |
@@ -171,7 +171,7 @@ Twenty-five real items, ranked by impact. Not padded to fifty: everything else I
 
 1. **Multi-word preset names:** do you approve option C of the pending ADR (join the remaining parts, which fixes CLI and web together), or do you want only the fork's web-side structured call, leaving the socket protocol untouched? This has been open since 2026-09-18 and gates items 1 to 3 and 10.
 2. **Direction:** is the "headless LAN camera" use case (Docker image, RTSP out, patrol routes, phone control) something upstream wants, or a won't-do? And should Docker stay a won't-do now that a published image exists with 1,532 pulls? This gates items 8, 14 to 16, 19, 24 and 25.
-3. **The fork author:** do you want contact with Marano García Mattío (magm3333) in your name, for example an issue inviting the fixes upstream or asking for his `SetMotorPos` observation, or should the fork be left alone? I will not write to a third party without that instruction.
+3. **The fork author:** do you want contact with Mariano García Mattío (magm3333) in your name, for example an issue inviting the fixes upstream or asking for his `SetMotorPos` observation, or should the fork be left alone? I will not write to a third party without that instruction.
 
 ## Appendix: the two scratch tests
 
