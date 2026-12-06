@@ -3,20 +3,18 @@
   const RESTING_LABEL = "Copy";
   const COPIED_LABEL = "Copied";
   const FAILED_LABEL = "Press Ctrl+C";
+  const FAILED_STATUS = "Copy failed";
 
   function initTerminal(root) {
+    if (!root) {
+      return;
+    }
     const tabs = Array.from(root.querySelectorAll('[role="tab"][data-terminal-tab]'));
     const panels = Array.from(root.querySelectorAll('[role="tabpanel"][data-terminal-panel]'));
     const copyButton = root.querySelector("[data-terminal-copy]");
     const status = root.querySelector("[data-terminal-copy-status]");
-    if (!root || !tabs.length || !panels.length) {
+    if (tabs.length === 0 || panels.length === 0) {
       return;
-    }
-
-    function selectedPanel() {
-      const tab = tabs.find((candidate) => candidate.getAttribute("aria-selected") === "true");
-      const id = tab ? tab.getAttribute("data-terminal-tab") : null;
-      return panels.find((panel) => panel.getAttribute("data-terminal-panel") === id) || null;
     }
 
     function select(tab, focus) {
@@ -26,13 +24,8 @@
       const id = tab.getAttribute("data-terminal-tab");
       for (const candidate of tabs) {
         const isSelected = candidate === tab;
-        if (isSelected) {
-          candidate.setAttribute("aria-selected", "true");
-          candidate.tabIndex = 0;
-        } else {
-          candidate.setAttribute("aria-selected", "false");
-          candidate.tabIndex = -1;
-        }
+        candidate.setAttribute("aria-selected", isSelected ? "true" : "false");
+        candidate.tabIndex = isSelected ? 0 : -1;
       }
       for (const panel of panels) {
         panel.toggleAttribute("hidden", panel.getAttribute("data-terminal-panel") !== id);
@@ -42,37 +35,45 @@
       }
     }
 
-    function announce(button, label, message) {
-      button.textContent = label;
-      if (status) {
-        status.textContent = "";
-        status.textContent = message;
-      }
-    }
-
     function copy(button) {
-      const panel = selectedPanel();
+      const tab = tabs.find((candidate) => candidate.getAttribute("aria-selected") === "true");
+      const id = tab ? tab.getAttribute("data-terminal-tab") : null;
+      const panel = panels.find((candidate) => candidate.getAttribute("data-terminal-panel") === id);
       const code = panel ? panel.querySelector("code") : null;
+
+      function showFeedback(label, message) {
+        button.textContent = label;
+        if (status) {
+          status.textContent = "";
+          status.textContent = message;
+        }
+      }
+
+      function reset() {
+        showFeedback(RESTING_LABEL, "");
+      }
+
+      function fail() {
+        showFeedback(FAILED_LABEL, FAILED_STATUS);
+        window.setTimeout(reset, FEEDBACK_MS);
+      }
+
       if (!code || !navigator.clipboard || !navigator.clipboard.writeText) {
-        announce(button, FAILED_LABEL, "Copy failed");
-        window.setTimeout(() => announce(button, RESTING_LABEL, ""), FEEDBACK_MS);
+        fail();
         return;
       }
       navigator.clipboard.writeText(code.textContent || "").then(
         () => {
-          announce(button, COPIED_LABEL, COPIED_LABEL);
-          window.setTimeout(() => announce(button, RESTING_LABEL, ""), FEEDBACK_MS);
+          showFeedback(COPIED_LABEL, COPIED_LABEL);
+          window.setTimeout(reset, FEEDBACK_MS);
         },
-        () => {
-          announce(button, FAILED_LABEL, "Copy failed");
-          window.setTimeout(() => announce(button, RESTING_LABEL, ""), FEEDBACK_MS);
-        }
+        fail
       );
     }
 
     function onKeydown(event) {
-      const tab = event.target instanceof Element ? event.target.closest('[role="tab"][data-terminal-tab]') : null;
-      const index = tabs.indexOf(tab);
+      const target = event.target instanceof Element ? event.target.closest("[data-terminal-tab]") : null;
+      const index = tabs.indexOf(target);
       if (index === -1) {
         return;
       }
@@ -96,7 +97,6 @@
     root.classList.add("terminal--js");
     for (const tab of tabs) {
       tab.addEventListener("click", () => select(tab, false));
-      tab.setAttribute("aria-selected", tab.getAttribute("aria-selected") === "true" ? "true" : "false");
     }
     const initial = tabs.find((tab) => tab.getAttribute("aria-selected") === "true") || tabs[0];
     select(initial, false);
