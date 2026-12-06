@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - **Stream tests no longer depend on the host**: `TestHandleStream_NoFFmpeg` hit the 5s first-frame timeout on any machine with a real `ffmpeg` and raced a 2s client deadline (a flaky `test-race` failure). It is now two deterministic tests driven by a scripted `ffmpeg` on `PATH`: the 503 no-ffmpeg path and a 200 `multipart/x-mixed-replace` stream carrying frames.
 - **Deterministic SSE and error-family assertions**: the remaining `sse_test.go` stream tests assert through `datastartest` instead of hand-read lines, and 31 hand-written error family/code/status/exit checks use `errorfamilytest` helpers (#211, #218).
+- **Test code deduplicated**: the `art-dupl` scan at the default threshold (5 statements) went from 41 clone groups to 5, all of them test preambles. Shared fixtures live in `test_fixtures_test.go` (`newSimulatorDaemon`, `newOfflineWebServer`/`newDeviceWebServer`, `getPage`/`postOK`, `doSSE`, `captureLogs`, `decodeWaybar`, the hardware-trap helpers); ten hand-rolled HTTP POSTs use the existing `post`/`assertStatusCode` helpers; page-content, JPEG-extraction, hidraw-probe and simulator-config tests are table-driven.
 
 ### Removed
 
