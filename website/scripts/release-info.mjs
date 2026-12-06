@@ -45,7 +45,7 @@ function buildReleaseInfo(release, repo) {
   if (typeof repo?.stargazers_count !== "number") throw new Error("repo has no stargazers_count");
 
   const assets = {};
-  const names = release.assets.map((asset) => asset?.name).sort();
+  const names = release.assets.map((asset) => asset?.name).toSorted();
   for (const name of names) {
     if (typeof name !== "string") throw new Error("asset without name");
     const asset = release.assets.find((candidate) => candidate.name === name);
