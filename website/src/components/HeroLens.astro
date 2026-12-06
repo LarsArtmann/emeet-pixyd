@@ -1,0 +1,190 @@
+---
+interface Props {
+  id: string;
+  interactive?: boolean;
+  state?: "tracking" | "idle" | "privacy";
+  label?: string;
+  class?: string;
+}
+
+const { id, interactive = false, state = "idle", label = "EMEET PIXY lens", class: className } = Astro.props;
+
+const stateClass =
+  state === "tracking" ? "lens--tracking" : state === "privacy" ? "lens--privacy" : "lens--idle";
+---
+
+<div
+  class:list={["lens", { "lens--interactive": interactive }, stateClass, className]}
+  data-lens
+  data-lens-interactive={interactive ? "true" : "false"}
+  data-lens-id={id}
+  role="img"
+  aria-label={label}
+>
+  <svg class="lens-svg" viewBox="0 0 400 400" width="100%" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id={`${id}-glass`} cx="38%" cy="34%" r="75%">
+        <stop offset="0" stop-color="var(--color-bg-elevated)"></stop>
+        <stop offset="1" stop-color="var(--color-bg-primary)"></stop>
+      </radialGradient>
+    </defs>
+
+    <circle class="lens-barrel-outer" cx="200" cy="200" r="188" fill="none" stroke="var(--color-border-hover)" stroke-width="2"></circle>
+    <circle class="lens-barrel-inner" cx="200" cy="200" r="170" fill="none" stroke="var(--color-border)" stroke-width="1"></circle>
+
+    <circle class="lens-glass" cx="200" cy="200" r="150" fill={`url(#${id}-glass)`}></circle>
+    <ellipse class="lens-glass-highlight" cx="140" cy="120" rx="62" ry="34" fill="#fff" fill-opacity="0.06" transform="rotate(-30 140 120)"></ellipse>
+
+    <circle class="lens-iris-ring" cx="200" cy="200" r="98" fill="none" stroke="var(--color-accent)" stroke-opacity="0.45" stroke-width="1.5"></circle>
+    <circle class="lens-iris-core" cx="200" cy="200" r="58" fill="var(--color-bg-primary)"></circle>
+    <circle class="lens-iris-glint" cx="176" cy="176" r="10" fill="#fff" fill-opacity="0.1"></circle>
+
+    <g class="lens-reticle" fill="none" stroke="var(--color-accent)" stroke-width="1.5" stroke-linecap="round">
+      <line x1="110" y1="200" x2="290" y2="200"></line>
+      <line x1="200" y1="110" x2="200" y2="290"></line>
+      <path d="M130 152 L130 130 L152 130"></path>
+      <path d="M248 130 L270 130 L270 152"></path>
+      <path d="M270 248 L270 270 L248 270"></path>
+      <path d="M152 270 L130 270 L130 248"></path>
+      <circle class="lens-reticle-dot" cx="200" cy="200" r="3" fill="var(--color-accent)" stroke="none"></circle>
+    </g>
+
+    <g class="lens-shutter">
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(0 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(60 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(120 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(180 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(240 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(300 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+    </g>
+
+    <circle class="lens-ring" cx="200" cy="200" r="188" fill="none" stroke-width="3"></circle>
+  </svg>
+
+  <p class="lens-readout" aria-hidden="true">
+    <span data-lens-state>Tracking</span>
+    <span data-lens-pan>pan 0deg</span>
+    <span data-lens-tilt>tilt 0deg</span>
+  </p>
+</div>
+
+<style>
+  .lens {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .lens-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .lens-reticle {
+    transform: translate(var(--lens-x, 0px), var(--lens-y, 0px));
+  }
+
+  .lens--idle .lens-reticle {
+    opacity: 0.35;
+  }
+
+  .lens--tracking .lens-reticle {
+    opacity: 1;
+  }
+
+  .lens--tracking .lens-ring {
+    stroke: var(--color-accent);
+  }
+
+  .lens--privacy .lens-ring {
+    stroke: var(--color-text-secondary);
+  }
+
+  .lens--idle .lens-ring {
+    stroke: var(--color-border-hover);
+  }
+
+  .lens-blade {
+    opacity: 0;
+    transform: scale(0.25);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .lens--privacy .lens-blade {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .lens-readout {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--color-text-muted);
+  }
+
+  .lens-readout span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .lens-readout span + span::before {
+    content: "";
+    display: inline-block;
+    width: 1px;
+    height: 1em;
+    margin-right: 0.5rem;
+    background-color: var(--color-border-hover);
+  }
+
+  .lens-readout span[data-lens-state]::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0;
+    border-radius: 9999px;
+    background-color: var(--color-border-hover);
+  }
+
+  .lens--tracking .lens-readout span[data-lens-state]::before {
+    background-color: var(--color-accent);
+  }
+
+  .lens--privacy .lens-readout span[data-lens-state]::before {
+    background-color: var(--color-text-secondary);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .lens-reticle,
+    .lens-blade {
+      transition:
+        transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        opacity 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .lens-blade:nth-child(2) {
+      transition-delay: 40ms;
+    }
+
+    .lens-blade:nth-child(3) {
+      transition-delay: 80ms;
+    }
+
+    .lens-blade:nth-child(4) {
+      transition-delay: 120ms;
+    }
+
+    .lens-blade:nth-child(5) {
+      transition-delay: 160ms;
+    }
+
+    .lens-blade:nth-child(6) {
+      transition-delay: 200ms;
+    }
+  }
+</style>
