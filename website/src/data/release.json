@@ -1,0 +1,11 @@
+{
+  "tag": "0.6.0",
+  "date": "2026-11-07",
+  "stars": 11,
+  "assets": {
+    "checksums.txt": 194,
+    "checksums.txt.bundle.json": 10355,
+    "emeet-pixyd_linux_amd64.tar.gz": 5101969,
+    "emeet-pixyd_linux_arm64.tar.gz": 4606208
+  }
+}
