@@ -43,13 +43,17 @@
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
     "astro-og-canvas": "^0.13.3",
-    "tailwindcss": "^4.3.5",
-    "canvaskit-wasm": "0.42.0"
+    "canvaskit-wasm": "0.42.0",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "happy-dom": "^21.0.4",
     "html-validate": "^11.26.0",
-    "typescript": "~7.0.2"
+    "typescript": "~7.0.2",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.20.0"
 }

@@ -50,12 +50,12 @@ const stateClass =
     </g>
 
     <g class="lens-shutter">
-      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(0 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
-      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(60 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
-      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(120 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
-      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(180 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
-      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(240 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
-      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(300 200 200)" fill="var(--color-bg-card-solid)" stroke="var(--color-bg-primary)" stroke-width="1.5"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(0 200 200)" fill="var(--color-bg-elevated)" stroke="var(--color-text-muted)" stroke-width="1"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(60 200 200)" fill="var(--color-bg-elevated)" stroke="var(--color-text-muted)" stroke-width="1"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(120 200 200)" fill="var(--color-bg-elevated)" stroke="var(--color-text-muted)" stroke-width="1"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(180 200 200)" fill="var(--color-bg-elevated)" stroke="var(--color-text-muted)" stroke-width="1"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(240 200 200)" fill="var(--color-bg-elevated)" stroke="var(--color-text-muted)" stroke-width="1"></path>
+      <path class="lens-blade" d="M200 200 L200 50 A150 150 0 0 1 329.9 329.9 Z" transform="rotate(300 200 200)" fill="var(--color-bg-elevated)" stroke="var(--color-text-muted)" stroke-width="1"></path>
     </g>
 
     <circle class="lens-ring" cx="200" cy="200" r="188" fill="none" stroke-width="3"></circle>
@@ -117,6 +117,10 @@ const stateClass =
     transform: scale(1);
   }
 
+  .lens--privacy .lens-reticle {
+    opacity: 0;
+  }
+
   .lens-readout {
     display: flex;
     align-items: center;
@@ -160,7 +164,6 @@ const stateClass =
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .lens-reticle,
     .lens-blade {
       transition:
         transform 420ms cubic-bezier(0.2, 0.7, 0.2, 1),

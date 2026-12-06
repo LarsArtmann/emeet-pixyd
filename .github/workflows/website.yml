@@ -45,6 +45,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Release facts on the landing page (version, tarball sizes, stars) come
+      # from src/data/release.json. The script refreshes it from the GitHub API
+      # with the job token and keeps the committed values on any failure, so an
+      # API hiccup never breaks the build.
+      - name: Refresh release info
+        run: node scripts/release-info.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       # The strict gate. `pnpm run typecheck` (astro check) deliberately
       # fails by design: it does not support the pinned TypeScript ~7.0.2.
       # astro sync first: it generates the gitignored .astro/ virtual-module
