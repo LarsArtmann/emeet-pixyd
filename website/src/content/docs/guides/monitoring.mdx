@@ -5,12 +5,32 @@ description: Health endpoints, Gatus/Uptime-Kuma check calibration, and the secu
 
 emeet-pixyd exposes several HTTP surfaces with deliberately different monitoring semantics. Picking the right one for an alert is the difference between a useful check and one that pages on every reboot.
 
+## Five layers of health
+
+Five deliberate layers answer five different questions; none substitutes another:
+
+<img
+  src="/diagrams/health-layers-light.svg"
+  alt="Diagram of five stacked layers. 1. Supervisor: is the process alive and looping (systemd Type=notify, WATCHDOG=1 on every poll tick, Restart=on-failure). 2. Liveness probe: is the camera usable (GET /api/health, 200 online or 503 camera-less). 3. Daemon-alive contract: is the daemon up, camera or not (GET /api/status, always 200 while running). 4. Metrics: what has it been doing (GET /metrics). 5. Degradation by omission: what still works (battery and PTZ lines vanish when unanswered)."
+  width="560"
+  class="diagram diagram-light"
+/>
+
+<img
+  src="/diagrams/health-layers-dark.svg"
+  alt="Diagram of five stacked layers. 1. Supervisor: is the process alive and looping (systemd Type=notify, WATCHDOG=1 on every poll tick, Restart=on-failure). 2. Liveness probe: is the camera usable (GET /api/health, 200 online or 503 camera-less). 3. Daemon-alive contract: is the daemon up, camera or not (GET /api/status, always 200 while running). 4. Metrics: what has it been doing (GET /metrics). 5. Degradation by omission: what still works (battery and PTZ lines vanish when unanswered)."
+  width="560"
+  class="diagram diagram-dark"
+/>
+
+An alert should name the layer it watches: a `503` from `/api/health` is a camera problem, not a daemon problem.
+
 ## The surfaces
 
 | Endpoint    | Answers                                                                                     | Use for                                            |
 | ----------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | `/api/health` | `200 {"status":"ok"}` when the camera is reachable; **`503` `{"status":"offline"}`** while the daemon runs but no camera is present | Liveness of the *camera path* — see calibration below |
-| `/api/status`  | **Always `200`** while the daemon runs, with the full [status JSON](/guides/quickshell/) (`camera`, `online`, `controllable`, `battery`, `version`, …) | Telling *daemon down* (connection refused) from *camera offline* (`online: false`) |
+| `/api/status`  | **Always `200`** while the daemon runs, with the full [status JSON](/reference/http-api/#status-fields) (`camera`, `online`, `controllable`, `battery`, `version`, …) | Telling *daemon down* (connection refused) from *camera offline* (`online: false`) |
 | `/panel`       | `200` with the web UI HTML                                                                  | Functional check that rendering itself is not broken |
 | `/metrics`     | Prometheus text format                                                                      | Scraping — see [Prometheus Metrics](/guides/metrics/) |
 

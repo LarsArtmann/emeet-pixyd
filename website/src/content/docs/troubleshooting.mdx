@@ -143,6 +143,22 @@ emeet-pixyd probe    # Manual re-probe
 
 Check that the daemon has the necessary permissions to create netlink sockets (the NixOS module handles `RestrictAddressFamilies`).
 
+## Still stuck?
+
+Collect a debug bundle first, then open an issue with it:
+
+```bash
+emeet-pixyd version
+emeet-pixyd device
+emeet-pixyd status
+lsusb | grep 328f
+v4l2-ctl --list-devices
+journalctl --user -u emeet-pixyd --no-pager -n 200
+```
+
+[Open an issue with these fields prefilled](https://github.com/LarsArtmann/emeet-pixyd/issues/new?title=Bug%3A%20one-line%20summary&body=%23%23%23%20What%20happened%0A%0A%23%23%23%20Steps%20to%20reproduce%0A1.%20%0A%0A%23%23%23%20Debug%20bundle%0A-%20Distribution%20and%20version%3A%0A-%20Output%20of%20emeet-pixyd%20version%3A%0A-%20Output%20of%20emeet-pixyd%20device%3A%0A-%20Output%20of%20lsusb%20%7C%20grep%20328f%3A%0A-%20Output%20of%20journalctl%20--user%20-u%20emeet-pixyd%20-n%20200%3A).
+Paste the outputs as text (not screenshots), and add your distribution and whether you run the daemon through the NixOS module or the systemd user unit.
+
 ## Where to go next
 
 - [Configuration](/guides/configuration/) — env vars and validation rules

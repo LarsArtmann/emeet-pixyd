@@ -31,6 +31,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build && node scripts/fix-csp.mjs",
+    "check:drift": "node scripts/check-drift.mjs && node scripts/check-drift.mjs links",
     "preview": "astro preview",
     "typecheck": "astro check",
     "clean": "rm -rf dist .astro node_modules/.cache",

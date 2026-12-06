@@ -95,24 +95,41 @@ export default defineConfig({
         {
           label: "Getting Started",
           items: [
+            { label: "Start here", slug: "getting-started" },
             { label: "Installation", slug: "getting-started/installation" },
-            { label: "Supported Devices", slug: "getting-started/supported-devices" },
             { label: "Quick Start", slug: "getting-started/quick-start" },
+            { label: "Supported Devices", slug: "getting-started/supported-devices" },
+            { label: "Troubleshooting", slug: "troubleshooting" },
           ],
         },
         {
           label: "Guides",
           items: [
-            { label: "Auto Modes", slug: "guides/auto-modes" },
-            { label: "Web UI", slug: "guides/web-ui" },
-            { label: "CLI Reference", slug: "guides/cli-reference" },
-            { label: "Configuration", slug: "guides/configuration" },
-            { label: "PTZ Control", slug: "guides/ptz-control" },
-            { label: "Presets", slug: "guides/presets" },
-            { label: "Waybar Integration", slug: "guides/waybar" },
-            { label: "Quickshell Integration", slug: "guides/quickshell" },
-            { label: "Prometheus Metrics", slug: "guides/metrics" },
-            { label: "Monitoring & Health", slug: "guides/monitoring" },
+            {
+              label: "Control",
+              items: [
+                { label: "Auto Modes", slug: "guides/auto-modes" },
+                { label: "Web UI", slug: "guides/web-ui" },
+                { label: "CLI Reference", slug: "guides/cli-reference" },
+                { label: "Configuration", slug: "guides/configuration" },
+                { label: "PTZ Control", slug: "guides/ptz-control" },
+                { label: "Presets", slug: "guides/presets" },
+              ],
+            },
+            {
+              label: "Integrations",
+              items: [
+                { label: "Waybar Integration", slug: "guides/waybar" },
+                { label: "Quickshell Integration", slug: "guides/quickshell" },
+              ],
+            },
+            {
+              label: "Observability",
+              items: [
+                { label: "Prometheus Metrics", slug: "guides/metrics" },
+                { label: "Monitoring & Health", slug: "guides/monitoring" },
+              ],
+            },
           ],
         },
         {
@@ -124,9 +141,15 @@ export default defineConfig({
           ],
         },
         {
+          label: "Reference",
+          items: [
+            { label: "HTTP API", slug: "reference/http-api" },
+            { label: "Security", slug: "reference/security" },
+          ],
+        },
+        {
           label: "Community",
           items: [
-            { label: "Troubleshooting", slug: "troubleshooting" },
             { label: "Changelog", slug: "changelog" },
             { label: "Contributing", slug: "contributing" },
             { label: "Related Tools", slug: "related-tools" },

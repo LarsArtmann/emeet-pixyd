@@ -1,0 +1,31 @@
+direction: down
+
+supervisor: "1. Supervisor" {
+  q: "Is the process alive and looping?" {shape: text}
+  how: "systemd Type=notify\nWATCHDOG=1 on every poll tick\nRestart=on-failure" {style.multiple: true}
+}
+
+liveness: "2. Liveness probe" {
+  q: "Is the camera usable?" {shape: text}
+  how: "GET /api/health\n200 online, 503 camera-less" {style.multiple: true}
+}
+
+contract: "3. Daemon-alive contract" {
+  q: "Is the daemon up, camera or not?" {shape: text}
+  how: "GET /api/status\nalways 200 while running\nonline, controllable, degraded, reasons" {style.multiple: true}
+}
+
+metrics: "4. Metrics" {
+  q: "What has it been doing?" {shape: text}
+  how: "GET /metrics\nonline, breaker state, failure counters" {style.multiple: true}
+}
+
+omission: "5. Degradation by omission" {
+  q: "What still works?" {shape: text}
+  how: "Battery and PTZ lines vanish when unanswered\nreasons name what is degraded" {style.multiple: true}
+}
+
+supervisor -> liveness: "process alive is not camera usable"
+liveness -> contract: "503 means camera offline, not daemon down"
+contract -> metrics: "the state contract feeds the instruments"
+metrics -> omission: "counters explain silent omissions"

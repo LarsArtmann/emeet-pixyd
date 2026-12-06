@@ -1,0 +1,25 @@
+direction: down
+
+poll: "Every 2 seconds" {
+  shape: circle
+}
+
+scan: "Another process holds\nthe camera open?" {
+  shape: diamond
+  tooltip: "/proc/*/fd scan; the daemon and its children are ignored"
+}
+
+debounce: "Same reading\nN cycles in a row (default 3)"
+
+start: "Call starts"
+
+end: "Call ends"
+
+apply: "Apply the camera mode\nsame writes as the CLI commands"
+
+poll -> scan: "tick"
+scan -> debounce: "reading"
+debounce -> start: "in use, not in a call"
+debounce -> end: "idle, in a call"
+start -> apply: "tracking, audio, source"
+end -> apply: "privacy, restore source"

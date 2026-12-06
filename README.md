@@ -72,20 +72,26 @@ Skip this daemon if:
 
 These devices speak the PIXY HID protocol and are fully automated:
 
-| Status                                                                                                                        | Device          | USB ID      |
-| ----------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------- |
-| **Full support**: tracking, privacy, audio, PTZ, presets, battery                                                              | EMEET PIXY      | `328f:00c0` |
-| **Full support**: same protocol as the original PIXY                                                                        | EMEET PIXY 2K   | `328f:0118` |
+<!-- emeet-pixyd:controlled-devices:start -->
+
+| Status                                                                                                                       | Device          | USB ID      |
+| ---                                                                                                                          | ---             | ---         |
+| **Full support**: tracking, privacy, audio, PTZ, presets, battery                                                            | EMEET PIXY      | `328f:00c0` |
+| **Full support**: same protocol as the original PIXY                                                                         | EMEET PIXY 2K   | `328f:0118` |
 | **Experimental**: same protocol class as the PIXY (official EMEET STUDIO device matrix); PID from #26, not hardware-verified | EMEET Piko Dual | `328f:0101` |
+
+<!-- emeet-pixyd:controlled-devices:end -->
 
 ### Recognized, not controlled
 
 Every model below is a fixed-lens webcam that the standard UVC kernel driver handles completely: the daemon recognizes it by USB product ID and names it in the logs, never sends vendor HID bytes to it, and needs no udev rule for it.
 
+<!-- emeet-pixyd:recognized-devices:start -->
+
 | Device                        | USB ID                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| EMEET C960<br />EMEET C960 2K | `328f:003f` / `328f:2013` / `328f:006d` / `328f:008b` / `328f:00e2` / `328f:0121` / `328f:007c` / `328f:00a3` |
-| EMEET C950<br />EMEET C970    | `328f:0073` / `328f:002c` / `328f:00ba` / `328f:002d`                                                         |
+| ---                           | ---                                                                                                           |
+| EMEET C960<br />EMEET C960 2K | `328f:003f` / `328f:006d` / `328f:007c` / `328f:008b` / `328f:00a3` / `328f:00e2` / `328f:0121` / `328f:2013` |
+| EMEET C950<br />EMEET C970    | `328f:002c` / `328f:002d` / `328f:0073` / `328f:00ba`                                                         |
 | EMEET S600L                   | `328f:00ef`                                                                                                   |
 | EMEET C960 4K                 | `328f:0093` / `328f:00b6` / `328f:00ec`                                                                       |
 | EMEET C960 AF                 | `328f:00a7` / `328f:00ed`                                                                                     |
@@ -96,9 +102,11 @@ Every model below is a fixed-lens webcam that the standard UVC kernel driver han
 | EMEET Nova                    | `328f:0078` / `328f:2015`                                                                                     |
 | EMEET Nova 4K                 | `328f:00af` / `328f:00eb`                                                                                     |
 | EMEET C60E 4K                 | `328f:00a5` / `328f:00e5` / `328f:00f3`                                                                       |
-| EMEET C980 Pro                | `328f:00b7` / `328f:00b3` / `328f:1912`                                                                       |
+| EMEET C980 Pro                | `328f:00b3` / `328f:00b7` / `328f:1912`                                                                       |
 | EMEET S600                    | `328f:0050` / `328f:006e` / `328f:00ad` / `328f:00d2` / `328f:00e6`                                           |
-| Other EMEET devices           | `328f:*`, detected and logged as "unknown EMEET device" with the product ID and next steps                    |
+| Other EMEET devices           | `328f:*`: **detected**, logged as "unknown EMEET device" with the product ID and next steps                   |
+
+<!-- emeet-pixyd:recognized-devices:end -->
 
 Run `lsusb | grep 328f` and match the ID against the tables; the daemon logs the same classification at startup.
 
@@ -307,6 +315,7 @@ All config is via environment variables (no CLI flags — `os.Args` is reserved 
 | ---------------------------------- | ------ | -------- | --------------------------------------- |
 | `hardware.emeet-pixy.enable`       | bool   | `false`  | Enable the daemon                       |
 | `hardware.emeet-pixy.user`         | string | required | User owning the runtime state directory; no default, set it to your login user |
+| `hardware.emeet-pixy.port`         | port   | `8090`   | Web UI/API listen port (loopback-only)  |
 | `hardware.emeet-pixy.auto`         | enum   | `"full"` | Auto-management strategy                |
 | `hardware.emeet-pixy.defaultAudio` | enum   | `"nc"`   | Default audio mode                      |
 | `hardware.emeet-pixy.debug`        | bool   | `false`  | Enable debug mode                       |

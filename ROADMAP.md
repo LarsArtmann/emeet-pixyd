@@ -1,6 +1,6 @@
 # emeet-pixyd — Roadmap
 
-**Updated:** 2026-11-07 (type-safety sweep: deferred view-unification + decomposition + cosmetic-move rows added to the decisions table)
+**Updated:** 2026-12-06 (Nix-side bar-widget configuration candidate added; the Waybar item drops the shipped charging/discharging classes)
 **Purpose:** Long-term direction and raw ideas **not yet refined into actionable tasks**. When an idea here becomes bounded and estimable, it graduates to `TODO_LIST.md`. When it is rejected, it moves to [Decisions (won't-do)](#decisions-wont-do) below.
 
 > This is the project's living roadmap. The older `docs/SUPERB_ROADMAP.md` (archived 2026-06-05, metrics now stale) is retained only as a historical snapshot — read this file for current direction.
@@ -44,6 +44,7 @@ go-error-family is adopted at the boundaries that matter (HTTP status derivation
 - Flake version-contract check candidate: a flake check that runs `nix run .#emeet-pixyd -- --version` and asserts the store rev — pins the nix ldflags wiring cheaply (no dependency change); evaluate eval/build-time cost before adopting.
 - Add a CI guard that fails if the go-modules FOD references store paths (regression test for the committed-binary-poisoning class of bug — the go-branded-id incident is fixed upstream, but the class is not).
 - Extend the NixOS vmTest: fake sysfs + actually start the daemon inside the VM (the vmTest itself is green since 2026-09-19; this is the deeper extension — it would exercise device recognition end to end).
+- Nix-side bar-widget configuration (candidate, assessed 2026-12-06): the NixOS module covers `enable`/`user`/`port`/`auto`/`defaultAudio`/`debug`/`updateCheck`, while `EMEET_PIXYD_POLL_INTERVAL`, `EMEET_PIXYD_DEBOUNCE_COUNT` and `EMEET_PIXYD_EXTRA_PRODUCT_IDS` are reachable only through a raw `serviceConfig.Environment` list (evaluated against the locked nixpkgs: list entries can add variables but render before the module's own single line, so they cannot override it); the Waybar module config and the DankMaterialShell plugin exist only as copy-paste in the docs (no `programs.waybar` snippet, and the plugin is not shipped as files or a flake output); there is no Home Manager module. Smallest step: the three module options. Highest-value step: shipping the plugin as a flake output, which makes the documented Home Manager snippet a one-liner.
 - `nix flake update` cadence / automation (Renovate or a scheduled update job).
 - art-dupl accepted-clone baseline (if the tool supports one) so the 2 documented-accepted groups (commit-failure strike, preset lock routing) stop re-flagging in every sweep (`2026-09-28_23-47` b2).
 

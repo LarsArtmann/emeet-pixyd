@@ -3,7 +3,7 @@ title: Installation
 description: Install emeet-pixyd with prebuilt binaries, the NixOS module, or from source
 ---
 
-import { CardGrid, Card } from "@astrojs/starlight/components";
+import { CardGrid, Card, Tabs, TabItem } from "@astrojs/starlight/components";
 
 emeet-pixyd runs on Linux (x86_64 + aarch64) and requires an EMEET PIXY dual-camera AI webcam (USB `328f:00c0`), PIXY 2K (`328f:0118`), or Piko Dual (`328f:0101`, experimental). See [Supported Devices](/getting-started/supported-devices/) for the full compatibility matrix, including which other EMEET webcams are recognized.
 
@@ -41,6 +41,9 @@ Releases also carry SLSA build provenance over `checksums.txt` (which transitive
 
 ## Run the daemon
 
+<Tabs>
+  <TabItem label="NixOS (recommended)">
+
 ### NixOS (recommended)
 
 Add the flake input and enable the module:
@@ -71,8 +74,17 @@ That's it. The module installs:
 - A CLI symlink (`emeet-pixy`)
 - udev rules for PIXY hidraw + video4linux access
 - A systemd user service (runs after PipeWire + graphical-session)
-- All runtime dependencies in PATH (`v4l-utils`, `wireplumber`, `libnotify`)
+- All runtime dependencies in PATH (`v4l-utils`, `wireplumber`, `libnotify`, `ffmpeg`)
 - A tmpfiles.d entry for `/run/emeet-pixyd`
+
+### Upgrade and uninstall
+
+- **Upgrade:** Update the flake input and rebuild your system
+- **Uninstall:** Set `hardware.emeet-pixy.enable = false` (or remove the module) and rebuild
+
+  </TabItem>
+
+  <TabItem label="Other distributions (Arch, Fedora, Ubuntu, and friends)">
 
 ### Other distributions (Arch, Fedora, Ubuntu, and friends)
 
@@ -105,7 +117,7 @@ SUBSYSTEM=="video4linux", ATTRS{idVendor}=="328f", ATTRS{idProduct}=="00c0|0101|
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-Unplug and replug the camera; `ls -l /dev/hidraw*` must show group `video` for the PIXY nodes. If permission problems persist, see [Troubleshooting](/getting-started/troubleshooting/).
+Unplug and replug the camera; `ls -l /dev/hidraw*` must show group `video` for the PIXY nodes. If permission problems persist, see [Troubleshooting](/troubleshooting/).
 
 #### 2. systemd user service
 
@@ -155,6 +167,16 @@ emeet-pixyd status
 
 Logs follow with `journalctl --user -u emeet-pixyd -f`; the other environment variables are listed in the [Configuration](/guides/configuration/) guide.
 
+### Upgrade and uninstall
+
+- **Upgrade:** Download and verify the new tarball, replace `~/.local/bin/emeet-pixyd`, then `systemctl --user restart emeet-pixyd.service`
+- **Uninstall:** `systemctl --user disable --now emeet-pixyd.service`, delete `~/.config/systemd/user/emeet-pixyd.service` and `/etc/udev/rules.d/70-emeet-pixy.rules`, run `systemctl --user daemon-reload` and `sudo udevadm control --reload-rules`, delete `~/.local/bin/emeet-pixyd`
+
+The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and either bring their own user unit (the one above works as-is) or enable the NixOS module through NixOS.
+
+  </TabItem>
+</Tabs>
+
 ## Build from Source
 
 ```bash
@@ -166,15 +188,6 @@ nix build    # or: go build -o emeet-pixyd .
 :::note[Building from source]
 If building with `go build` directly, run `templ generate` first if you've modified any `.templ` files. The Nix build compiles the committed generated files as-is, so it never regenerates them.
 :::
-
-## Upgrade and uninstall
-
-| Path    | Upgrade                                                                                                                     | Uninstall                                                                                                                                                                                                                                                     |
-| ------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tarball | Download and verify the new tarball, replace `~/.local/bin/emeet-pixyd`, then `systemctl --user restart emeet-pixyd.service` | `systemctl --user disable --now emeet-pixyd.service`, delete `~/.config/systemd/user/emeet-pixyd.service` and `/etc/udev/rules.d/70-emeet-pixy.rules`, run `systemctl --user daemon-reload` and `sudo udevadm control --reload-rules`, delete `~/.local/bin/emeet-pixyd` |
-| NixOS   | Update the flake input and rebuild your system                                                                              | Set `hardware.emeet-pixy.enable = false` (or remove the module) and rebuild                                                                                                                                                                                    |
-
-The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and either bring their own user unit (the one above works as-is) or enable the NixOS module through NixOS.
 
 ## Verify Installation
 

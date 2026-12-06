@@ -1,0 +1,43 @@
+---
+title: Start here
+description: Four short paths into emeet-pixyd, by what you want to do next
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+emeet-pixyd is a small daemon that makes the EMEET PIXY webcam behave on
+Linux: face tracking when a call starts, a hardware privacy shutter when it
+ends, and pan, tilt, zoom and audio switching from your bar, your terminal or
+a web panel. Pick the path that matches your machine.
+
+<CardGrid>
+  <Card title="I run NixOS">
+    Two lines in your flake give you the daemon, the udev rules and the systemd user service. [Install on NixOS](/getting-started/installation/)
+  </Card>
+  <Card title="I run Arch, Fedora, Ubuntu or another distribution">
+    Download the tarball, add one udev rule and one systemd user unit. [Install on other distributions](/getting-started/installation/#other-distributions-arch-fedora-ubuntu-and-friends)
+  </Card>
+  <Card title="Is my camera supported?">
+    The PIXY family is fully controlled; fourteen fixed-lens EMEET webcams are recognized and left to the kernel driver. [Check your device](/getting-started/supported-devices/)
+  </Card>
+  <Card title="Show me around">
+    Five minutes from a running daemon to the first automated call. [Quick Start](/getting-started/quick-start/)
+  </Card>
+</CardGrid>
+
+## What you need
+
+- Linux on x86_64 or aarch64 with a systemd user session
+- An EMEET PIXY, PIXY 2K or Piko Dual (the Piko Dual is experimental)
+- PipeWire for audio switching and `v4l-utils` for pan, tilt and zoom
+- No root: the daemon runs as your login user
+
+## Questions the docs answer
+
+| Question                                                    | Page                                                             |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| How do I install it?                                        | [Installation](/getting-started/installation/)                   |
+| Which cameras work?                                         | [Supported Devices](/getting-started/supported-devices/)         |
+| What does the daemon touch on my machine?                   | [Security](/reference/security/)                                 |
+| How do I read the status from a script or a bar widget?     | [HTTP API reference](/reference/http-api/)                       |
+| Something does not work                                     | [Troubleshooting](/troubleshooting/)                             |

@@ -58,3 +58,23 @@
   --sl-color-hairline-light: var(--sl-color-gray-6);
   --sl-color-hairline-shade: var(--sl-color-gray-6);
 }
+
+.changelog-import > h1:first-of-type,
+.changelog-import > h1:first-of-type + p,
+.changelog-import > h1:first-of-type + p + p {
+  display: none;
+}
+
+:root[data-theme="light"] .diagram-dark,
+:root[data-theme="dark"] .diagram-light {
+  display: none;
+}
+
+.diagram {
+  display: block;
+  height: auto;
+  margin: 1rem auto;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  background: var(--sl-color-bg);
+}

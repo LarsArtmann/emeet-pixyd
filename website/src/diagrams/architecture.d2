@@ -1,0 +1,41 @@
+direction: down
+
+actors: "Users and tools" {
+  cli: "CLI" {tooltip: "`emeet-pixyd <command>`"}
+  web: "Browser, bar widgets,\nPrometheus" {tooltip: "web panel, /api/status, /metrics"}
+}
+
+daemon: "emeet-pixyd (systemd user service)" {
+  socket: "Unix socket" {tooltip: "commands.go"}
+  http: "HTTP server, loopback only" {tooltip: "handlers.go"}
+  auto: "Auto-manager, every 2s" {tooltip: "auto.go"}
+  control: "Device control" {tooltip: "hid.go, motor.go, ptz.go, process.go"}
+  state: "Camera intent, presets,\nstate.json" {tooltip: "state.go"}
+  uevent: "Netlink uevent listener" {tooltip: "uevent.go"}
+}
+
+camera: "EMEET PIXY (USB 328f:00c0)" {
+  hid: "/dev/hidraw*" {tooltip: "HID: tracking, audio, privacy, presets"}
+  video: "/dev/video*" {tooltip: "V4L2: pan, tilt, zoom, frames"}
+}
+
+system: "Linux desktop" {
+  proc: "/proc/*/fd scan" {tooltip: "who has the camera open?"}
+  pipewire: "PipeWire (wpctl)" {tooltip: "microphone source"}
+  notify: "notify-send" {tooltip: "desktop notification"}
+  ffmpeg: "ffmpeg" {tooltip: "MJPEG stream"}
+}
+
+actors.cli -> daemon.socket: "status, camera,\naudio, PTZ, presets"
+daemon.socket -> daemon.control: "routes commands"
+actors.web -> daemon.http: "GET UI, status, metrics\nPOST actions"
+daemon.auto -> system.proc: "polls" {style.stroke-width: 2}
+daemon.auto -> daemon.control: "call start: tracking, audio\ncall end: privacy" {style.stroke-width: 2}
+daemon.uevent -> daemon.control: "hotplug: re-probe, reconcile"
+daemon.control -> camera.hid: "HID reports"
+daemon.control -> camera.video: "v4l2-ctl"
+daemon.control -> system.pipewire: "switch source"
+daemon.control -> system.notify: "notify"
+daemon.control -> daemon.state: "save and reload"
+daemon.http -> system.ffmpeg: "GET /api/stream"
+system.ffmpeg -> camera.video: "reads frames"

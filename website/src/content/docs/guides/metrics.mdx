@@ -60,21 +60,7 @@ scrape_configs:
 
 ## Health Endpoint
 
-A JSON health endpoint is also available:
-
-```bash
-curl http://127.0.0.1:8090/api/health
-```
-
-```json
-{
-  "status": "ok",
-  "camera": "tracking",
-  "version": "v1.0.0"
-}
-```
-
-Returns `503` when the device is offline, `200` when online. That `503` means *camera unplugged*, not *daemon down* — picking the wrong endpoint for an alert pages on every unplug. See [Monitoring & Health](/guides/monitoring/) for calibration guidance (Gatus examples included).
+The daemon also answers `GET /api/health`: `200` with `"status":"ok"` while the video node is present, `503` with `"status":"offline"` otherwise. That `503` means *camera unplugged*, not *daemon down*: picking the wrong endpoint for an alert pages on every unplug. The exact response bodies are documented once, in the [HTTP API reference](/reference/http-api/#health); see [Monitoring & Health](/guides/monitoring/) for calibration guidance (Gatus examples included).
 
 ## Where to go next
 

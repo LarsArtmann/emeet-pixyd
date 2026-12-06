@@ -5,6 +5,20 @@ description: How the daemon detects video calls by scanning /proc
 
 emeet-pixyd detects video calls by monitoring which processes hold the camera device open. This works with **any** application — no per-app integration needed.
 
+<img
+  src="/diagrams/call-detection-light.svg"
+  alt="Flow diagram: every two seconds the daemon checks whether another process holds the camera open; the same reading must repeat for the debounce count (default 3) before a call start (tracking, audio, microphone source) or a call end (privacy, source restored) applies the camera mode with the same writes the CLI commands use."
+  width="440"
+  class="diagram diagram-light"
+/>
+
+<img
+  src="/diagrams/call-detection-dark.svg"
+  alt="Flow diagram: every two seconds the daemon checks whether another process holds the camera open; the same reading must repeat for the debounce count (default 3) before a call start (tracking, audio, microphone source) or a call end (privacy, source restored) applies the camera mode with the same writes the CLI commands use."
+  width="440"
+  class="diagram diagram-dark"
+/>
+
 ## Mechanism
 
 Every `EMEET_PIXYD_POLL_INTERVAL` (default 2s), the daemon:

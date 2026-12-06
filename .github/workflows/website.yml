@@ -59,6 +59,12 @@ jobs:
       - name: Validate HTML output
         run: pnpm exec html-validate dist
 
+      # Drift guards (website/scripts/check-drift.mjs): malformed Markdown
+      # tables, CLI commands the daemon does not ship, and internal links in
+      # the built HTML that resolve to no page. Each class shipped once.
+      - name: Drift guards (tables, commands, links)
+        run: pnpm run check:drift
+
       # The floor is DERIVED from source so a deleted or new page moves the
       # assert automatically: every content doc renders one page, src/pages
       # top-level .astro files are root pages, +1 for the generated 404.
@@ -139,11 +145,17 @@ jobs:
         run: pnpm run build
 
       # Stale-deploy incident rule: verify the freshly built changelog page
-      # contains the newest documented section BEFORE uploading. If the site's
-      # changelog is restructured, update this sentinel alongside it.
+      # carries the newest release heading BEFORE uploading. The page renders
+      # CHANGELOG.md directly, so the heading is read from that file instead of
+      # being pinned here.
       - name: Verify changelog content
         if: steps.secret.outputs.present == 'true'
-        run: grep -q "v0.5.0 (2026-10-31)" dist/changelog/index.html
+        run: |
+          set -euo pipefail
+          newest=$(grep -m1 -o '^## \[[^]]*\]' ../CHANGELOG.md)
+          test -n "$newest" || { echo "no release heading found in CHANGELOG.md"; exit 1; }
+          grep -qF "${newest#\#\# }" dist/changelog/index.html
+          echo "changelog page carries ${newest}"
 
       # firebase-tools is PINNED (bump deliberately, update the cache key and
       # FIREBASE_DEPLOY_SETUP.md alongside) — @latest lets a vendor release

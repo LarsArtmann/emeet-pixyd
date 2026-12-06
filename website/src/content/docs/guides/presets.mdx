@@ -72,15 +72,7 @@ or broadcast.
 
 ## HTTP API
 
-Presets are also accessible via HTTP:
-
-| Endpoint                    | Method | Description                |
-| --------------------------- | ------ | -------------------------- |
-| `/api/preset/save/{name}`   | POST   | Save current PTZ as preset |
-| `/api/preset/load/{name}`   | POST   | Recall a preset            |
-| `/api/preset/delete/{name}` | POST   | Delete a preset            |
-| `/api/preset/push/{name}`   | POST   | Mirror a preset into a hardware slot |
-| `/api/preset/pull`          | POST   | Sweep hardware slots into `hw-N` presets |
+Every preset command is also an HTTP endpoint (`/api/preset/save/{name}`, `/api/preset/load/{name}`, `/api/preset/delete/{name}`, `/api/preset/push/{name}` and `/api/preset/pull`); the request and response shapes are documented once, in the [HTTP API reference](/reference/http-api/).
 
 ## Storage
 
@@ -92,4 +84,4 @@ Presets are stored in `state.json` under the `Presets` key as a `PresetMap`. The
 - [CLI Reference](/guides/cli-reference/) — all preset commands
 - [Web UI](/guides/web-ui/) — manage presets from the browser
 - [Configuration](/guides/configuration/) — state persistence details
-- [Architecture Overview](/architecture/overview/) — API endpoints reference
+- [HTTP API reference](/reference/http-api/) — every endpoint with its request and response shape

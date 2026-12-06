@@ -3,6 +3,20 @@ title: Architecture Overview
 description: How the daemon is structured — control flow, concurrency, and key design decisions
 ---
 
+<img
+  src="/diagrams/architecture-light.svg"
+  alt="Diagram: four entry points (the CLI over the Unix socket, HTTP actions from the web panel and bar widgets, the two-second auto-manager poll and the netlink hotplug listener) converge on device control, which writes HID reports to the camera, drives V4L2, switches the PipeWire source, sends notifications and saves camera intent and presets to state.json. The HTTP server also starts ffmpeg for the MJPEG stream."
+  width="860"
+  class="diagram diagram-light"
+/>
+
+<img
+  src="/diagrams/architecture-dark.svg"
+  alt="Diagram: four entry points (the CLI over the Unix socket, HTTP actions from the web panel and bar widgets, the two-second auto-manager poll and the netlink hotplug listener) converge on device control, which writes HID reports to the camera, drives V4L2, switches the PipeWire source, sends notifications and saves camera intent and presets to state.json. The HTTP server also starts ffmpeg for the MJPEG stream."
+  width="860"
+  class="diagram diagram-dark"
+/>
+
 ## Control Flow
 
 ```
@@ -76,36 +90,7 @@ All external interactions (HID, v4l2, PipeWire, notifications) are function fiel
 
 ## API Endpoints
 
-| Endpoint                    | Method | Description                            |
-| --------------------------- | ------ | -------------------------------------- |
-| `/`                         | GET    | Web UI (HTML)                          |
-| `/panel`                    | GET    | Status panel (DataStar SSE partial)    |
-| `/api/events`               | GET    | SSE stream for live updates            |
-| `/api/health`               | GET    | JSON health check                      |
-| `/api/status`               | GET    | JSON status for shell widgets          |
-| `/api/snapshot`             | GET    | Capture still frame                    |
-| `/api/stream`               | GET    | MJPEG stream                           |
-| `/api/track`                | POST   | Enable tracking                        |
-| `/api/idle`                 | POST   | Set idle                               |
-| `/api/privacy`              | POST   | Enable privacy                         |
-| `/api/toggle-privacy`       | POST   | Toggle privacy                         |
-| `/api/audio/{mode}`         | POST   | Set audio mode (nc, live, original)    |
-| `/api/auto`                 | POST   | Toggle auto mode                       |
-| `/api/gesture`              | POST   | Toggle gesture                         |
-| `/api/center`               | POST   | Center camera                          |
-| `/api/sync`                 | POST   | Sync state from hardware               |
-| `/api/probe`                | POST   | Re-probe device                        |
-| `/api/ptz/{axis}`           | POST   | Set PTZ value (pan, tilt, zoom)        |
-| `/api/speed/{axis}`         | POST   | Set motor speed (pan, tilt, zoom)      |
-| `/api/tracking/{variant}`   | POST   | Set tracking variant (face/halfbody/fullbody) |
-| `/api/preset/save/{name}`   | POST   | Save preset                            |
-| `/api/preset/load/{name}`   | POST   | Load preset                            |
-| `/api/preset/delete/{name}` | POST   | Delete preset                          |
-| `/api/preset/push/{name}`   | POST   | Push preset to hardware slots (moves camera) |
-| `/api/preset/pull`          | POST   | Sweep hardware slots into `hw-*` presets |
-| `/metrics`                  | GET    | Prometheus metrics                     |
-| `/static/*`                 | GET    | Embedded assets (JS, CSS, DataStar)    |
-| `/debug/pprof/*`            | GET    | pprof endpoints (only when debug=true) |
+The web server exposes a small loopback-only HTTP API: the DataStar web UI, a Server-Sent Events stream, `GET /api/status` and `GET /api/health` for widgets and probes, POST actions for every camera command, a JPEG snapshot and an MJPEG stream, and Prometheus metrics at `/metrics`. The complete route table, the `/api/status` field contract and the error format live once, in the [HTTP API reference](/reference/http-api/).
 
 ## Where to go next
 
