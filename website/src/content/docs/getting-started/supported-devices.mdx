@@ -49,10 +49,27 @@ Every model below is a fixed-lens webcam that the standard UVC kernel driver han
 
 {/* emeet-pixyd:recognized-devices:end */}
 
-:::tip[Check your device]
-Run `lsusb | grep 328f` and match the ID against the table. The daemon logs the
-same classification at startup.
-:::
+## Check your device
+
+Run `lsusb | grep 328f` and paste the line here (or match the ID against the
+tables above by hand; the daemon logs the same classification at startup):
+
+<input
+  type="text"
+  id="device-check"
+  class="device-check-input"
+  placeholder="Bus 001 Device 004: ID 328f:00c0"
+  autocomplete="off"
+  spellcheck="false"
+  aria-label="Paste your lsusb line"
+  aria-describedby="device-check-result"
+  style="width: 100%; max-width: 32rem; padding: 0.5rem 0.75rem; border: 1px solid var(--sl-color-gray-5); border-radius: 0.375rem; background: var(--sl-color-bg); color: var(--sl-color-text); font-family: var(--sl-font-mono); font-size: 0.875rem;"
+/>
+
+<p id="device-check-result" role="status" aria-live="polite" style="min-height: 1.5rem; margin-top: 0.75rem;"></p>
+
+<script is:inline src="/js/device-ids.js"></script>
+<script is:inline src="/js/device-check.js"></script>
 
 ## Why fixed EMEET webcams show "recognized, not controllable"
 
