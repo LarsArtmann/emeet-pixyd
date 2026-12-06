@@ -165,6 +165,15 @@ export default defineConfig({
       ],
       head: [
         {
+          tag: "link",
+          attrs: {
+            rel: "alternate",
+            type: "application/rss+xml",
+            title: "emeet-pixyd release notes",
+            href: "/release-notes.xml",
+          },
+        },
+        {
           tag: "meta",
           attrs: {
             name: "description",
