@@ -6,7 +6,7 @@ require (
 	github.com/a-h/templ v0.3.1100
 	github.com/coreos/go-systemd/v22 v22.7.0
 	github.com/dustin/go-humanize v1.1.0
-	github.com/larsartmann/go-branded-id v0.7.1
+	github.com/larsartmann/go-branded-id v0.8.0
 	github.com/larsartmann/go-datastar/datastartest v0.7.0
 	github.com/larsartmann/go-datastar/static v0.8.0
 	github.com/larsartmann/go-error-family v0.12.0
