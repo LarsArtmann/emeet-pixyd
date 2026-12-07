@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 describe("app.js smoke", () => {
   it("loads and exposes __showToast", () => {
+    console.log("import.meta.url =", import.meta.url, "| cwd =", process.cwd());
     document.body.innerHTML = `<div id="toast-container"></div>`;
     new Function(
       readFileSync(new URL("../../static/app.js", import.meta.url), "utf8"),

@@ -51,7 +51,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "happy-dom": "^21.0.4",
-    "html-validate": "^11.26.0",
+    "html-validate": "^11.27.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   },
