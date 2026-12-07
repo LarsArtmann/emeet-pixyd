@@ -11,7 +11,7 @@ describe("app.js smoke", () => {
     // base defeats the transform while resolving identically at runtime.
     const base = import.meta.url;
     new Function(
-      readFileSync(new URL("../../static/app.js", base), "utf8"),
+      readFileSync(new URL("../../../static/app.js", base), "utf8"),
     )();
     (window as unknown as { __showToast: (message: string, type: string) => void }).__showToast("hello", "error");
     const toast = document.querySelector("#toast-container .toast");
