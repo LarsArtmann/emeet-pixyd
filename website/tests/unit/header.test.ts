@@ -1,13 +1,20 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // header.js is a classic non-module script: it queries the DOM and attaches
 // its listeners as soon as it is evaluated. Every test therefore renders the
 // real Header.astro markup, prepares the stubs the script touches, and then
 // runs the source verbatim with `new Function`.
+// (The path is joined via node:path because Vite statically rewrites
+// `new URL("<literal>", import.meta.url)` into a non-file asset URL.)
 const source = readFileSync(
-  new URL("../../public/js/header.js", import.meta.url),
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    "../../public/js/header.js",
+  ),
   "utf8",
 );
 
