@@ -29,7 +29,7 @@ const webuiE2EReproduceCmd = "cd tests/webui && WEBUI_BASE_URL=... " +
 func skipOrFatal(t *testing.T, reason string) {
 	t.Helper()
 
-	if t.Getenv(webuiE2ERequireEnv) == "1" {
+	if os.Getenv(webuiE2ERequireEnv) == "1" {
 		t.Fatal(reason)
 	}
 
