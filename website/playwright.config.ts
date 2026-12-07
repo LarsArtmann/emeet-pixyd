@@ -38,7 +38,10 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: `pnpm exec astro preview --host ${HOST} --port ${PORT}`,
+    // `--ignore-lock` keeps the preview a plain foreground child. Without it, Astro backgrounds
+    // the server whenever an AI agent is detected, so this command exits at once and Playwright
+    // aborts with "exited early" (or, losing that race, never stops the detached server).
+    command: `pnpm exec astro preview --host ${HOST} --port ${PORT} --ignore-lock`,
     url: BASE_URL,
     timeout: 120_000,
     // CI must test the build it just produced; locally a running preview is reused.
