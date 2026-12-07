@@ -1,109 +1,123 @@
 ---
 import { siteConfig } from '../data/config';
-import { heroCode, heroLines, renderHighlightedHtml } from '../data/hero-code';
+import release from '../data/release.json';
 import Icon from './Icon.astro';
 import TrustStrip from './TrustStrip.astro';
+import HeroLens from './HeroLens.astro';
+import TerminalCard from './TerminalCard.astro';
 
-async function getGitHubStars(): Promise<number | null> {
-  try {
-    const response = await fetch('https://api.github.com/repos/larsartmann/emeet-pixyd', {
-      headers: {
-        'Accept': 'application/vnd.github.v3+json',
-      },
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return data.stargazers_count as number;
-  } catch {
-    return null;
-  }
-}
+const amd64Asset = 'emeet-pixyd_linux_amd64.tar.gz';
+const arm64Asset = 'emeet-pixyd_linux_arm64.tar.gz';
 
-const stars = await getGitHubStars();
+const amd64Size = ((release.assets[amd64Asset] ?? 0) / 1_000_000).toFixed(1);
+const arm64Size = ((release.assets[arm64Asset] ?? 0) / 1_000_000).toFixed(1);
 
-// Live star counts only read as social proof above a threshold; a small
-// number (2, 6...) undermines the pitch, so low counts fall back to the
-// neutral "Star on GitHub" call to action.
-const STARS_SOCIAL_PROOF_THRESHOLD = 10;
-
-const starsText =
-  stars !== null && stars >= STARS_SOCIAL_PROOF_THRESHOLD
-    ? `${stars} Stars`
-    : 'Star on GitHub';
-
-const highlightedCode = renderHighlightedHtml(heroLines);
-
-
-const metrics = [
-  { value: '4', label: 'Auto modes' },
-  { value: 'Any', label: 'App support' },
-  { value: '±150°', label: 'Pan range' },
-  { value: 'MIT', label: 'License' },
-];
+const amd64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${amd64Asset}`;
+const arm64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${arm64Asset}`;
 ---
 
-<section class="relative flex items-center justify-center overflow-hidden pt-36 pb-20 min-w-0 max-w-full">
-  <div class="absolute top-1/4 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-accent/5 blur-[140px] rounded-full pointer-events-none"></div>
-  <div class="relative w-full min-w-0 max-w-3xl xl:max-w-7xl mx-auto px-6 text-center">
-    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-card-solid text-xs font-mono text-text-secondary mb-8 backdrop-blur-sm">
-      <span class="relative flex w-2 h-2">
-        <span class="animate-pulse-dot absolute inline-flex w-full h-full rounded-full bg-accent"></span>
-        <span class="relative inline-flex rounded-full w-2 h-2 bg-accent"></span>
-      </span>
-      Reverse-engineered for Linux
-    </div>
+<section class="relative overflow-hidden pt-28 md:pt-32 pb-16 min-w-0 max-w-full">
+  <div class="w-full max-w-7xl mx-auto px-6 grid gap-10 lg:grid-cols-12 lg:gap-8 items-center">
+    <div class="lg:col-span-7 text-left min-w-0">
+      <p class="text-sm text-text-muted mb-4">Reverse-engineered for Linux, MIT licensed</p>
 
-    <h1 class="text-[clamp(2rem,8vw,4.5rem)] font-bold tracking-tighter leading-[1.05] mb-6 text-text-primary">
-      A great AI webcam,<br /><span class="text-accent">dumb on Linux</span>. Until now.
-    </h1>
+      <h1
+        class="hero-enter text-[clamp(2.25rem,6vw,4.25rem)] font-bold tracking-tighter leading-[1.02] mb-5 text-text-primary"
+        style="--enter-delay: 0ms"
+      >
+        A great AI webcam, dumb on Linux. Until now.
+      </h1>
 
-    <p class="text-[clamp(1.0625rem,2.5vw,1.25rem)] text-text-secondary max-w-2xl mx-auto mb-10 leading-relaxed">
-      The EMEET PIXY's face tracking, hardware privacy shutter, and noise cancellation ship only in the vendor's Windows and macOS app. emeet-pixyd reverse-engineers the camera and gives Linux every feature — automatically.
-    </p>
+      <p
+        class="hero-enter text-[clamp(1.0625rem,2.5vw,1.25rem)] text-text-secondary max-w-2xl mb-3 leading-relaxed"
+        style="--enter-delay: 80ms"
+      >
+        The EMEET PIXY's face tracking, hardware privacy shutter, and noise cancellation ship only in the vendor's Windows and macOS app. emeet-pixyd reverse-engineers the camera and gives Linux every feature, automatically.
+      </p>
 
-    <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-12">
-      <a href="https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz" class="px-6 py-3 bg-accent text-bg-primary font-semibold rounded-lg text-sm hover:bg-accent-hover transition-all duration-200 inline-flex items-center gap-2 border-none cursor-pointer shadow-lg shadow-accent/20 hover:shadow-accent/30 hover:-translate-y-0.5">
-        <Icon name="download" size={16} />
-        Download for Linux (amd64)
-      </a>
-      <a href="/getting-started/installation/" data-astro-prefetch class="px-6 py-3 border border-border text-text-secondary font-medium rounded-lg text-sm hover:border-border-hover hover:text-text-primary transition-all duration-200 inline-flex items-center gap-2 no-underline hover:-translate-y-0.5">
-        Get Started
-        <Icon name="arrow-right" size={16} />
-      </a>
-      <a href={siteConfig.github} target="_blank" rel="noopener noreferrer" class="px-6 py-3 border border-border text-text-secondary font-medium rounded-lg text-sm hover:border-border-hover hover:text-text-primary transition-all duration-200 inline-flex items-center gap-2 no-underline hover:-translate-y-0.5">
-        <Icon name="star" size={14} />
-        {starsText}
-      </a>
-    </div>
+      <p class="hero-enter text-sm text-text-muted mb-8" style="--enter-delay: 120ms">
+        Runs on Linux (x86_64 or aarch64) with a systemd user session, PipeWire and an EMEET PIXY, PIXY 2K or Piko Dual. No macOS, no Windows.
+      </p>
 
-    <TrustStrip />
+      <div class="hero-enter flex flex-col sm:flex-row sm:items-center flex-wrap gap-3 mb-2" style="--enter-delay: 160ms">
+        <a
+          id="download-link"
+          href={amd64Url}
+          data-amd64-href={amd64Url}
+          data-arm64-href={arm64Url}
+          data-amd64-size={`${amd64Size} MB`}
+          data-arm64-size={`${arm64Size} MB`}
+          data-cta="download"
+          class="px-5 py-3 bg-accent text-bg-primary font-semibold rounded-lg text-sm hover:bg-accent-hover transition-colors duration-150 inline-flex items-center justify-center gap-2 no-underline"
+        >
+          <Icon name="download" size={16} />
+          Download for Linux <span id="download-arch">(amd64)</span>
+        </a>
 
-    <div class="flex items-center justify-center gap-6 md:gap-10 mb-16 max-w-xl mx-auto">
-      {metrics.map((metric, index) => (
-        <>
-          {index > 0 && <div class="w-px h-10 bg-border shrink-0"></div>}
-          <div class="text-center">
-            <div class="text-xl font-bold text-text-primary font-mono">{metric.value}</div>
-            <div class="text-xs text-text-muted mt-0.5">{metric.label}</div>
-          </div>
-        </>
-      ))}
-    </div>
+        <a
+          href="/getting-started/supported-devices/"
+          data-astro-prefetch
+          data-cta="camera-check"
+          class="px-5 py-3 border border-border text-text-secondary font-medium rounded-lg text-sm hover:border-border-hover hover:text-text-primary transition-colors duration-150 inline-flex items-center justify-center no-underline"
+        >
+          See if your camera works
+        </a>
 
-    <div class="relative max-w-xl mx-auto">
-      <div class="absolute -inset-4 bg-gradient-to-r from-accent/8 via-transparent to-accent/8 rounded-2xl pointer-events-none"></div>
-      <div class="relative rounded-xl border border-border bg-bg-code shadow-2xl overflow-hidden code-preview min-w-0 max-w-full">
-        <div class="flex items-center gap-1.5 px-4 py-3 border-b border-border bg-bg-card-solid/50">
-          {Array(3).fill(null).map(() => (
-            <span class="w-2.5 h-2.5 rounded-full bg-code-dot"></span>
-          ))}
-          <span class="ml-3 text-xs text-text-muted font-mono">terminal</span>
-        </div>
-        <pre tabindex="0" class="p-5 text-left text-[0.8125rem] font-mono leading-[1.7] overflow-x-auto relative min-w-0"><code id="hero-code" set:html={highlightedCode} /></pre>
-        <button class="absolute top-2 right-2 bg-code-inline-bg/80 border border-border rounded-md text-text-muted px-2 py-1 cursor-pointer text-xs font-mono hover:text-text-primary hover:border-border-hover transition-all duration-150 opacity-0 [.code-preview:hover_&]:opacity-100" id="copy-btn" data-code={heroCode} aria-label="Copy code to clipboard">Copy</button>
+        <a
+          href={siteConfig.github}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-cta="github"
+          class="px-2 py-3 inline-flex items-center gap-2 text-sm text-text-muted hover:text-text-primary transition-colors duration-150 no-underline"
+        >
+          <Icon name="github" size={16} />
+          {release.stars} on GitHub
+        </a>
       </div>
+
+      <p class="hero-enter text-xs text-text-muted mb-6" style="--enter-delay: 200ms">
+        Version {release.tag}, <span id="release-size">{amd64Size} MB</span>. Checksums are signed.
+        <a href="/getting-started/installation/" class="underline underline-offset-2 hover:text-text-primary">Verify the download</a>.
+      </p>
+
+      <div class="hero-enter" style="--enter-delay: 240ms">
+        <TrustStrip />
+      </div>
+
+      <div class="hero-enter mt-6" style="--enter-delay: 280ms">
+        <TerminalCard />
+      </div>
+    </div>
+
+    <div class="lg:col-span-5 hero-enter flex justify-center lg:justify-end" style="--enter-delay: 240ms">
+      <HeroLens
+        id="hero"
+        interactive
+        state="idle"
+        label="EMEET PIXY lens: the reticle follows your pointer and the shutter closes for privacy"
+      />
     </div>
   </div>
 </section>
 
-<script is:inline src="/js/copy-code.js"></script>
+<script is:inline>
+  (function () {
+    var link = document.getElementById("download-link");
+    var arch = document.getElementById("download-arch");
+    var size = document.getElementById("release-size");
+    if (!link) return;
+    function pick(architecture) {
+      var arm = architecture === "arm" || /arm64|aarch64/i.test(architecture);
+      link.href = arm ? link.dataset.arm64Href : link.dataset.amd64Href;
+      if (arch) arch.textContent = arm ? "(arm64)" : "(amd64)";
+      if (size) size.textContent = arm ? link.dataset.arm64Size : link.dataset.amd64Size;
+    }
+    if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+      navigator.userAgentData.getHighEntropyValues(["architecture"]).then(function (values) {
+        pick(values.architecture);
+      }).catch(function () {});
+    } else if (/arm64|aarch64/i.test(navigator.userAgent)) {
+      pick("arm");
+    }
+  })();
+</script>

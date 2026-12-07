@@ -1,28 +1,32 @@
 ---
-import { steps } from '../data/sections';
+import HeroLens from './HeroLens.astro';
 import SectionHeader from './SectionHeader.astro';
 ---
 
-<SectionHeader eyebrow="How it works" title="Detect. Activate. Protect." subtitle="The daemon watches /proc for camera usage and manages your PIXY automatically." />
-
-<div class="grid gap-3 lg:grid-cols-4 lg:gap-0 text-left relative">
-  {steps.map((step, index) => (
-    <div class={`relative p-5 rounded-xl border border-border bg-bg-card backdrop-blur-sm lg:rounded-none lg:border-r-0 lg:first:rounded-l-xl lg:last:rounded-r-xl lg:last:border-r ${step.stepColor === 'amber' ? 'lg:border-t-2 lg:border-t-amber/30' : 'lg:border-t-2 lg:border-t-accent/30'}`}>
-      <div class="flex items-center gap-2.5 mb-3">
-        <div class={`w-7 h-7 rounded-md flex items-center justify-center text-xs font-mono font-bold ${step.stepColor === 'accent' ? 'bg-accent-dim text-accent border border-border-accent' : 'bg-amber/10 text-amber border border-amber/20'}`}>{step.step}</div>
-        <h3 class="font-semibold text-text-primary text-sm">{step.title}</h3>
-      </div>
-      <p class="text-xs text-text-muted leading-relaxed mb-3">{step.desc}</p>
-      {step.code && (
-        <code class="block bg-code-inline-bg/60 px-2.5 py-1.5 rounded text-[0.6875rem] text-accent/80 font-mono leading-relaxed">{step.code}</code>
-      )}
-      {index < steps.length - 1 && (
-        <div class="hidden lg:flex absolute top-1/2 -right-2.5 -translate-y-1/2 w-5 h-5 items-center justify-center text-text-muted z-10 bg-bg-primary">
-          <svg width="10" height="10" fill="none" stroke="currentColor" viewBox="0 0 10 10" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2 5h6m0 0L5.5 2.5M8 5L5.5 7.5" />
-          </svg>
-        </div>
-      )}
-    </div>
-  ))}
+<div class="grid gap-10 lg:grid-cols-12 lg:gap-8 items-start" data-lens-steps>
+  <div class="lg:col-span-5 lg:sticky lg:top-24 order-last lg:order-first flex justify-center">
+    <HeroLens id="how" state="idle" label="EMEET PIXY lens: it opens and tracks while a call runs, and its shutter closes when the call ends" />
+  </div>
+  <div class="lg:col-span-7">
+    <SectionHeader title="How it works" subtitle="Four things happen between the moment a call starts and the moment it ends. None of them is your job." />
+    <ol class="relative border-l border-border ml-2 space-y-8">
+      <li id="how-step-1" data-step-lens-state="idle" class="relative pl-6 scroll-mt-24 before:absolute before:top-1.5 before:-left-[5px] before:w-2.5 before:h-2.5 before:rounded-full before:bg-bg-primary before:border before:border-border-hover">
+        <h3 class="font-semibold text-text-primary mb-1">A call starts</h3>
+        <p class="text-sm text-text-secondary leading-relaxed">Any app that opens the camera counts, whether that is Zoom, Teams, Meet, a browser tab or OBS. The daemon notices within about six seconds, and brief camera probes do not trigger it.</p>
+      </li>
+      <li id="how-step-2" data-step-lens-state="tracking" class="relative pl-6 scroll-mt-24 before:absolute before:top-1.5 before:-left-[5px] before:w-2.5 before:h-2.5 before:rounded-full before:bg-bg-primary before:border before:border-border-hover">
+        <h3 class="font-semibold text-text-primary mb-1">The camera wakes up</h3>
+        <p class="text-sm text-text-secondary leading-relaxed">The PIXY follows your face, noise cancellation turns on and your microphone switches to the camera.</p>
+      </li>
+      <li id="how-step-3" data-step-lens-state="privacy" class="relative pl-6 scroll-mt-24 before:absolute before:top-1.5 before:-left-[5px] before:w-2.5 before:h-2.5 before:rounded-full before:bg-bg-primary before:border before:border-border-hover">
+        <h3 class="font-semibold text-text-primary mb-1">The call ends</h3>
+        <p class="text-sm text-text-secondary leading-relaxed">The hardware shutter closes over the lens. It is not an icon and not a filter: the camera cannot see.</p>
+      </li>
+      <li id="how-step-4" data-step-lens-state="idle" class="relative pl-6 scroll-mt-24 before:absolute before:top-1.5 before:-left-[5px] before:w-2.5 before:h-2.5 before:rounded-full before:bg-bg-primary before:border before:border-border-hover">
+        <h3 class="font-semibold text-text-primary mb-1">Your microphone comes back</h3>
+        <p class="text-sm text-text-secondary leading-relaxed">Your previous default source is restored and the daemon waits for the next call.</p>
+      </li>
+    </ol>
+    <p class="text-sm text-text-muted mt-6">This is the default, called <code class="font-mono text-text-secondary">full</code>. <a href="/guides/auto-modes/" class="underline underline-offset-2 hover:text-text-primary">Three other auto modes</a> do less.</p>
+  </div>
 </div>

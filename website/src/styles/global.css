@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/*
+ * Landing page tokens. One accent, one warm neutral scale, state colors.
+ *   bg-primary, bg-card, bg-card-solid, bg-code, bg-elevated: surfaces
+ *   border, border-hover, border-accent: hairlines
+ *   text-primary, text-secondary, text-muted: text hierarchy
+ *   accent, accent-hover, accent-dim, accent-light: the one brand color
+ *   amber (terminal commands and badges), danger, success: state
+ * Light mode overrides the same names in :root.light; no new names.
+ */
 @theme {
   /* Dark mode (default) */
   --color-bg-primary: #0a0908;
@@ -35,10 +44,6 @@
   --font-sans:
     var(--font-space-grotesk), -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
-
-  --animate-fade-in: fade-in 0.6s ease both;
-  --animate-fade-in-up: fade-in-up 0.5s ease both;
-  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
 }
 
 :root {
@@ -88,50 +93,17 @@ body {
   background-size: 28px 28px;
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+@media (prefers-reduced-motion: no-preference) {
+  .hero-enter {
+    animation: hero-enter 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--enter-delay, 0ms);
   }
 }
 
-@keyframes fade-in-up {
+@keyframes hero-enter {
   from {
     opacity: 0;
     transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.5;
-    transform: scale(0.85);
-  }
-}
-
-[data-animate]:not(.animate-fade-in) {
-  opacity: 0;
-  transform: translateY(16px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-animate]:not(.animate-fade-in) {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }
 
