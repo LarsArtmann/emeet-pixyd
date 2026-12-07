@@ -1,44 +1,66 @@
 ---
-import { comparisonMatrix } from '../data/sections';
 import SectionHeader from './SectionHeader.astro';
 
-const checkSvg = '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>';
-const xSvg = '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>';
+const rows: { feature: string; without: string; withDaemon: string }[] = [
+  {
+    feature: 'Face tracking starts with the call',
+    without: 'You switch it on by hand, in every app',
+    withDaemon: 'Automatic, in any app',
+  },
+  {
+    feature: 'Lens is covered when the call ends',
+    without: 'Only if you remember',
+    withDaemon: 'The hardware shutter closes by itself',
+  },
+  {
+    feature: 'Microphone switches to the camera',
+    without: 'By hand in your audio settings',
+    withDaemon: 'Automatic, and restored afterwards',
+  },
+  {
+    feature: 'Works with Zoom, Teams, Meet, browsers, OBS',
+    without: 'Each app on its own',
+    withDaemon: 'One daemon for all of them',
+  },
+  {
+    feature: 'Camera status in your bar or terminal',
+    without: 'Not available',
+    withDaemon: 'Waybar, Quickshell, CLI and web panel',
+  },
+  {
+    feature: 'Runs on Linux',
+    without: "The vendor app has no Linux version",
+    withDaemon: 'Built for Linux',
+  },
+  {
+    feature: 'Root or a kernel driver',
+    without: 'Not applicable',
+    withDaemon: 'Neither: a user service and one udev rule',
+  },
+];
 ---
 
-<SectionHeader eyebrow="Comparison" title="Why emeet-pixyd?" subtitle="Manual is error-prone. Browser extensions only work in the browser. This daemon works with everything." />
-
-<div class="overflow-x-auto">
-  <table class="w-full border-collapse text-sm">
-    <thead>
-      <tr>
-        <th class="text-left py-3 px-4 font-medium text-text-muted text-xs uppercase tracking-wider border-b border-border">Feature</th>
-        {comparisonMatrix.columns.map((col, index) => (
-          <th class={`py-3 px-4 font-semibold text-center border-b border-border ${index === 2 ? 'text-accent' : 'text-text-secondary'}`}>
-            {col}
-          </th>
-        ))}
-      </tr>
-    </thead>
-    <tbody>
-      {comparisonMatrix.rows.map((row) => (
-        <tr class="border-b border-border/50 hover:bg-bg-card/50 transition-colors">
-          <td class="py-3 px-4 text-text-secondary font-medium text-left">{row.feature}</td>
-          {row.values.map((value, valueIndex) => (
-            <td class={`py-3 px-4 text-center ${valueIndex === 2 ? 'bg-accent-dim' : ''}`}>
-              {value === 'yes' ? (
-                <span class="inline-flex items-center justify-center text-success" set:html={checkSvg} />
-              ) : value === 'no' ? (
-                <span class="inline-flex items-center justify-center text-danger" set:html={xSvg} />
-              ) : value === 'partial' ? (
-                <span class="inline-flex items-center justify-center text-amber text-xs font-mono">~</span>
-              ) : (
-                <span class="font-mono text-text-secondary text-xs">{value}</span>
-              )}
-            </td>
-          ))}
+<div id="compare" class="scroll-mt-24">
+  <SectionHeader title="By hand, or with the daemon" subtitle="The vendor's app does not run on Linux, so the honest comparison is between doing each step yourself and letting emeet-pixyd do it." />
+  <div class="overflow-x-auto rounded-xl border border-border">
+    <table class="w-full border-collapse text-sm">
+      <thead>
+        <tr class="border-b border-border">
+          <th scope="col" class="text-left py-3 px-4 font-medium text-text-muted w-[34%]">What happens</th>
+          <th scope="col" class="text-left py-3 px-4 font-medium text-text-muted w-[33%]">By hand on Linux</th>
+          <th scope="col" class="text-left py-3 px-4 font-semibold text-text-primary w-[33%]">With emeet-pixyd</th>
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr class="border-b border-border last:border-b-0">
+            <th scope="row" class="text-left py-3 px-4 font-medium text-text-primary align-top">{row.feature}</th>
+            <td class="py-3 px-4 text-text-secondary align-top">{row.without}</td>
+            <td class="py-3 px-4 text-text-primary align-top bg-accent-dim">{row.withDaemon}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-sm text-text-muted mt-3">On Windows and macOS the vendor's app covers most of this. This page is for the machines where it does not run.</p>
 </div>

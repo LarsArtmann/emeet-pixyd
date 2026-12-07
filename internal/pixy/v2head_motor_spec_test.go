@@ -52,12 +52,12 @@ func frameV2Response(head pixy.V2Head, payload []byte) []byte {
 }
 
 // speedPayloadBytes builds the [motorType:u8][speed:f32][limit:f32] payload
-// of a GetMotorSpeed response, matching the documented GET framing.
-func speedPayloadBytes(motor pixy.MotorType, speed, limit float32) []byte {
+// of a GetMotorSpeed response, matching the documented GET framing; the limit
+// dword carries the fixture speedLimit constant.
+func speedPayloadBytes(motor pixy.MotorType, speed float32) []byte {
 	payload := binary.LittleEndian.AppendUint32([]byte{byte(motor)}, math.Float32bits(speed))
-	payload = binary.LittleEndian.AppendUint32(payload, math.Float32bits(limit))
 
-	return payload
+	return binary.LittleEndian.AppendUint32(payload, math.Float32bits(speedLimit))
 }
 
 // presetFullPayload builds the full SET-echo preset payload
@@ -147,7 +147,7 @@ var _ = Describe("Motor command encoding and response parsing", func() {
 	Context("when parsing motor speed responses", func() {
 		It("returns the queried motor with its speed and the reported limit", func() {
 			head := pixy.V2GetMotorSpeed
-			payload := speedPayloadBytes(pixy.MotorZoom, speedCreep, speedLimit)
+			payload := speedPayloadBytes(pixy.MotorZoom, speedCreep)
 			reading, err := pixy.ParseMotorSpeedResponse(head, frameV2Response(head, payload))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(reading.Motor).To(Equal(pixy.MotorZoom))
@@ -158,7 +158,7 @@ var _ = Describe("Motor command encoding and response parsing", func() {
 		When("the request was routed through the motor MCU iface", func() {
 			It("validates the echo against the head as sent", func() {
 				head := pixy.V2GetMotorSpeed.WithIface(pixy.MotorMCUIface)
-				payload := speedPayloadBytes(pixy.MotorPan, speedStopped, speedLimit)
+				payload := speedPayloadBytes(pixy.MotorPan, speedStopped)
 				reading, err := pixy.ParseMotorSpeedResponse(head, frameV2Response(head, payload))
 				Expect(err).NotTo(HaveOccurred())
 				Expect(reading.Motor).To(Equal(pixy.MotorPan))
@@ -169,7 +169,7 @@ var _ = Describe("Motor command encoding and response parsing", func() {
 				// echoes the logical motor dev byte still validates against a
 				// routed request head.
 				head := pixy.V2GetMotorSpeed.WithIface(pixy.MotorMCUIface)
-				payload := speedPayloadBytes(pixy.MotorTilt, speedCruise, speedLimit)
+				payload := speedPayloadBytes(pixy.MotorTilt, speedCruise)
 				reading, err := pixy.ParseMotorSpeedResponse(head, frameV2Response(pixy.V2GetMotorSpeed, payload))
 				Expect(err).NotTo(HaveOccurred())
 				Expect(reading.Motor).To(Equal(pixy.MotorTilt))
@@ -179,7 +179,7 @@ var _ = Describe("Motor command encoding and response parsing", func() {
 		When("the response is malformed", func() {
 			It("rejects an echo that does not match the request head", func() {
 				head := pixy.V2GetMotorSpeed
-				payload := speedPayloadBytes(pixy.MotorPan, speedStopped, speedLimit)
+				payload := speedPayloadBytes(pixy.MotorPan, speedStopped)
 				_, err := pixy.ParseMotorSpeedResponse(head, frameV2Response(pixy.V2GetBatteryLevel, payload))
 				Expect(err).To(MatchError(pixy.ErrV2ResponseHeadMismatch))
 			})
@@ -192,14 +192,15 @@ var _ = Describe("Motor command encoding and response parsing", func() {
 				Entry("before the head echo is complete", []byte{pixy.V2ReportPrefix, pixy.V2DevMotor}),
 				Entry("after the head but before the payload ends", frameV2Response(
 					pixy.V2GetMotorSpeed,
-					speedPayloadBytes(pixy.MotorZoom, speedCreep, speedLimit)[:partialSpeedLen],
+					speedPayloadBytes(pixy.MotorZoom, speedCreep)[:partialSpeedLen],
 				)),
 			)
 
 			DescribeTable("rejects an unknown motor byte in the payload",
 				func(motor pixy.MotorType) {
-					payload := speedPayloadBytes(motor, speedStopped, speedLimit)
-					_, err := pixy.ParseMotorSpeedResponse(pixy.V2GetMotorSpeed, frameV2Response(pixy.V2GetMotorSpeed, payload))
+					payload := speedPayloadBytes(motor, speedStopped)
+					framed := frameV2Response(pixy.V2GetMotorSpeed, payload)
+					_, err := pixy.ParseMotorSpeedResponse(pixy.V2GetMotorSpeed, framed)
 					Expect(err).To(MatchError(pixy.ErrInvalidMotorType))
 				},
 				Entry("the first byte past zoom", pixy.MotorType(motorBytePastZoom)),

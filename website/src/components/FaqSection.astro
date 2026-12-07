@@ -1,0 +1,76 @@
+---
+import { faq } from "../data/faq";
+import SectionHeader from "./SectionHeader.astro";
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function renderAnswer(answer: string): string {
+  return answer
+    .split("`")
+    .map((part, index) =>
+      index % 2 === 1
+        ? `<code class="font-mono text-[0.9em] text-text-primary">${escapeHtml(part)}</code>`
+        : escapeHtml(part),
+    )
+    .join("");
+}
+---
+
+<div id="faq" class="scroll-mt-24">
+  <SectionHeader title="Questions people ask before installing" subtitle="Eight answers, each checked against the code." />
+  <div class="grid gap-10 lg:grid-cols-12">
+    <aside class="lg:col-span-4 space-y-6 text-sm">
+      <div>
+        <h3 class="font-semibold text-text-primary mb-2">It is for you if</h3>
+        <ul class="space-y-1.5 text-text-secondary leading-relaxed list-disc pl-5">
+          <li>You run Linux and own an EMEET PIXY or PIXY 2K</li>
+          <li>You forget to turn tracking on, or privacy mode off</li>
+          <li>You want the camera status in your Waybar or Quickshell bar</li>
+          <li>You want a setup you can declare in a NixOS module</li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="font-semibold text-text-primary mb-2">Skip it if</h3>
+        <ul class="space-y-1.5 text-text-secondary leading-relaxed list-disc pl-5">
+          <li>You have no PIXY-family camera: other EMEET webcams are plain UVC cameras that Linux already drives</li>
+          <li>You are on macOS or Windows: this is Linux only</li>
+          <li>The camera's own tracking switch is enough for you</li>
+          <li>You want cloud or AI features: everything here runs locally</li>
+        </ul>
+      </div>
+    </aside>
+    <div class="lg:col-span-8">
+      {faq.map((item, index) => (
+        <details class="group border-b border-border" open={index === 0}>
+          <summary class="flex items-center justify-between gap-4 py-4 cursor-pointer list-none text-left font-medium text-text-primary [&::-webkit-details-marker]:hidden">
+            {item.question}
+            <span class="faq-chevron shrink-0 text-text-muted" aria-hidden="true"></span>
+          </summary>
+          <p class="pb-4 text-sm text-text-secondary leading-relaxed max-w-2xl" set:html={renderAnswer(item.answer)} />
+        </details>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style>
+  .faq-chevron {
+    width: 10px;
+    height: 10px;
+    border-top: 1.5px solid currentColor;
+    border-right: 1.5px solid currentColor;
+    transform: rotate(135deg);
+  }
+
+  details[open] .faq-chevron {
+    transform: rotate(-45deg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .faq-chevron {
+      transition: transform 200ms ease;
+    }
+  }
+</style>
