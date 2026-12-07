@@ -82,6 +82,7 @@ var _ = Describe("Named PTZ presets", func() {
 			presets := pixy.NewPresetMap()
 			err := presets.Set("desk", pixy.PTZValues{Pan: panDesk, Tilt: tiltDesk, Zoom: zoomDesk})
 			Expect(err).NotTo(HaveOccurred())
+
 			saved, ok := presets.Get("desk")
 			Expect(ok).To(BeTrue())
 			Expect(saved).To(Equal(pixy.PTZValues{Pan: panDesk, Tilt: tiltDesk, Zoom: zoomDesk}))
