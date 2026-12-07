@@ -5,10 +5,13 @@ describe("app.js smoke", () => {
   it("loads and exposes __showToast", () => {
     console.log("import.meta.url =", import.meta.url, "| cwd =", process.cwd());
     document.body.innerHTML = `<div id="toast-container"></div>`;
-    const resolved = new URL("../../static/app.js", import.meta.url);
-    console.log("resolved =", resolved.href, "| protocol =", resolved.protocol);
+    // Workaround: a literal `new URL("...", import.meta.url)` is rewritten by
+    // Vite's asset-import-meta-url transform into an http:// URL, which
+    // node:fs rejects ("The URL must be of scheme file"). Using a variable
+    // base defeats the transform while resolving identically at runtime.
+    const base = import.meta.url;
     new Function(
-      readFileSync(resolved, "utf8"),
+      readFileSync(new URL("../../static/app.js", base), "utf8"),
     )();
     (window as unknown as { __showToast: (message: string, type: string) => void }).__showToast("hello", "error");
     const toast = document.querySelector("#toast-container .toast");

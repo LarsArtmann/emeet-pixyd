@@ -24,3 +24,7 @@ result
 
 # firebase deploy cache
 .firebase/
+# Playwright E2E artifacts
+playwright-report/
+test-results/
+blob-report/
