@@ -104,3 +104,7 @@ htmlcov/
 # <<< buildflow-managed (.gitignore) <<<
 
 .githooks/
+# Playwright artifacts (tests/webui E2E runs)
+playwright-report/
+test-results/
+blob-report/
