@@ -35,7 +35,7 @@ import { heroTabs, renderLineHtml } from "../data/hero-tabs";
         aria-labelledby={`terminal-tab-${tab.id}`}
         class="p-5"
       >
-        <pre tabindex="0" class="text-left text-[0.8125rem] font-mono leading-[1.7] overflow-x-auto min-w-0"><code set:html={renderLineHtml(tab.lines)} /></pre>
+        <pre tabindex="0" class="text-left text-[0.8125rem] font-mono leading-[1.7] overflow-x-auto min-w-0"><code set:html={tab.lines.map(renderLineHtml).join("\n")} /></pre>
       </div>
     ))
   }
