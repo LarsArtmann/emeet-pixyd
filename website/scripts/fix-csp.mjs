@@ -35,6 +35,11 @@ async function main() {
     const html = await readFile(file, "utf-8");
     let fixed = html.replace(STYLE_HASH_RE, " style-src 'self' 'unsafe-inline'");
 
+    // Starlight lets wide tables scroll horizontally. A scrollable region
+    // that cannot take focus is unusable from the keyboard, so every table
+    // joins the tab order.
+    fixed = fixed.replace(/<table(?![^>]*\btabindex)/g, '<table tabindex="0"');
+
     const missingHashes = new Set();
     for (const [, attrs, body] of fixed.matchAll(INLINE_SCRIPT_RE)) {
       // Data blocks (JSON-LD) never execute, so they need no hash.
