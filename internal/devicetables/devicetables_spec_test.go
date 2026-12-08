@@ -65,11 +65,14 @@ var _ = Describe("Generated device tables", func() {
 				start := devicetables.StartMarker(section)
 				end := devicetables.EndMarker(section)
 
-				Expect(start).To(Equal(devicetables.MarkerPrefix + section + ":start " + devicetables.MarkerSuffix))
-				Expect(end).To(Equal(devicetables.MarkerPrefix + section + ":end " + devicetables.MarkerSuffix))
+				Expect(
+					start,
+				).To(Equal(devicetables.MarkerPrefix + section + ":start " + devicetables.MarkerSuffix))
+				Expect(
+					end,
+				).To(Equal(devicetables.MarkerPrefix + section + ":end " + devicetables.MarkerSuffix))
 
-				shared := strings.TrimSuffix(strings.TrimPrefix(start, devicetables.MarkerPrefix), ":start ")
-				Expect(strings.TrimSuffix(strings.TrimPrefix(end, devicetables.MarkerPrefix), ":end ")).To(Equal(shared))
+				Expect(strings.Replace(end, ":end", ":start", 1)).To(Equal(start))
 			},
 			Entry("for the controlled section", devicetables.ControlledSection),
 			Entry("for the recognized section", devicetables.RecognizedSection),
@@ -79,7 +82,7 @@ var _ = Describe("Generated device tables", func() {
 
 	Context("when rendering the controlled-device table", func() {
 		It("leads the table with a Status, Device, and USB ID header row", func() {
-			headerRow := strings.Split(devicetables.Controlled(), "\n")[tableHeaderLine]
+			headerRow, _, _ := strings.Cut(devicetables.Controlled(), "\n")
 
 			Expect(pipeTableCells(headerRow)).To(Equal([]string{"Status", "Device", "USB ID"}))
 		})
@@ -102,7 +105,7 @@ var _ = Describe("Generated device tables", func() {
 
 	Context("when rendering the recognized-device table", func() {
 		It("leads the table with a Device and USB ID header row", func() {
-			headerRow := strings.Split(devicetables.Recognized(), "\n")[tableHeaderLine]
+			headerRow, _, _ := strings.Cut(devicetables.Recognized(), "\n")
 
 			Expect(pipeTableCells(headerRow)).To(Equal([]string{"Device", "USB ID"}))
 		})
@@ -148,7 +151,9 @@ var _ = Describe("Generated device tables", func() {
 
 					Expect(line).To(HavePrefix("|"))
 					Expect(line).To(HaveSuffix("|"))
-					Expect(strings.Count(line, "|")).To(Equal(strings.Count(lines[tableHeaderLine], "|")))
+					Expect(
+						strings.Count(line, "|"),
+					).To(Equal(strings.Count(lines[tableHeaderLine], "|")))
 				}
 			},
 			Entry("the controlled-device table", devicetables.Controlled()),
@@ -157,9 +162,12 @@ var _ = Describe("Generated device tables", func() {
 	})
 
 	Context("when verifying coverage of the device registry", func() {
-		It("accepts the shipped tables because every registered model appears in exactly one row", func() {
-			Expect(devicetables.VerifyCoverage()).To(Succeed())
-		})
+		It(
+			"accepts the shipped tables because every registered model appears in exactly one row",
+			func() {
+				Expect(devicetables.VerifyCoverage()).To(Succeed())
+			},
+		)
 	})
 
 	Context("when extracting a section", func() {
@@ -171,8 +179,14 @@ var _ = Describe("Generated device tables", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(extracted).To(Equal(framedBody(sectionBody)))
 			},
-			Entry("from an HTML comment document", sectionDocument(markdownStart, markdownEnd, sectionBody)),
-			Entry("from an MDX expression comment document", sectionDocument(mdxStart, mdxEnd, sectionBody)),
+			Entry(
+				"from an HTML comment document",
+				sectionDocument(markdownStart, markdownEnd, sectionBody),
+			),
+			Entry(
+				"from an MDX expression comment document",
+				sectionDocument(mdxStart, mdxEnd, sectionBody),
+			),
 		)
 
 		It("returns an empty string without error for a section without body lines", func() {
@@ -187,7 +201,11 @@ var _ = Describe("Generated device tables", func() {
 			"rejects a document without one start marker line followed by one end marker line",
 			func(document string) {
 				extracted, extractErr := devicetables.ExtractSection(document, specSection)
-				replaced, replaceErr := devicetables.ReplaceSection(document, specSection, replacementBody)
+				replaced, replaceErr := devicetables.ReplaceSection(
+					document,
+					specSection,
+					replacementBody,
+				)
 
 				Expect(extractErr).To(MatchError(ContainSubstring(unpairedMarkersMessage)))
 				Expect(extracted).To(BeEmpty())
@@ -223,13 +241,16 @@ var _ = Describe("Generated device tables", func() {
 			Expect(replaced).To(HaveSuffix("\n" + markdownEnd + "\n" + outroLine + "\n"))
 		})
 
-		It("normalizes the blank lines around the body to one after the start marker and one before the end marker", func() {
-			cramped := introLine + "\n" + markdownStart + "\n" + markdownEnd + "\n" + outroLine + "\n"
-			replaced, err := devicetables.ReplaceSection(cramped, specSection, sectionBody)
+		It(
+			"normalizes the blank lines around the body to one after the start marker and one before the end marker",
+			func() {
+				cramped := introLine + "\n" + markdownStart + "\n" + markdownEnd + "\n" + outroLine + "\n"
+				replaced, err := devicetables.ReplaceSection(cramped, specSection, sectionBody)
 
-			Expect(err).NotTo(HaveOccurred())
-			Expect(replaced).To(Equal(sectionDocument(markdownStart, markdownEnd, sectionBody)))
-		})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(replaced).To(Equal(sectionDocument(markdownStart, markdownEnd, sectionBody)))
+			},
+		)
 
 		It("ignores blank lines surrounding the body", func() {
 			document := sectionDocument(markdownStart, markdownEnd, replacementBody)
@@ -237,7 +258,11 @@ var _ = Describe("Generated device tables", func() {
 			clean, err := devicetables.ReplaceSection(document, specSection, sectionBody)
 			Expect(err).NotTo(HaveOccurred())
 
-			padded, err := devicetables.ReplaceSection(document, specSection, "\n\n"+sectionBody+"\n\n")
+			padded, err := devicetables.ReplaceSection(
+				document,
+				specSection,
+				"\n\n"+sectionBody+"\n\n",
+			)
 			Expect(err).NotTo(HaveOccurred())
 
 			Expect(padded).To(Equal(clean))
@@ -274,7 +299,11 @@ var _ = Describe("Generated device tables", func() {
 				start := devicetables.StartMarker(section)
 				end := devicetables.EndMarker(section)
 
-				replaced, err := devicetables.ReplaceSection(markersDocument(start, end), section, table)
+				replaced, err := devicetables.ReplaceSection(
+					markersDocument(start, end),
+					section,
+					table,
+				)
 				Expect(err).NotTo(HaveOccurred())
 
 				extracted, err := devicetables.ExtractSection(replaced, section)
@@ -286,8 +315,16 @@ var _ = Describe("Generated device tables", func() {
 
 				Expect(stable).To(Equal(replaced))
 			},
-			Entry("for the controlled devices", devicetables.ControlledSection, devicetables.Controlled()),
-			Entry("for the recognized devices", devicetables.RecognizedSection, devicetables.Recognized()),
+			Entry(
+				"for the controlled devices",
+				devicetables.ControlledSection,
+				devicetables.Controlled(),
+			),
+			Entry(
+				"for the recognized devices",
+				devicetables.RecognizedSection,
+				devicetables.Recognized(),
+			),
 		)
 	})
 })
@@ -333,7 +370,9 @@ func usbID(id pixy.USBProductID) string {
 
 // mdxMarker renders the MDX expression comment form of an HTML comment marker.
 func mdxMarker(htmlMarker string) string {
-	token := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(htmlMarker, htmlCommentOpen), htmlCommentClose))
+	token := strings.TrimSpace(
+		strings.TrimSuffix(strings.TrimPrefix(htmlMarker, htmlCommentOpen), htmlCommentClose),
+	)
 
 	return mdxCommentOpen + token + mdxCommentClose
 }

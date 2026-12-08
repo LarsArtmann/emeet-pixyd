@@ -41,7 +41,8 @@ var _ = Describe("Auto-management strategy", func() {
 	Context("when a call starts and ends", func() {
 		// The tracking-only strategy also covers the lens at call end; its
 		// name names only its call-start behavior.
-		DescribeTable("activates the documented hooks for its strategy",
+		DescribeTable(
+			"activates the documented hooks for its strategy",
 			func(mode pixy.AutoMode, wantTracking, wantAudio, wantPrivacy, wantSource bool) {
 				Expect(mode.ActivatesTracking()).To(Equal(wantTracking))
 				Expect(mode.ActivatesAudio()).To(Equal(wantAudio))
@@ -50,8 +51,22 @@ var _ = Describe("Auto-management strategy", func() {
 			},
 			Entry("off manages nothing", pixy.AutoOff, false, false, false, false),
 			Entry("full activates everything", pixy.AutoFull, true, true, true, true),
-			Entry("tracking-only starts tracking and privacy", pixy.AutoTrackingOnly, true, false, true, false),
-			Entry("privacy-only covers the lens at call end", pixy.AutoPrivacyOnly, false, false, true, false),
+			Entry(
+				"tracking-only starts tracking and privacy",
+				pixy.AutoTrackingOnly,
+				true,
+				false,
+				true,
+				false,
+			),
+			Entry(
+				"privacy-only covers the lens at call end",
+				pixy.AutoPrivacyOnly,
+				false,
+				false,
+				true,
+				false,
+			),
 		)
 
 		DescribeTable("reports being off only for the off strategy",
@@ -66,7 +81,10 @@ var _ = Describe("Auto-management strategy", func() {
 
 		It("is the off strategy exactly when it activates nothing at a call", func() {
 			for _, mode := range []pixy.AutoMode{pixy.AutoOff, pixy.AutoFull, pixy.AutoTrackingOnly, pixy.AutoPrivacyOnly} {
-				activates := mode.ActivatesTracking() || mode.ActivatesAudio() || mode.SwitchesSource() || mode.ActivatesPrivacy()
+				activates := mode.ActivatesTracking() ||
+					mode.ActivatesAudio() ||
+					mode.SwitchesSource() ||
+					mode.ActivatesPrivacy()
 				Expect(mode.IsOff()).To(Equal(!activates))
 			}
 		})
