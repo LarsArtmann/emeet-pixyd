@@ -128,21 +128,49 @@
     if (!steps.length) {
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) {
-            continue;
-          }
-          const state = entry.target.getAttribute("data-step-lens-state");
-          if (state === "idle" || state === "tracking" || state === "privacy") {
-            setLensState(lens, state);
-          }
+    // Two steps can be in view at once, so the lens follows the step whose
+    // center sits closest to the viewport center. It is re-evaluated when a
+    // step enters or leaves the viewport and while the page scrolls.
+    function updateFromViewport() {
+      const middle = window.innerHeight / 2;
+      let closest = null;
+      let closestDistance = Infinity;
+      for (const step of steps) {
+        const rect = step.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+          continue;
         }
-      },
-      { rootMargin: "-40% 0px -40% 0px" }
-    );
+        const distance = Math.abs((rect.top + rect.bottom) / 2 - middle);
+        if (distance < closestDistance) {
+          closestDistance = distance;
+          closest = step;
+        }
+      }
+      if (!closest) {
+        return;
+      }
+      const state = closest.getAttribute("data-step-lens-state");
+      if (state === "idle" || state === "tracking" || state === "privacy") {
+        setLensState(lens, state);
+      }
+    }
+
+    let frame = 0;
+    function scheduleUpdate() {
+      if (frame) {
+        return;
+      }
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        updateFromViewport();
+      });
+    }
+
+    const observer = new IntersectionObserver(scheduleUpdate);
     steps.forEach((step) => observer.observe(step));
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    updateFromViewport();
   }
 
   document.querySelectorAll("[data-lens][data-lens-interactive='true']").forEach(initPointerTracking);
