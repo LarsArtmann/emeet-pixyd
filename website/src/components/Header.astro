@@ -6,8 +6,8 @@ import { siteConfig } from '../data/config';
 
 <header role="banner">
 <nav class="fixed top-0 left-0 right-0 z-50 border-b border-border backdrop-blur-xl bg-bg-primary/60" aria-label="Main navigation">
-  <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-    <a href="/" class="flex items-center gap-2.5 group no-underline">
+  <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
+    <a href="/" class="flex items-center gap-2.5 group no-underline shrink-0">
       <Logo class="transition-transform duration-200 group-hover:rotate-12" />
       <span class="text-base font-semibold text-text-primary tracking-tight">{siteConfig.name}</span>
     </a>
@@ -20,11 +20,14 @@ import { siteConfig } from '../data/config';
         <span class="theme-icon-light"><Icon name="sun" size={18} /></span>
         <span class="theme-icon-dark hidden"><Icon name="moon" size={18} /></span>
       </button>
+      <a href="#how-it-works" class="text-sm text-text-secondary hover:text-text-primary transition-colors duration-150 no-underline nav-link">How it works</a>
+      <a href="#features" class="text-sm text-text-secondary hover:text-text-primary transition-colors duration-150 no-underline nav-link">Features</a>
       <a href="/getting-started/installation/" data-astro-prefetch class="text-sm text-text-secondary hover:text-text-primary transition-colors duration-150 no-underline nav-link">Docs</a>
       <a href={siteConfig.github} target="_blank" rel="noopener noreferrer" class="text-sm text-text-secondary hover:text-text-primary transition-colors duration-150 flex items-center gap-1.5 no-underline nav-link">
         <span class="text-text-muted"><Icon name="github" size={16} /></span>
         GitHub
       </a>
+      <a href="#install" data-cta="download" class="nav-link text-sm font-semibold no-underline px-4 py-2 bg-accent text-bg-primary rounded-lg hover:bg-accent-hover transition-colors duration-150">Download</a>
     </div>
   </div>
 </nav>

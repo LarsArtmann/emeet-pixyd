@@ -1,48 +1,46 @@
 ---
 import SectionHeader from './SectionHeader.astro';
 
-const screenshots = [
+const crops = [
   {
-    src: '/screenshots/webui-panel.png',
-    alt: 'emeet-pixyd web control panel with camera mode cards, audio segments and PTZ controls',
-    caption: 'Web control panel — mode cards, audio control, PTZ radar',
-    width: 1440,
-    height: 1600,
+    src: '/screenshots/webui-modes.webp',
+    alt: 'The three camera mode cards of the web panel: Track follows movement, Idle stands by, Privacy covers the lens',
+    caption: 'One click switches the camera between tracking, idle and a covered lens.',
+    width: 1120,
+    height: 176,
   },
   {
-    src: '/screenshots/webui-viewport.png',
-    alt: 'emeet-pixyd web UI overview with camera preview area',
-    caption: 'Live view at 127.0.0.1:8090 — camera offline state shown',
-    width: 1440,
-    height: 900,
+    src: '/screenshots/webui-audio-settings.webp',
+    alt: 'The audio segment with Noise Cancel, Live and Original, and the settings toggles for gesture control and auto mode',
+    caption: 'Microphone mode, gesture control and auto mode, all in the same panel.',
+    width: 540,
+    height: 318,
   },
 ];
 ---
 
-<SectionHeader eyebrow="See it in action" title="Screenshots" subtitle="The real control panel, served by the daemon itself." />
+<div id="showcase" class="scroll-mt-24">
+  <SectionHeader title="The panel the daemon serves" subtitle="Open 127.0.0.1:8090 in a browser. No account, no cloud, no port forward." />
 
-<div id="demo" class="max-w-3xl mx-auto mb-10 scroll-mt-24">
-  <div class="relative rounded-xl border border-border bg-bg-card-solid shadow-2xl overflow-hidden">
-    <div class="flex items-center gap-1.5 px-4 py-3 border-b border-border bg-bg-card-solid/50">
-      {Array(3).fill(null).map(() => (
-        <span class="w-2.5 h-2.5 rounded-full bg-code-dot"></span>
-      ))}
-      <span class="ml-3 text-xs text-text-muted font-mono">demo.mp4 — 25s product tour</span>
-    </div>
-    <video controls preload="metadata" poster="/screenshots/demo-poster.webp" width="1920" height="1080" class="w-full block">
+  <div class="max-w-3xl mx-auto mb-10">
+    <video controls preload="metadata" playsinline poster="/screenshots/demo-poster.webp" width="1920" height="1080" class="w-full block rounded-xl border border-border bg-bg-card-solid" aria-label="Product tour, 25 seconds">
       <source src="/demo.mp4" type="video/mp4" />
-      Your browser does not support the video tag.
+      Your browser does not support the video tag. <a href="/demo.mp4">Download the tour</a>.
     </video>
   </div>
-</div>
 
-<div class="grid gap-4 md:grid-cols-2">
-  {screenshots.map((shot) => (
-    <figure class="group">
-      <div class="rounded-xl border border-border bg-bg-card overflow-hidden transition-all duration-200 group-hover:border-border-hover">
-        <img src={shot.src} alt={shot.alt} width={shot.width} height={shot.height} loading="lazy" decoding="async" class="w-full h-auto block" />
-      </div>
-      <figcaption class="mt-2 text-xs text-text-muted text-center">{shot.caption}</figcaption>
-    </figure>
-  ))}
+  <div class="grid gap-4 md:grid-cols-2 items-start">
+    {crops.map((crop) => (
+      <figure>
+        <div class="rounded-xl border border-border bg-bg-card-solid overflow-hidden">
+          <img src={crop.src} alt={crop.alt} width={crop.width} height={crop.height} loading="lazy" decoding="async" class="w-full h-auto block" />
+        </div>
+        <figcaption class="mt-2 text-xs text-text-muted">{crop.caption}</figcaption>
+      </figure>
+    ))}
+  </div>
+
+  <p class="text-sm text-text-muted mt-6">
+    These crops come from a capture taken while no camera was attached, so the panel shows no live picture. The controls are the shipped ones.
+  </p>
 </div>
