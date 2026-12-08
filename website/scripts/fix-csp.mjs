@@ -36,10 +36,16 @@ async function main() {
     let fixed = html.replace(STYLE_HASH_RE, " style-src 'self' 'unsafe-inline'");
 
     const missingHashes = new Set();
-    for (const [, , body] of fixed.matchAll(INLINE_SCRIPT_RE)) {
-      const trimmed = body.trim();
-      if (!trimmed) continue;
-      const hash = sha256Base64(trimmed);
+    for (const [, attrs, body] of fixed.matchAll(INLINE_SCRIPT_RE)) {
+      // Data blocks (JSON-LD) never execute, so they need no hash.
+      if (/\btype\s*=\s*["'](application\/ld\+json|application\/json)["']/.test(attrs)) {
+        continue;
+      }
+      if (!body.trim()) continue;
+      // The browser hashes the script body byte for byte, leading newline
+      // and indentation included. Hashing a trimmed copy produces a hash
+      // the browser rejects, and the script is blocked.
+      const hash = sha256Base64(body);
       missingHashes.add(`'${hash}'`);
     }
 
