@@ -26,7 +26,7 @@ const paths = [
     {paths.map((path) => (
       <div class="p-6 rounded-xl border border-border bg-bg-card-solid">
         <h3 class="font-semibold text-text-primary mb-3">{path.title}</h3>
-        <pre tabindex="0" class="text-left text-[0.8125rem] font-mono leading-[1.7] bg-bg-code border border-border rounded-lg p-4 overflow-x-auto"><code>{path.code}</code></pre>
+        <pre tabindex="0" class="text-left text-[0.8125rem] font-mono leading-[1.7] bg-bg-code border border-border rounded-xl p-4 overflow-x-auto"><code>{path.code}</code></pre>
         <a href={path.href} data-astro-prefetch class="inline-block mt-4 text-sm text-accent hover:text-accent-hover underline underline-offset-2">Install guide</a>
       </div>
     ))}
@@ -35,7 +35,7 @@ const paths = [
   <a
     href={amd64Url}
     data-cta="download"
-    class="inline-flex items-center gap-2 px-6 py-3 bg-accent text-bg-primary font-semibold rounded-lg text-sm hover:bg-accent-hover transition-colors duration-150 no-underline"
+    class="inline-flex items-center gap-2 px-6 py-3 bg-accent text-bg-primary font-semibold rounded-xl text-sm hover:bg-accent-hover transition-colors duration-150 no-underline"
   >
     <Icon name="download" size={16} />
     Download for Linux (amd64), version {release.tag}
