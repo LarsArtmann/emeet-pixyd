@@ -89,6 +89,20 @@ PluginSettings {
 
 `CameraWidget.qml`
 
+The label logic is the part worth reading first; the rest is process plumbing:
+
+```qml
+// "off" means the daemon itself is unreachable (connection refused).
+// "offline" means it answers but reports no camera (`online` false).
+readonly property string statusLabel: {
+    if (!root.daemonUp) return "off";
+    if (!root.cameraOnline) return "offline";
+    return root.camera;
+}
+```
+
+<details><summary>Full QML</summary>
+
 ```qml
 import QtQuick
 import Quickshell
@@ -166,6 +180,8 @@ PluginComponent {
     }
 }
 ```
+
+</details>
 
 ## Declarative (Home Manager)
 
