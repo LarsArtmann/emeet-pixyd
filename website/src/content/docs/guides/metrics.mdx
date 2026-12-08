@@ -21,6 +21,10 @@ scrape_configs:
     metrics_path: /metrics
 ```
 
+:::caution[Loopback only]
+The daemon has no authentication and binds to `127.0.0.1`, so a Prometheus on another machine cannot scrape `/metrics` directly. Keep the scraper on the same host, or front the port with an authenticating reverse proxy.
+:::
+
 ## Available Metrics
 
 ### Gauges

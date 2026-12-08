@@ -55,6 +55,10 @@ emeet-pixyd preset pull          # Sweep hardware slots into hw-1, hw-2, ... pre
 emeet-pixyd preset pull --dry-run # Preview the sweep without storing anything
 ```
 
+:::caution[Preset push moves the camera]
+Pushing a preset into a hardware slot physically moves the motors to that position. Use `preset pull` or `--dry-run` to inspect slots without moving anything.
+:::
+
 `preset pull` never moves the motors and never overwrites your named presets —
 pulled slots land as additive `hw-<slot>` presets. Slots that are set but do
 not expose their position are counted as "set (position not exposed)" instead
@@ -76,7 +80,7 @@ Every preset command is also an HTTP endpoint (`/api/preset/save/{name}`, `/api/
 
 ## Storage
 
-Presets are stored in `state.json` under the `Presets` key as a `PresetMap`. The `SortedNames()` method provides alphabetically sorted iteration for consistent display.
+Storage details live in the [Architecture Overview](/architecture/overview/#how-presets-are-stored).
 
 ## Where to go next
 
