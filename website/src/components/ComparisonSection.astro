@@ -47,16 +47,16 @@ const rows: { feature: string; without: string; withDaemon: string }[] = [
       <thead>
         <tr class="border-b border-border">
           <th scope="col" class="text-left py-3 px-4 font-medium text-text-muted w-[34%]">What happens</th>
-          <th scope="col" class="text-left py-3 px-4 font-medium text-text-muted w-[33%]">By hand on Linux</th>
-          <th scope="col" class="text-left py-3 px-4 font-semibold text-text-primary w-[33%]">With emeet-pixyd</th>
+          <th scope="col" data-label="By hand" class="text-left py-3 px-4 font-medium text-text-muted w-[33%]">By hand on Linux</th>
+          <th scope="col" data-label="With the daemon" class="text-left py-3 px-4 font-semibold text-text-primary w-[33%]">With emeet-pixyd</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr class="border-b border-border last:border-b-0">
             <th scope="row" class="text-left py-3 px-4 font-medium text-text-primary align-top">{row.feature}</th>
-            <td class="py-3 px-4 text-text-secondary align-top">{row.without}</td>
-            <td class="py-3 px-4 text-text-primary align-top bg-accent-dim">{row.withDaemon}</td>
+            <td data-label="By hand" class="py-3 px-4 text-text-secondary align-top">{row.without}</td>
+            <td data-label="With the daemon" class="py-3 px-4 text-text-primary align-top bg-accent-dim">{row.withDaemon}</td>
           </tr>
         ))}
       </tbody>
@@ -64,3 +64,46 @@ const rows: { feature: string; without: string; withDaemon: string }[] = [
   </div>
   <p class="text-sm text-text-muted mt-3">On Windows and macOS the vendor's app covers most of this. This page is for the machines where it does not run.</p>
 </div>
+
+<style>
+  /* Below 768 px the three columns cannot breathe, so each row becomes a
+     card and each cell carries its column name. */
+  @media (max-width: 767.98px) {
+    table,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tr {
+      padding: 0.75rem 1rem;
+    }
+
+    th,
+    td {
+      padding: 0.25rem 0;
+    }
+
+    th[scope="row"] {
+      font-size: 1rem;
+      padding-bottom: 0.5rem;
+    }
+
+    td::before {
+      content: attr(data-label);
+      display: block;
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
+    }
+  }
+</style>
