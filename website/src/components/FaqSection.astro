@@ -2,6 +2,16 @@
 import { faq } from "../data/faq";
 import SectionHeader from "./SectionHeader.astro";
 
+const faqJson = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer.replaceAll("`", "") },
+  })),
+}).replaceAll("<", "\\u003c");
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -19,6 +29,7 @@ function renderAnswer(answer: string): string {
 ---
 
 <div id="faq" class="scroll-mt-24">
+  <script type="application/ld+json" is:inline set:html={faqJson} />
   <SectionHeader title="Questions people ask before installing" subtitle="Eight answers, each checked against the code." />
   <div class="grid gap-10 lg:grid-cols-12">
     <aside class="lg:col-span-4 space-y-6 text-sm">
