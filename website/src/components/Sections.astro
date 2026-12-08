@@ -1,17 +1,24 @@
----
 import HowItWorksSection from './HowItWorksSection.astro';
-import ComparisonSection from './ComparisonSection.astro';
-import UseCasesSection from './UseCasesSection.astro';
-import CTASection from './CTASection.astro';
+import FeatureGrid from './FeatureGrid.astro';
+import ShowcaseSection from './ShowcaseSection.astro';
 import WhySection from './WhySection.astro';
+import ComparisonSection from './ComparisonSection.astro';
+import FaqSection from './FaqSection.astro';
+import CTASection from './CTASection.astro';
 import Section from './Section.astro';
 
 const sections = [
-  { component: WhySection, key: 'why', width: 'wide' as const },
-  { component: HowItWorksSection, key: 'howitworks', width: 'wide' as const },
-  { component: ComparisonSection, key: 'comparison', width: 'wide' as const },
-  { component: UseCasesSection, key: 'usecases', width: 'wide' as const },
-  { component: CTASection, key: 'cta', width: 'narrow' as const },
+  {
+    component: HowItWorksSection,
+    width: 'wide' as const },
+  {
+    component: FeatureGrid,
+    width:: 'wide' as const },
+  { component: ShowcaseSection, width: 'wide' as const },
+  { component: WhySection, width: 'wide' as const },
+  { component: ComparisonSection, width: 'wide' as const },
+  { component: FaqSection, width: 'wide' as const },
+  { component: CTASection, width: 'narrow' as const },
 ] as const;
 ---
 
