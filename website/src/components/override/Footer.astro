@@ -1,0 +1,52 @@
+// Overrides Starlight's Footer to add a per-page "Report a problem" link.
+// The link opens a prefilled GitHub issue that names the page, so a reader
+// who spots a wrong step does not have to write the context themselves.
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+
+const title = Astro.locals.starlightRoute.entry?.data.title ?? '';
+const pageUrl = Astro.url.href;
+const body = [
+  'Page: ' + pageUrl,
+  '',
+  'What is wrong or missing on this page?',
+  '',
+  '',
+  'What I expected:',
+].join('\n');
+const issueUrl = new URL(
+  'https://github.com/LarsArtmann/emeet-pixyd/issues/new',
+);
+issueUrl.searchParams.set('labels', 'docs');
+issueUrl.searchParams.set(
+  'title',
+  `Docs: ${title || Astro.locals.starlightRoute.pathname}`,
+);
+issueUrl.searchParams.set('body', body);
+---
+
+<DefaultFooter />
+<div class="sl-markdown-content page-feedback">
+  <a
+    href={issueUrl.href}
+    target="_blank"
+    rel="noopener noreferrer"
+    class="page-feedback__link">Report a problem on this page</a
+  >
+</div>
+
+<style>
+  .page-feedback {
+    text-align: center;
+    padding: 0 var(--sl-content-pad-x) var(--sl-nav-pad-y);
+    font-size: var(--sl-text-xs);
+  }
+
+  .page-feedback__link {
+    color: var(--sl-color-text-nav);
+    text-underline-offset: 2px;
+  }
+
+  .page-feedback__link:hover {
+    color: var(--sl-color-text);
+  }
+</style>
