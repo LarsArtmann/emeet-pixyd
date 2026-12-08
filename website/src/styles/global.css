@@ -41,6 +41,18 @@
 
   --color-grid-dot: rgba(231, 229, 228, 0.025);
 
+  /* Lens illustration: a real lens stays dark in both themes. */
+  --color-lens-barrel: rgba(68, 62, 58, 0.8);
+  --color-lens-barrel-inner: rgba(41, 37, 36, 0.5);
+  --color-lens-glass: #1c1917;
+  --color-lens-glass-deep: #0a0908;
+  --color-lens-core: #0a0908;
+  --color-lens-blade: #1c1917;
+  --color-lens-blade-stroke: #8a847f;
+
+  --radius-card: 0.75rem;
+  --shadow-card: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+
   --font-sans:
     var(--font-space-grotesk), -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
@@ -82,6 +94,13 @@
   --color-success: #16a34a;
 
   --color-grid-dot: rgba(28, 25, 23, 0.03);
+  --color-lens-barrel: #a8a29e;
+  --color-lens-barrel-inner: #d6d3d1;
+  --color-lens-glass: #44403c;
+  --color-lens-glass-deep: #1c1917;
+  --color-lens-core: #0a0908;
+  --color-lens-blade: #e7e5e4;
+  --color-lens-blade-stroke: #57534e;
 }
 
 body {
