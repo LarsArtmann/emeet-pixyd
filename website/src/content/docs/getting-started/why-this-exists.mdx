@@ -1,0 +1,20 @@
+---
+title: Why this exists
+description: The PIXY is great hardware with no Linux software, so emeet-pixyd recovered the vendor protocol and built the missing daemon.
+sidebar:
+  order: 1
+---
+
+The EMEET PIXY is excellent hardware: a dual-camera AI webcam with motorized pan, tilt and zoom, on-device face tracking, a physical privacy shutter, and built-in noise cancellation. On Windows and macOS, the vendor's EMEET STUDIO app drives all of it. On Linux, the vendor ships nothing: the kernel gives you the video device, and tracking, privacy and audio modes stay out of reach unless you can speak the camera's secret language.
+
+That language is a HID protocol the vendor never documented. This project recovered it by disassembling the official EMEET STUDIO binaries: 162 commands mapped from the command table, 108 of them confirmed byte-identical between the 2.0.3 and 2.0.0-Beta.25 builds. Talking to the camera means writing a 9-byte config report, waiting 200 ms, then writing a commit report that makes the device act. The full mapping, with the evidence behind every command, lives in [HID Protocol](/architecture/hid-protocol/).
+
+The daemon is the software the vendor never wrote: a small headless Linux service that speaks that protocol for you.
+
+- When a call starts (anything that opens the camera; the daemon watches `/proc`), it enables face tracking and noise cancellation and switches your PipeWire source to the PIXY microphone.
+- When the call ends, it engages privacy mode so the lens is physically blocked.
+- Pan, tilt, zoom, presets, battery, and audio modes are available from the CLI, a loopback web panel, and status bar widgets.
+
+No per-app setup, no browser extension, no cloud: everything runs locally on your machine.
+
+If you want to know how commands reach the camera, read the protocol page. If you just want it running, head to [Installation](/getting-started/installation/).
