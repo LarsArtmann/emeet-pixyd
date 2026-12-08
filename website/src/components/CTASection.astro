@@ -1,18 +1,46 @@
 ---
 import Icon from './Icon.astro';
 import SectionHeader from './SectionHeader.astro';
+import release from '../data/release.json';
+
+const amd64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz`;
+
+const paths = [
+  {
+    title: 'NixOS or Home Manager',
+    href: '/getting-started/installation/',
+    code: `hardware.emeet-pixy = {\n  enable = true;\n  user = "your-username";\n};`,
+  },
+  {
+    title: 'Any other Linux with systemd',
+    href: '/getting-started/installation/',
+    code: `emeet-pixyd track\nemeet-pixyd privacy\nemeet-pixyd status`,
+  },
+];
 ---
 
-<SectionHeader eyebrow="Get Started" title="Two lines in your flake." subtitle="Set enable to true and user to your login name, and your PIXY is smart." />
-<div class="text-center">
-  <div class="flex items-center justify-center gap-3 flex-wrap">
-    <a href="/getting-started/installation/" data-astro-prefetch class="px-7 py-3.5 bg-accent text-bg-primary font-semibold rounded-lg text-sm hover:bg-accent-hover transition-all duration-200 inline-flex items-center gap-2 border-none cursor-pointer shadow-lg shadow-accent/20 hover:shadow-accent/30 hover:-translate-y-0.5">
-      Read the Docs
-      <Icon name="arrow-right" size={16} />
-    </a>
-    <a href="/guides/cli-reference/" data-astro-prefetch class="px-6 py-3.5 border border-border text-text-secondary font-medium rounded-lg text-sm hover:border-border-hover hover:text-text-primary transition-all duration-200 inline-flex items-center gap-2 no-underline hover:-translate-y-0.5">
-      CLI Reference
-      <Icon name="arrow-external" size={16} />
-    </a>
+<div id="install" class="scroll-mt-24">
+  <SectionHeader title="Two lines in your flake, or one binary." subtitle="Set enable to true and user to your login name. The module adds the udev rule and starts the service." />
+
+  <div class="grid gap-4 md:grid-cols-2 mb-8">
+    {paths.map((path) => (
+      <div class="p-6 rounded-xl border border-border bg-bg-card-solid">
+        <h3 class="font-semibold text-text-primary mb-3">{path.title}</h3>
+        <pre tabindex="0" class="text-left text-[0.8125rem] font-mono leading-[1.7] bg-bg-code border border-border rounded-lg p-4 overflow-x-auto"><code>{path.code}</code></pre>
+        <a href={path.href} data-astro-prefetch class="inline-block mt-4 text-sm text-accent hover:text-accent-hover underline underline-offset-2">Install guide</a>
+      </div>
+    ))}
   </div>
+
+  <a
+    href={amd64Url}
+    data-cta="download"
+    class="inline-flex items-center gap-2 px-6 py-3 bg-accent text-bg-primary font-semibold rounded-lg text-sm hover:bg-accent-hover transition-colors duration-150 no-underline"
+  >
+    <Icon name="download" size={16} />
+    Download for Linux (amd64), version {release.tag}
+  </a>
+  <p class="text-sm text-text-muted mt-3">
+    An arm64 build is on the <a href="https://github.com/LarsArtmann/emeet-pixyd/releases/latest" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-text-primary">releases page</a>. Checksums are signed.
+  </p>
 </div>

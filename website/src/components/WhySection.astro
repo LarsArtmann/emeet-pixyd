@@ -1,44 +1,37 @@
 ---
-import Icon from './Icon.astro';
 import SectionHeader from './SectionHeader.astro';
 
-const story = [
-  {
-    icon: 'camera',
-    label: 'The hardware',
-    text: 'The EMEET PIXY is a dual-camera AI webcam: face tracking, a motorized pan/tilt/zoom head, a physical privacy shutter, and a noise-cancelling microphone.',
-  },
-  {
-    icon: 'terminal',
-    label: 'The problem',
-    text: 'Every one of those features is locked behind the vendor\u2019s Windows and macOS app. Plug it into Linux and you get a dumb fixed camera \u2014 no tracking, no privacy mode, no audio switching.',
-  },
-  {
-    icon: 'bolt',
-    label: 'The fix',
-    text: 'emeet-pixyd reverse-engineers the camera\u2019s HID wire protocol \u2014 every 9-byte config report, the commit handshake, the 200ms timing \u2014 and drives the hardware directly. No vendor software required, ever.',
-  },
-] as const;
+const facts = [
+  { value: '162', label: 'official commands mapped' },
+  { value: '108', label: 'byte-identical across two vendor builds' },
+  { value: '0', label: 'vendor software needed' },
+];
 ---
 
-<SectionHeader eyebrow="Why this exists" title="Great hardware. No Linux software." subtitle="So I built the Linux software myself." />
+<div id="why" class="scroll-mt-24">
+  <SectionHeader title="Why this exists" subtitle="Great hardware, no Linux software. So the Linux software got built." />
 
-<div class="grid gap-3 md:grid-cols-3 mb-8">
-  {story.map((chapter) => (
-    <div class="p-6 rounded-xl border border-border bg-bg-card backdrop-blur-sm hover:border-border-hover transition-all duration-200 hover:-translate-y-0.5">
-      <div class="flex items-center gap-2.5 mb-3">
-        <div class="text-accent w-9 h-9 rounded-lg bg-accent-dim border border-border-accent flex items-center justify-center shrink-0">
-          <Icon name={chapter.icon} size={18} />
-        </div>
-        <span class="text-xs font-mono uppercase tracking-[0.15em] text-text-muted">{chapter.label}</span>
+  <div class="max-w-2xl space-y-5 text-base text-text-secondary leading-relaxed">
+    <p>
+      The EMEET PIXY is a dual-camera AI webcam: face tracking, a motorized pan, tilt and zoom head, a physical privacy shutter and a noise-cancelling microphone. Every one of those features is locked behind the vendor's Windows and macOS app. Plug it into Linux and you get a fixed camera.
+    </p>
+    <p>
+      emeet-pixyd talks to the camera directly. The vendor app has no Linux version, so its control protocol was recovered from the official builds: 162 commands are mapped, 108 of them byte-identical in the 2.0.3 and 2.0.0-Beta.25 Windows and macOS builds. Each command is a 9-byte config report followed by a commit report, 200 ms apart, and the camera answers in 64-byte frames.
+    </p>
+    <p>
+      On top of the protocol sit the things the vendor never shipped for Linux: call detection in any app, four auto modes, USB hotplug handling, named PTZ presets, a Waybar and Quickshell status line, and a live web panel.
+    </p>
+    <p class="text-sm text-text-muted">
+      The full command table and the evidence behind each byte are on the <a href="/architecture/hid-protocol/" class="underline underline-offset-2 hover:text-text-primary">HID protocol</a> page.
+    </p>
+  </div>
+
+  <dl class="grid gap-4 sm:grid-cols-3 mt-10">
+    {facts.map((fact) => (
+      <div class="p-5 rounded-xl border border-border bg-bg-card">
+        <dd class="text-3xl font-bold text-text-primary tracking-tight">{fact.value}</dd>
+        <dt class="text-sm text-text-muted mt-1">{fact.label}</dt>
       </div>
-      <p class="text-sm text-text-secondary leading-relaxed">{chapter.text}</p>
-    </div>
-  ))}
-</div>
-
-<div class="p-5 rounded-xl border border-border-accent bg-accent-dim/50 backdrop-blur-sm text-center">
-  <p class="text-sm text-text-secondary leading-relaxed max-w-2xl mx-auto">
-    <span class="text-text-primary font-semibold">The result:</span> Linux gets <span class="text-accent font-medium">everything the vendor reserves for their app</span> — plus what they never shipped: call detection, auto modes, USB hotplug handling, PTZ presets, Waybar integration, and a live web UI.
-  </p>
+    ))}
+  </dl>
 </div>
