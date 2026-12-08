@@ -1,0 +1,51 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { siteConfig } from '../data/config';
+
+const links = [
+  { href: '/getting-started/', label: 'Start here' },
+  { href: '/getting-started/installation/', label: 'Installation' },
+  { href: '/troubleshooting/', label: 'Troubleshooting' },
+  { href: '/getting-started/supported-devices/', label: 'Supported devices' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found | {siteConfig.name}</title>
+    <meta name="description" content="This page does not exist. Start with the getting started guide or search the docs." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#8b5cf6" />
+    <script is:inline src="/js/theme-init.js"></script>
+  </head>
+  <body class="font-sans bg-bg-primary text-text-secondary antialiased leading-relaxed">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-[100] focus:bg-accent focus:text-bg-primary focus:px-4 focus:py-2 focus:rounded-xl focus:text-sm focus:font-semibold">Skip to content</a>
+    <Header />
+    <main id="main-content" class="max-w-3xl mx-auto px-6 pt-40 pb-24">
+      <p class="text-sm font-mono text-text-muted mb-4">404</p>
+      <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold tracking-tighter text-text-primary mb-4">This page does not exist.</h1>
+      <p class="mb-8">
+        Nothing was deleted. The address may be old or mistyped. Every docs page has a search box at the top left, or start from one of these:
+      </p>
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {links.map((link) => (
+          <li>
+            <a href={link.href} class="block p-4 rounded-xl border border-border bg-bg-card text-text-primary font-medium no-underline hover:border-border-hover">
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="text-sm text-text-muted mt-8">
+        A link brought you here? <a href={`${siteConfig.github}/issues/new?title=Broken%20link%3A%20`} target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-text-primary">Report the broken link</a> and name the page you came from.
+      </p>
+    </main>
+    <Footer />
+  </body>
+</html>
