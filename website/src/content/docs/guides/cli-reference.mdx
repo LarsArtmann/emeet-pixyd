@@ -5,6 +5,10 @@ description: All commands available via the emeet-pixyd CLI and Unix socket
 
 The `emeet-pixyd` binary sends commands to a running daemon via Unix socket at `/run/emeet-pixyd/socket`. Run without arguments it starts the daemon; the Nix package also installs an `emeet-pixy` symlink as a shorter alias.
 
+:::note[The daemon must be running]
+Every command in this reference talks to a daemon that is already running. Connection refused almost always means none is: start it with `emeet-pixyd` without arguments.
+:::
+
 ## Global Flags
 
 ```bash

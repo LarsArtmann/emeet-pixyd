@@ -56,6 +56,10 @@ Detection is debounced — by default, 3 consecutive cycles must agree before a 
 
 With defaults, a call start is detected within ~6 seconds and a call end within ~6 seconds.
 
+:::caution[Privacy is not instant]
+The delay applies to privacy mode too: with the defaults, the lens can stay open for up to about 6 seconds after a call ends. Lower `EMEET_PIXYD_DEBOUNCE_COUNT` if you need a faster reaction, at the cost of more false positives.
+:::
+
 ## Call Lifecycle
 
 ### On Call Start (`full` mode)

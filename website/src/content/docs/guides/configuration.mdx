@@ -57,6 +57,10 @@ Both build channels compare correctly: release binaries carry a semver tag (nume
 | `hardware.emeet-pixy.debug`        | bool   | `false`  | Enable debug mode                       |
 | `hardware.emeet-pixy.updateCheck`  | bool   | `true`   | Daily GitHub release check with an update notice (`EMEET_PIXYD_UPDATE_CHECK`) |
 
+:::note[The user option has no default]
+`hardware.emeet-pixy.user` is required and defines no default, so `enable = true` alone fails evaluation. Set it to your login user.
+:::
+
 The NixOS module passes all options as `Environment=` vars. The `auto` option maps directly to `EMEET_PIXYD_AUTO`, `defaultAudio` to `EMEET_PIXYD_DEFAULT_AUDIO`, and `debug` to `EMEET_PIXYD_DEBUG`. Setting `updateCheck = false` renders `EMEET_PIXYD_UPDATE_CHECK=off`.
 
 ### Web Port
