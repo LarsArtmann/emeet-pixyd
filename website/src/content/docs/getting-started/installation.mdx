@@ -27,7 +27,11 @@ install -Dm 755 emeet-pixyd ~/.local/bin/emeet-pixyd
 
 Make sure `~/.local/bin` is on your `PATH` (it is by default on most desktop distributions).
 
-Replace `amd64` with `arm64` on aarch64. The checksums file is keylessly signed with cosign via GitHub OIDC:
+Replace `amd64` with `arm64` on aarch64.
+
+### Verify the download
+
+The checksums file is keylessly signed with cosign via GitHub OIDC:
 
 ```bash
 wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt.bundle.json

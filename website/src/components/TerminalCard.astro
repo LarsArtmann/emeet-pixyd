@@ -11,6 +11,7 @@ import { heroTabs, renderLineHtml } from "../data/hero-tabs";
           role="tab"
           id={`terminal-tab-${tab.id}`}
             data-terminal-tab={tab.id}
+          data-cta="terminal-tab"
             aria-selected={index === 0 ? "true" : "false"}
             aria-controls={`terminal-panel-${tab.id}`}
             class={
