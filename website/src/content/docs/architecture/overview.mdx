@@ -92,6 +92,21 @@ All external interactions (HID, v4l2, PipeWire, notifications) are function fiel
 
 The web server exposes a small loopback-only HTTP API: the DataStar web UI, a Server-Sent Events stream, `GET /api/status` and `GET /api/health` for widgets and probes, POST actions for every camera command, a JPEG snapshot and an MJPEG stream, and Prometheus metrics at `/metrics`. The complete route table, the `/api/status` field contract and the error format live once, in the [HTTP API reference](/reference/http-api/).
 
+:::caution[No authentication, loopback only]
+The HTTP API has no authentication and exposes full webcam control, which is why the daemon binds to `127.0.0.1` by design. For anything beyond localhost, put an authenticating reverse proxy in front (see [Monitoring & Health](/guides/monitoring/)).
+:::
+
+## Metrics implementation
+
+- Metrics use `go.opentelemetry.io/otel` SDK with `go.opentelemetry.io/otel/exporters/prometheus`
+- `prometheus/client_golang` is kept only for `promhttp.Handler()`
+- Metric registration is lazy via `sync.Once` — no `init()` functions
+- All `record*` functions are nil-safe — if OTel exporter init fails, metric recording silently no-ops
+
+## How presets are stored
+
+Presets are stored in `state.json` under the `Presets` key as a `PresetMap`. The `SortedNames()` method provides alphabetically sorted iteration for consistent display.
+
 ## Where to go next
 
 - [HID Protocol](/architecture/hid-protocol/) — camera control over hidraw in depth
