@@ -53,10 +53,7 @@ scrape_configs:
 
 ## Implementation Details
 
-- Metrics use `go.opentelemetry.io/otel` SDK with `go.opentelemetry.io/otel/exporters/prometheus`
-- `prometheus/client_golang` is kept only for `promhttp.Handler()`
-- Metric registration is lazy via `sync.Once` — no `init()` functions
-- All `record*` functions are nil-safe — if OTel exporter init fails, metric recording silently no-ops
+Implementation details live in the [Architecture Overview](/architecture/overview/#metrics-implementation).
 
 ## Health Endpoint
 
