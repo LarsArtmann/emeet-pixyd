@@ -89,6 +89,8 @@ export default defineConfig({
         // default docs footer.
         Footer: "./src/components/override/Footer.astro",
       },
+      // The custom src/pages/404.astro replaces the built-in one.
+      disable404Route: true,
       lastUpdated: true,
       editLink: {
         baseUrl: "https://github.com/LarsArtmann/emeet-pixyd/edit/master/website",
