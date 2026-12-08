@@ -1,17 +1,20 @@
 ---
 import { heroTabs, renderLineHtml } from "../data/hero-tabs";
+
+const restingLabel = "Copy";
 ---
 
 <div class="terminal rounded-xl border border-border bg-bg-code shadow-[var(--shadow-card)] overflow-hidden min-w-0 max-w-full" data-terminal>
-  <div class="flex items-center gap-1 px-3 pt-3 border-b border-border" role="tablist" aria-label="Install and control emeet-pixyd">
-    {
-      heroTabs.map((tab, index) => (
-        <button
-          type="button"
-          role="tab"
-          id={`terminal-tab-${tab.id}`}
+  <div class="flex items-center gap-2 px-3 pt-3 border-b border-border">
+    <div class="flex items-center gap-1" role="tablist" aria-label="Install and control emeet-pixyd">
+      {
+        heroTabs.map((tab, index) => (
+          <button
+            type="button"
+            role="tab"
+            id={`terminal-tab-${tab.id}`}
             data-terminal-tab={tab.id}
-          data-cta="terminal-tab"
+            data-cta="terminal-tab"
             aria-selected={index === 0 ? "true" : "false"}
             aria-controls={`terminal-panel-${tab.id}`}
             class={
@@ -22,9 +25,10 @@ import { heroTabs, renderLineHtml } from "../data/hero-tabs";
           >
             {tab.label}
           </button>
-      ))
-    }
-    <button type="button" class="ml-auto mb-1 px-2 py-1 border border-border rounded-md bg-bg-card-solid text-text-muted text-xs font-mono cursor-pointer hover:text-text-primary hover:border-border-hover transition-colors duration-150" data-terminal-copy aria-label="Copy the commands of the selected tab">Copy</button>
+        ))
+      }
+    </div>
+    <button type="button" class="ml-auto mb-1 px-2 py-1 border border-border rounded-md bg-bg-card-solid text-text-muted text-xs font-mono cursor-pointer hover:text-text-primary hover:border-border-hover transition-colors duration-150" data-terminal-copy aria-label={`Copy the commands of the selected tab: ${restingLabel}`}>Copy</button>
     <span class="sr-only" aria-live="polite" data-terminal-copy-status></span>
   </div>
   {
