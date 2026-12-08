@@ -16,7 +16,7 @@ const body = [
 const issueUrl = new URL(
   'https://github.com/LarsArtmann/emeet-pixyd/issues/new',
 );
-issueUrl.searchParams.set('labels', 'docs');
+issueUrl.searchParams.set('labels', 'documentation');
 issueUrl.searchParams.set(
   'title',
   `Docs: ${title || Astro.locals.starlightRoute.pathname}`,
