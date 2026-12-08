@@ -48,6 +48,8 @@ It watches `/proc` to detect when a video call starts (Zoom, Teams, Google Meet,
 
 No setup per app. No browser extension. Works with anything that opens `/dev/video*`.
 
+New here? The docs [Start here](https://emeet-pixyd.lars.software/getting-started/) page picks the right path for your machine.
+
 ## Who is this for?
 
 - **Linux users with an EMEET PIXY** who want face tracking and privacy to "just work" on every call.
@@ -162,6 +164,8 @@ camera's intelligence underneath it.
 | **Hotplug**            | Netlink uevent listener detects USB plug/unplug, auto-re-probes                                  |
 | **Prometheus metrics** | OTel-based metrics at `/metrics` for monitoring                                                  |
 | **NixOS module**       | Systemd user service, udev rules, tmpfiles.d, two lines to enable                                |
+
+The full HTTP route table and the `GET /api/status` field contract are documented in the [HTTP API reference](https://emeet-pixyd.lars.software/reference/http-api/).
 
 ## Quick Start
 
@@ -308,6 +312,8 @@ All config is via environment variables (no CLI flags — `os.Args` is reserved 
 | `EMEET_PIXYD_DEFAULT_AUDIO`  | `nc`               | Default audio mode: nc, live, org                                                                         |
 | `EMEET_PIXYD_EXTRA_PRODUCT_IDS` | *(empty)*       | Comma-separated hex USB product IDs treated as PIXY-family variants (e.g. `0x0119,01ab`)                  |
 | `EMEET_PIXYD_UPDATE_CHECK`    | `on`               | Daily GitHub release check; shows a small update notice in the web panel footer, `/api/status`, CLI `version`, and the Waybar tooltip. Set `off` to keep the daemon fully offline |
+
+The API has no authentication, which is why the daemon binds loopback only; see the [Security](https://emeet-pixyd.lars.software/reference/security/) page before exposing it beyond localhost.
 
 ### NixOS Module Options
 
