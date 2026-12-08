@@ -43,7 +43,7 @@ export const { getStaticPaths, GET } = await OGImageRoute({
     title: page.title,
     description: page.description,
     logo: {
-      img: new URL("../../assets/docs-logo.svg", import.meta.url),
+      path: "src/assets/docs-logo.png",
       size: [64, 64],
     },
     bgGradient: [
