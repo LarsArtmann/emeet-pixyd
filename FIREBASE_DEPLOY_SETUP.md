@@ -25,8 +25,18 @@ The deploy job writes the secret to a temporary file, exports
 `GOOGLE_APPLICATION_CREDENTIALS`, and runs
 `npx --yes firebase-tools@15.35.0 deploy --only hosting:emeet-pixyd --project lars-software`.
 Before uploading it rebuilds the site and greps the freshly built changelog for
-the newest documented section (the stale-deploy guard). After uploading it
-smoke-tests the live URL and writes the release URL to the job summary.
+the newest documented section (the stale-deploy guard). Two more gates run
+before the upload: the drift guard (`node scripts/check-drift.mjs`, Markdown
+tables and every documented command word, then internal links over the built
+HTML) and the URL-shape smoke test, which runs against the preview build and
+is repeated after the deploy.
+
+After uploading it smoke-tests the live URL and writes the release URL to the
+job summary. The post-deploy smoke test checks two contracts: a slash URL
+answers 200 and its slash-less form answers 301 with the slash target, and
+caching is split (one `_astro/*` asset answers `immutable`, `/js/header.js`
+answers `must-revalidate`). If the smoke step fails, the release is live but
+wrong; use the rollback section below.
 
 When bumping the `firebase-tools` pin, update ALL THREE places together: the
 `Deploy to Firebase Hosting` step, the `Cache firebase-tools` cache key

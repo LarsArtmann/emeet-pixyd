@@ -50,17 +50,11 @@ go-error-family is adopted at the boundaries that matter (HTTP status derivation
 
 ### Web presence
 
-- Add more Starlight callouts (`:::tip`/`:::note`/`:::caution`) for notes currently buried in prose.
-- Per-page feedback links (issue tracker with pre-filled title); enable reading time.
-- Consider mirroring "Who is this for?" / "When NOT to use this" / the comparison matrix onto the Astro landing page (currently README-only).
-- Add a `prettier`/`prettierd` config for `.mdx`/`.mjs` to prevent future formatter wars.
-- "Why this exists" docs page mirroring the README section (requested twice in old reports, never built).
-- OG-card polish: custom font (Space Grotesk, the site font — cards use the package default) + truncation check on the longest page title.
-- Re-encode `webui-*.png` screenshots as webp (poster already is; screenshots are not).
-- Demo-video reshoot triggers (all optional): audio/voiceover bed, 9:16 vertical cut, preset-chips + keyboard-shortcut + real-camera scenes, multi-device honesty line; a GIF fallback for the poster.
-- Deploy runbook: add a rollback section to `FIREBASE_DEPLOY_SETUP.md` (redeploy previous release) and record the SA key ID + rotation cadence.
-- Demo video: mention the multi-device honesty line (fixed EMEET cams recognized, not controlled) — an optional reshoot trigger, cheap to defer (`2026-09-28_23-48` f33).
-- Distill a public "how emeet-pixyd relates to EMEET STUDIO" page from the internal comparison doc — **needs Lars's call** (documents their internals publicly; positioning win vs legal/positioning risk).
+- Demo-video refresh (HyperFrames): tracking, shutter, Waybar and terminal scenes, captions, a product poster; real camera footage waits for a hardware session (TODO #129).
+- Lighthouse budgets (`lighthouserc.json` and a CI step) once a quiet baseline exists; axe already runs on the built pages as part of the website checks.
+- Real screenshots in the web UI, quick-start and Waybar guides once a camera is online (the current crops come from an offline capture).
+- A first report from a non-NixOS distribution for the systemd install path (G1).
+- Embed the site font in the OpenGraph cards once the fonts are pinned packages (ruling of 2026-12-08 in the website plan).
 
 ### Observability & UX (lower-priority enhancements)
 
