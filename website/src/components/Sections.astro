@@ -1,3 +1,4 @@
+---
 import HowItWorksSection from './HowItWorksSection.astro';
 import FeatureGrid from './FeatureGrid.astro';
 import ShowcaseSection from './ShowcaseSection.astro';
@@ -8,17 +9,17 @@ import CTASection from './CTASection.astro';
 import Section from './Section.astro';
 
 const sections = [
-  { Comp: HowItWorksSection, width: 'wide' as const },
-  { Comp: FeatureGrid, width: 'wide' as const },
-  { Comp: ShowcaseSection, width: 'wide' as const },
-  { Comp: WhySection, width: 'wide' as const },
-  { Comp: ComparisonSection, width: 'wide' as const },
-  { Comp: FaqSection, width: 'wide' as const },
-  { Comp: CTASection, width: 'narrow' as const },
+  { component: HowItWorksSection, width: 'wide' as const },
+  { component: FeatureGrid, width: 'wide' as const },
+  { component: ShowcaseSection, width: 'wide' as const },
+  { component: WhySection, width: 'wide' as const },
+  { component: ComparisonSection, width: 'wide' as const },
+  { component: FaqSection, width: 'wide' as const },
+  { component: CTASection, width: 'narrow' as const },
 ] as const;
 ---
 
-{sections.map(({ Comp: SectionComponent, width }) => (
+{sections.map(({ component: SectionComponent, width }) => (
   <Section width={width}>
     <SectionComponent />
   </Section>
