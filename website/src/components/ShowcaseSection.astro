@@ -29,10 +29,10 @@ const crops = [
     </video>
   </div>
 
-  <div class="grid gap-4 md:grid-cols-2 items-start">
+  <div class="max-w-3xl space-y-8">
     {crops.map((crop) => (
       <figure>
-        <div class="rounded-xl border border-border bg-bg-card-solid overflow-hidden">
+        <div class:list={["rounded-xl border border-border bg-bg-card-solid overflow-hidden", crop.width > 1000 ? "max-w-full" : "max-w-md"]}>
           <img src={crop.src} alt={crop.alt} width={crop.width} height={crop.height} loading="lazy" decoding="async" class="w-full h-auto block" />
         </div>
         <figcaption class="mt-2 text-xs text-text-muted">{crop.caption}</figcaption>
