@@ -5,6 +5,10 @@ description: How the daemon detects video calls by scanning /proc
 
 emeet-pixyd detects video calls by monitoring which processes hold the camera device open. This works with **any** application — no per-app integration needed.
 
+:::note[Auto off disables all of this]
+The `/proc` monitor only runs when auto mode is not `off`. With `emeet-pixyd auto off` the daemon never scans for camera use, so poll interval and debounce tuning have nothing to act on.
+:::
+
 <img
   src="/diagrams/call-detection-light.svg"
   alt="Flow diagram: every two seconds the daemon checks whether another process holds the camera open; the same reading must repeat for the debounce count (default 3) before a call start (tracking, audio, microphone source) or a call end (privacy, source restored) applies the camera mode with the same writes the CLI commands use."

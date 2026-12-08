@@ -5,6 +5,10 @@ description: How the daemon communicates with the PIXY over hidraw
 
 The EMEET PIXY exposes a HID interface over `/dev/hidraw*`. The daemon uses this for camera mode control, audio mode selection, and gesture toggling.
 
+:::caution[Reverse-engineered, not documented]
+This protocol was recovered from the official EMEET STUDIO binaries, not from vendor documentation. A few details (the motor-speed unit, the preset slot count) are still unverified assumptions until they are checked against hardware.
+:::
+
 ## Device Identification
 
 The PIXY presents as USB vendor `328f` with product `00c0` (original PIXY), `0118` (PIXY 2K), or `0101` (Piko Dual) — all three are classified as exposing the same HID control interface (Piko Dual per the official EMEET STUDIO device matrix; hardware verification in progress). The daemon probes `/sys/class/hidraw` matching these vendor/product pairs (plus any IDs listed in `EMEET_PIXYD_EXTRA_PRODUCT_IDS`); other EMEET products are recognized but never receive vendor bytes — see [Supported Devices](/getting-started/supported-devices/).
