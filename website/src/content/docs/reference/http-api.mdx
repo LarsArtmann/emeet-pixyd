@@ -64,6 +64,11 @@ always a DataStar server-sent event stream, never plain JSON:
   error string with the error toast type. A script client therefore has to
   read the SSE body to learn the outcome.
 
+:::caution[Failed commands still answer 200]
+A command POST that fails still returns `200`; the outcome rides the SSE body
+as a toast script. Scripts must parse the stream, not the status code.
+:::
+
 Two kinds of failure do answer with a status code and a plain-text body
 (`http.Error`):
 
