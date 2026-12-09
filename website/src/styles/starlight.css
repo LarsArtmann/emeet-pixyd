@@ -59,12 +59,6 @@
   --sl-color-hairline-shade: var(--sl-color-gray-6);
 }
 
-.changelog-import > h1:first-of-type,
-.changelog-import > h1:first-of-type + p,
-.changelog-import > h1:first-of-type + p + p {
-  display: none;
-}
-
 :root[data-theme="light"] .diagram-dark,
 :root[data-theme="dark"] .diagram-light {
   display: none;
