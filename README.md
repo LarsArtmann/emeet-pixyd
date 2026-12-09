@@ -14,7 +14,7 @@
   <a href="https://emeet-pixyd.lars.software">
     <img alt="Documentation" src="https://img.shields.io/badge/docs-emeet--pixyd.lars.software-8b5cf6?logo=astro">
   </a>
-  <a href="https://emeet-pixyd.lars.software/#demo">
+  <a href="https://emeet-pixyd.lars.software/#showcase">
     <img alt="Watch the 25s demo" src="https://img.shields.io/badge/watch_the_25s_demo-emeet--pixyd.lars.software-red?logo=youtube">
   </a>
   <br>
