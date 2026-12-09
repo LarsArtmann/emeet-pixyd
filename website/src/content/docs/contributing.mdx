@@ -28,18 +28,18 @@ go build -o emeet-pixyd . # Manual build (needs `templ generate` first)
 ## Test
 
 :::note[Important]
-Always use `GOWORK=off` because a parent directory has a `go.work` that doesn't include this project. Also use `GOEXPERIMENT=jsonv2` because the project uses `encoding/json/v2`.
+Always use `GOWORK=off` because a parent directory has a `go.work` that doesn't include this project. The project needs Go 1.27.1 or newer; the `nix develop` shell pins it.
 :::
 
 ```bash
 # Full test suite with race detector (CI runs this)
-GOEXPERIMENT=jsonv2 GOWORK=off go test -race -count=1 ./...
+GOWORK=off go test -race -count=1 ./...
 
 # Without race detector
-GOEXPERIMENT=jsonv2 GOWORK=off go test ./...
+GOWORK=off go test ./...
 
 # Single test
-GOEXPERIMENT=jsonv2 GOWORK=off go test -run TestName ./...
+GOWORK=off go test -run TestName ./...
 ```
 
 ## Lint

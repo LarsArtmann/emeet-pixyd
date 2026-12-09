@@ -93,7 +93,7 @@ All external interactions (HID, v4l2, PipeWire, notifications) are function fiel
 The web server exposes a small loopback-only HTTP API: the DataStar web UI, a Server-Sent Events stream, `GET /api/status` and `GET /api/health` for widgets and probes, POST actions for every camera command, a JPEG snapshot and an MJPEG stream, and Prometheus metrics at `/metrics`. The complete route table, the `/api/status` field contract and the error format live once, in the [HTTP API reference](/reference/http-api/).
 
 :::caution[No authentication, loopback only]
-The HTTP API has no authentication and exposes full webcam control, which is why the daemon binds to `127.0.0.1` by design. For anything beyond localhost, put an authenticating reverse proxy in front (see [Monitoring & Health](/guides/monitoring/)).
+The HTTP API has no authentication and exposes full webcam control, which is why the daemon binds to `127.0.0.1` by design. For anything beyond localhost, put an authenticating reverse proxy in front (see [Security](/reference/security/)).
 :::
 
 ## Metrics implementation
