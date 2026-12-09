@@ -1,6 +1,6 @@
 # emeet-pixyd — TODO List
 
-**Updated:** 2026-12-09 (#227-#246 executed with verification: 12 DONE, 7 PARTIAL with the remainder named in the row, 1 OPEN (#235, demo video refresh); browser checks and axe now gate `website.yml`; post-deploy smoke in the close-out report). Previous: 2026-12-06b (#220-#226, the plan's top tier M1-M7, DONE and pruned to CHANGELOG; M3 stays "tested on NixOS only" until a non-NixOS report, gate G1). Previous: 2026-12-06 (website audit and Pareto plan `docs/planning/2026-12-06_05-36_SUPERB-website-funnel-proof-and-docs-plan.md`; new rows #220-#246, one per medium task; #129 and #219 unchanged, still blocked on hardware)
+**Updated:** 2026-12-09 (#227-#246 executed with verification: 11 DONE, 8 PARTIAL with the remainder named in the row, 1 OPEN (#235, demo video refresh); browser checks and axe now gate `website.yml`; post-deploy smoke in the close-out report). Previous: 2026-12-06b (#220-#226, the plan's top tier M1-M7, DONE and pruned to CHANGELOG; M3 stays "tested on NixOS only" until a non-NixOS report, gate G1). Previous: 2026-12-06 (website audit and Pareto plan `docs/planning/2026-12-06_05-36_SUPERB-website-funnel-proof-and-docs-plan.md`; new rows #220-#246, one per medium task; #129 and #219 unchanged, still blocked on hardware)
 
 **Previous:** 2026-12-05 (library adoption plan executed: #207-#209, #212-#213 DONE and pruned to CHANGELOG; #211 narrowed to its remainder; new rows #218-#219)
 
