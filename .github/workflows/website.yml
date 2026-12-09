@@ -76,11 +76,12 @@ jobs:
 
       # The floor is DERIVED from source so a deleted or new page moves the
       # assert automatically: every content doc renders one page, src/pages
-      # top-level .astro files are root pages, +1 for the generated 404.
+      # top-level .astro files are root pages, +1 for the 404 page (a source file
+      # named 404.astro since 2026-12-08, so it is not counted as a root page).
       - name: Verify output
         run: |
           docs=$(find src/content -name '*.md*' | wc -l)
-          root_pages=$(find src/pages -maxdepth 1 -name '*.astro' | wc -l)
+          root_pages=$(find src/pages -maxdepth 1 -name '*.astro' ! -name '404.astro' | wc -l)
           expected=$((docs + root_pages + 1))
           built=$(find dist -name '*.html' | wc -l)
           echo "Built $built HTML files (derived floor: $expected)"
