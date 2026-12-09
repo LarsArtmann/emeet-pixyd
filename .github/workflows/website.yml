@@ -90,6 +90,20 @@ jobs:
             exit 1
           fi
 
+      # Unit tests over the scripts the pages ship (header, newsletter, theme).
+      - name: Unit tests (vitest)
+        run: pnpm exec vitest run
+
+      # Browser checks over the build in dist/ (tests/e2e): keyboard
+      # operability, the hero terminal and lens, the theme toggle, the mobile
+      # menu, the no-JavaScript fallback, and axe (WCAG 2.1 A/AA) on the
+      # landing, docs and 404 pages in both themes at desktop and mobile.
+      # Playwright starts its own preview of dist/ (playwright.config.ts).
+      - name: "Browser checks (Playwright: behaviour and axe)"
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test
+
   # Lints the workflow files themselves (all of .github/workflows, not just
   # this one). Pinned tool + checksum so the lint gate is supply-chain safe.
   lint-workflows:
