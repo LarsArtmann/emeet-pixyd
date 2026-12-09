@@ -15,7 +15,7 @@ async function lensState(page: import("@playwright/test").Page, id: string): Pro
 }
 
 test.describe("keyboard", () => {
-  test.use({ viewport: DESKTOP });
+  test.use({ viewport: DESKTOP, colorScheme: "dark" });
 
   test("the first Tab reaches a visible skip link that moves focus to the main content", async ({ page }) => {
     await page.goto(LANDING);
@@ -41,7 +41,7 @@ test.describe("keyboard", () => {
       await page.keyboard.press("Tab");
       const state = await page.evaluate(() => {
         const element = document.activeElement;
-        if (!element || element === document.body) {
+        if (!(element instanceof HTMLElement) || element === document.body) {
           return null;
         }
         const style = getComputedStyle(element);
@@ -98,7 +98,7 @@ test.describe("hero terminal", () => {
     await expect(page.locator("[data-terminal-panel]:not([hidden])")).toHaveCount(1);
     await expect(page.locator("[data-terminal-panel]:not([hidden])")).toHaveAttribute(
       "data-terminal-panel",
-      await tabs.nth(1).getAttribute("data-terminal-tab") as Promise<string>,
+      (await tabs.nth(1).getAttribute("data-terminal-tab")) as string,
     );
 
     await page.keyboard.press("End");
@@ -172,6 +172,7 @@ test.describe("lens illustration", () => {
 });
 
 test("the theme toggle switches the theme and reports its state", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(LANDING);
 
   const root = page.locator("html");

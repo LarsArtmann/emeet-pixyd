@@ -23,9 +23,9 @@ for (const page of PAGES) {
     for (const theme of THEMES) {
       test(`${page.name} ${viewport.name} ${theme}: no WCAG A/AA violations`, async ({ browser }) => {
         const context = await browser.newContext({
-          viewport: { width: viewport.width, height: viewport.height },
-          colorScheme: theme,
+          colorScheme: "dark",
           reducedMotion: "reduce",
+          viewport: { height: viewport.height, width: viewport.width },
         });
         await context.addInitScript((value) => {
           if (value === "light") {
@@ -35,8 +35,11 @@ for (const page of PAGES) {
         const pageUnderTest = await context.newPage();
         await pageUnderTest.goto(page.path, { waitUntil: "networkidle" });
 
+        // The landing layout marks the theme with a `.light` class; Starlight
+        // docs pages set `data-theme` instead.
         const themeClass = await pageUnderTest.evaluate(() =>
-          document.documentElement.classList.contains("light"),
+          document.documentElement.classList.contains("light") ||
+          document.documentElement.dataset.theme === "light",
         );
         expect(themeClass, `${page.name} renders in the ${theme} theme`).toBe(theme === "light");
 
