@@ -45,24 +45,25 @@ test.describe("keyboard", () => {
           return null;
         }
         const style = getComputedStyle(element);
+        // While the inner controls of a media element (play, timeline, mute,
+        // fullscreen) are tabbed through, the browser keeps focus on the host
+        // element and draws its own ring inside its closed shadow tree, where
+        // no author style and no computed style can be read.
+        const browserOwned = element.matches("video, audio");
         const outlineWidth = Number.parseFloat(style.outlineWidth) || 0;
         const outlineVisible = style.outlineStyle !== "none" && style.outlineStyle !== "hidden" && outlineWidth > 0;
         const shadowVisible = style.boxShadow !== "none";
-        const radius = Number.parseFloat(style.borderRadius) || 0;
-        const scale = element.getBoundingClientRect().width / Math.max(element.offsetWidth, 1);
-        const offset = (Number.parseFloat(style.outlineOffset) || 0) * scale;
         return {
+          browserOwned,
           label: `${element.tagName.toLowerCase()}${element.id ? "#" + element.id : ""}:${(element.textContent ?? "").trim().slice(0, 40)}`,
           outlineVisible,
           shadowVisible,
-          radius,
-          offset,
         };
       });
       if (!state) {
         break;
       }
-      if (!state.outlineVisible && !state.shadowVisible) {
+      if (!state.browserOwned && !state.outlineVisible && !state.shadowVisible) {
         withoutIndicator.push(state.label);
       }
     }
