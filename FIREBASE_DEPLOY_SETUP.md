@@ -24,6 +24,8 @@ manual `workflow_dispatch` trigger for re-deploys and verification.
 The deploy job writes the secret to a temporary file, exports
 `GOOGLE_APPLICATION_CREDENTIALS`, and runs
 `npx --yes firebase-tools@15.35.0 deploy --only hosting:emeet-pixyd --project lars-software`.
+The `build` job gates the deploy on the unit tests and a Playwright browser suite over `dist/` (`website/tests/e2e/`: keyboard behaviour and axe, WCAG 2.1 A/AA) besides the build checks.
+
 Before uploading it rebuilds the site and greps the freshly built changelog for
 the newest documented section (the stale-deploy guard). Two more gates run
 before the upload: the drift guard (`node scripts/check-drift.mjs`, Markdown
