@@ -179,3 +179,49 @@ Not broken, for the record: the `demo.mp4` "requestfailed" line in the capture l
 | 02:15 | `pnpm run build`, `html-validate`, `tsc`, `check:drift` | 26 pages, all exit 0, `OK (156)`, `OK (895)` |
 | 02:18 | `gh run list` for `4b10cbb` | Website build FAIL, Nix FAIL, Go tests OK, Release OK |
 | 02:24 | `nix build .#emeet-pixyd --no-link`, `actionlint website.yml`, floor recompute | exit 0, 0, `floor 26 built 26` |
+
+## Session 3 (2026-12-09, 12:40 to 14:50): remaining items executed and verified
+
+Instruction: break the remainder down, execute and verify one step at a time. Origin was green at the start (all four workflows on `3addd29`).
+
+### Done this session
+
+| Item | What landed | Verification |
+| --- | --- | --- |
+| 3, 8, 9 | Browser checks moved into the project as Playwright suites (`website/tests/e2e/landing.spec.ts` 11 tests, `accessibility.spec.ts` 12 test runs), `pnpm test` / `test:unit` / `test:e2e` scripts, and two new steps in the `build` job of `website.yml` (vitest, `playwright install --with-deps chromium` + `playwright test`) | 23 of 23 pass, three runs in a row; `actionlint` and `tsc` clean |
+| 3 | The two open failures were real and are fixed: `<main>` is now a focusable skip target with a visible (non-accent-on-accent) link; the video gets the site's focus ring. A lens failure no longer existed (the rewritten step logic holds) | Pinned by `the first Tab reaches a visible skip link`, `every focused element shows a focus indicator`, `the how-it-works lens follows the step nearest the viewport centre` |
+| 9 | Axe finding 1 (Starlight's search button, visible "Ctrl K" not hidden from AT): accepted upstream markup, exempted by name in the suite with a comment. Finding 2 (code block landmarks) no longer appears | axe green on landing, docs, 404 in dark and light at 1440 and 390 |
+| new | axe found a real contrast failure: the "Install guide" links (3.3:1 in dark) now use primary text colour | `landing desktop dark` axe run |
+| 4 | Agent edits reviewed line by line: all 36 callouts on 16 pages are true against the code. Three defects fixed: the Contributing page required `GOEXPERIMENT=jsonv2`, which nothing in the Go code, Nix or CI sets (removed from the callout and four commands); the overview caution linked to Monitoring for a reverse proxy (now Security); the Start here page never linked the new "Why this exists" page (question row added) | `check:drift` OK (896 links) |
+| new | FAQ: the subtitle said "Eight answers" for nine (count is derived now); the removal answer named the NixOS state directory for tarball users (now names both) | build, drift |
+| 11 | README demo badge pointed at `/#demo`, an anchor the redesigned page no longer has; now `/#showcase` | `grep` |
+| 14 | Changelog `h1` is stripped at build time (`fix-csp.mjs`), the CSS `display: none` rule is gone | `dist/changelog/index.html` has one `h1` and starts at `<h2>` |
+| 5, 6, 7 | CHANGELOG (4 Added, 1 Changed, 5 Fixed entries), TODO rows #227-#246 (11 DONE, 8 PARTIAL with the remainder named, 1 OPEN: #235), AGENTS.md (landing component map, browser gate and its two named exemptions, CSP hashing rule, changelog strip rule, temp-output warning), `FIREBASE_DEPLOY_SETUP.md` (browser gate before deploy) | counts asserted by script |
+| 13 | Copy pass over every landing heading and lead: no change needed | read |
+| new | Two agent build outputs (`website/.tmp-agent-*-dist/`, about 350 files) had been committed by the daemon; deleted from the tree | `dprint check` no longer reports them |
+
+### Item 16 resolved as not a bug
+
+`release.json` says `0.6.0` because the latest GitHub Release IS `v0.6.0`. The `v0.7.0` tag exists but has no GitHub Release (`gh release list` shows v0.6.0 as Latest). The CI refresh is correct.
+
+### Incident during this session
+
+A scripted CHANGELOG edit went wrong twice while the auto-commit daemon was running: a mangled intermediate state was committed and pushed (`5f7b889`, `f916995`, `1abb929`). The file was rebuilt from the pre-edit commit (`854338f^`) and the ten new bullets inserted with a count assertion (247 + 10 = 257 bullets). History carries the broken intermediates; a squash before the next tag (item 22) removes them.
+
+### Final battery (14:22, after the last edit)
+
+`pnpm run build` 26 pages, `html-validate` clean, `check:drift` OK (156 sources, 896 links), `tsc --noEmit` clean, vitest 34 of 34, Playwright 23 of 23, `go test -run 'Drift|DeviceRegistry|Website|DeviceTables' ./...` all ok, `actionlint` clean. `dprint check` still reports two files this wave did not touch (`.github/dependabot.yml`, `tests/webui/pnpm-lock.yaml`).
+
+### Still open
+
+| # | Item | Priority | Size | Type |
+| --- | --- | --- | --- | --- |
+| 1, 2 | **Push and CI confirmation**: at 14:50 the local branch is 21 commits ahead of origin (the daemon commits but has not pushed since 02:45). I do not push unasked. After the push: confirm "Website build" green with the two new steps, then the post-deploy smoke (landing, a docs page theme toggle, `/#showcase`, `/no-such-page/`, RSS, `llms.txt`, `/open-graph/home.png`) | Critical | S | Bug |
+| 10, 12, 15, 17, 18, 19, 20, 21, 22, 23, 24 | unchanged from the list above (Waybar pill mock did land; screenshots matrix, Lighthouse, WebM source, demo video, online screenshots, non-NixOS report, release decision, squash, harvest, final report) | as above | | |
+| 25 | New TODO rows for the remainders named in the PARTIAL rows: Lighthouse CI (#244), reading time (#241), Quick Start screenshots (#245), AVIF and crop callouts (#234) | Medium | M | Documentation |
+
+### Questions for the owner
+
+1. Push the 21 commits (or let the daemon do it), then I run the post-deploy smoke.
+2. Keep the landing direction (gate G0), the lens design sign-off (#230), and the FAQ code check (gate G4, #236)? I verified all nine answers against `AGENTS.md` and the install page.
+3. Squash the auto-commit commits before the next tag, including the broken CHANGELOG intermediates?
