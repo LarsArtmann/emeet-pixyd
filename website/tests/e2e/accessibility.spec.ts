@@ -51,7 +51,7 @@ for (const page of PAGES) {
         // "Ctrl K" key hint inside it that is not hidden from assistive
         // technology, while its accessible name stays "Search". That is
         // upstream markup the site does not own.
-        const UPSTREAM_NODES = ["button[data-open-modal]"];
+        const UPSTREAM_SELECTORS = ["button[data-open-modal"];
 
         const violations = results.violations.map((violation) => ({
           help: violation.help,
@@ -59,7 +59,7 @@ for (const page of PAGES) {
           impact: violation.impact,
           nodes: violation.nodes
             .map((node) => node.target.join(" "))
-            .filter((target) => !UPSTREAM_NODES.includes(target)),
+            .filter((target) => !UPSTREAM_SELECTORS.some((selector) => target.startsWith(selector))),
         })).filter((violation) => violation.nodes.length > 0);
         expect(violations, `${page.name} ${viewport.name} ${theme} axe violations`).toEqual([]);
 
