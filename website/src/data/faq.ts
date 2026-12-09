@@ -42,6 +42,6 @@ export const faq: FaqItem[] = [
   {
     question: "How do I remove it?",
     answer:
-      "On NixOS, set `hardware.emeet-pixy.enable = false` or drop the module, then rebuild your system. From the release tarball, run `systemctl --user disable --now emeet-pixyd.service`, then delete `~/.config/systemd/user/emeet-pixyd.service`, `/etc/udev/rules.d/70-emeet-pixy.rules` and `~/.local/bin/emeet-pixyd`. Its state lives in a runtime directory (`/run/emeet-pixyd` by default) and goes away on its own at reboot.",
+      "On NixOS, set `hardware.emeet-pixy.enable = false` or drop the module, then rebuild your system. From the release tarball, run `systemctl --user disable --now emeet-pixyd.service`, then delete `~/.config/systemd/user/emeet-pixyd.service`, `/etc/udev/rules.d/70-emeet-pixy.rules` and `~/.local/bin/emeet-pixyd`. Its state lives in a runtime directory (`$XDG_RUNTIME_DIR/emeet-pixyd` for the tarball, `/run/emeet-pixyd` under the NixOS module) and goes away on its own at reboot.",
   },
 ];

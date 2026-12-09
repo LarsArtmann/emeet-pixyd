@@ -30,7 +30,7 @@ function renderAnswer(answer: string): string {
 
 <div id="faq" class="scroll-mt-24">
   <script type="application/ld+json" is:inline set:html={faqJson} />
-  <SectionHeader title="Questions people ask before installing" subtitle="Eight answers, each checked against the code." />
+  <SectionHeader title="Questions people ask before installing" subtitle={`${faq.length} short answers.`} />
   <div class="grid gap-10 lg:grid-cols-12">
     <aside class="lg:col-span-4 space-y-6 text-sm">
       <div>
