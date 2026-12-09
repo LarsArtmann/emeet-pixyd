@@ -131,6 +131,15 @@ body {
   border-radius: 2px;
 }
 
+/* The browser keeps focus on the video element while its internal controls
+   (play, timeline, mute, fullscreen) are tabbed through, and draws no ring of
+   its own for the inner ones. */
+video:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
 :focus:not(:focus-visible) {
   outline: none;
 }
