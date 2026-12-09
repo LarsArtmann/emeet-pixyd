@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 
 const DIST = "dist";
 
+const CHANGELOG_CONTAINER = '<div class="changelog-import">';
+
 const STYLE_HASH_RE = / style-src 'self' 'unsafe-inline'(?: 'sha256-[^']+')+/g;
 
 const INLINE_SCRIPT_RE =
@@ -27,6 +29,22 @@ function sha256Base64(content) {
   return "sha256-" + createHash("sha256").update(content, "utf-8").digest("base64");
 }
 
+// The changelog page renders CHANGELOG.md as is, which puts the file's own
+// title and two-line introduction under the page title. Cut everything from
+// the container's start to the first release heading.
+function stripChangelogPreamble(html) {
+  const containerStart = html.indexOf(CHANGELOG_CONTAINER);
+  if (containerStart === -1) {
+    return html;
+  }
+  const contentStart = containerStart + CHANGELOG_CONTAINER.length;
+  const firstRelease = html.indexOf("<h2", contentStart);
+  if (firstRelease === -1) {
+    throw new Error("changelog page: no release heading found inside the imported content");
+  }
+  return html.slice(0, contentStart) + "\n" + html.slice(firstRelease);
+}
+
 async function main() {
   const files = await findHtmlFiles(DIST);
   let patched = 0;
@@ -39,6 +57,8 @@ async function main() {
     // that cannot take focus is unusable from the keyboard, so every table
     // joins the tab order.
     fixed = fixed.replace(/<table(?![^>]*\btabindex)/g, '<table tabindex="0"');
+
+    fixed = stripChangelogPreamble(fixed);
 
     const missingHashes = new Set();
     for (const [, attrs, body] of fixed.matchAll(INLINE_SCRIPT_RE)) {
