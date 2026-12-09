@@ -33,6 +33,9 @@
     "build": "astro build && node scripts/fix-csp.mjs",
     "check:drift": "node scripts/check-drift.mjs && node scripts/check-drift.mjs links",
     "preview": "astro preview",
+    "test": "vitest run && playwright test",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
     "typecheck": "astro check",
     "clean": "rm -rf dist .astro node_modules/.cache",
     "astro": "astro"
