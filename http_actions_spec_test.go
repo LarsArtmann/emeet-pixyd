@@ -274,6 +274,28 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			Expect(patch.Body).To(ContainSubstring("error-banner"))
 			Expect(patch.Body).To(ContainSubstring("usage: tracking"))
 		})
+
+		It("carries the seeded PTZ position into the panel patch instead of resetting it", func() {
+			const (
+				specPan  = 37
+				specTilt = -12
+				specZoom = 120
+			)
+
+			_, simulator := withPixySimulator()
+			daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, simulator)
+			server := specWebServer(daemon)
+
+			daemon.ptzCache.Set(pixy.PTZValues{Pan: specPan, Tilt: specTilt, Zoom: specZoom}, ptzCacheTTL)
+
+			patch := specPost(server, "/api/tracking/face", "")
+
+			Expect(patch.Status).To(Equal(http.StatusOK))
+			Expect(patch.Body).To(ContainSubstring("datastar-patch-elements"))
+			Expect(patch.Body).To(ContainSubstring(
+				fmt.Sprintf(`data-signals="{pan:%d,tilt:%d,zoom:%d,`, specPan, specTilt, specZoom),
+			))
+		})
 	})
 
 	Context("presets", func() {
