@@ -43,14 +43,14 @@ func noCameraSocketDaemon() pixy.Config {
 var _ = Describe("Command line over the control socket", func() {
 	Context("camera modes", func() {
 		It("status names the current camera mode", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdStatus)
 			Expect(reply).To(HavePrefix("camera=idle "))
 		})
 
 		It("track confirms and status then reports tracking", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdTrack)
 			Expect(reply).To(Equal("tracking on"))
@@ -60,7 +60,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("idle confirms and status then reports idle", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdIdle)
 			Expect(reply).To(Equal("tracking off"))
@@ -70,7 +70,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("privacy confirms and status then reports privacy", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdPrivacy)
 			Expect(reply).To(Equal("privacy on"))
@@ -80,7 +80,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("toggle-privacy flips privacy to tracking and back", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			firstReply := runCLI(cfg, cmdTogglePrivacy)
 			Expect(firstReply).To(Equal("privacy on"))
@@ -93,7 +93,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("gesture-on and gesture-off are accepted with their confirmations", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			enabledReply := runCLI(cfg, cmdGestureOn)
 			Expect(enabledReply).To(Equal("gesture on"))
@@ -103,7 +103,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("toggle-auto flips automatic management off and on again", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			offReply := runCLI(cfg, cmdToggleAuto)
 			Expect(offReply).To(Equal("auto mode: off"))
@@ -113,7 +113,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("auto off sets automatic management off and bare auto reports it", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			offReply := runCLI(cfg, "auto off")
 			Expect(offReply).To(Equal("auto mode: off"))
@@ -125,7 +125,7 @@ var _ = Describe("Command line over the control socket", func() {
 
 	Context("audio", func() {
 		It("audio cycles noise cancellation, live, original, and back", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			Expect(runCLI(cfg, cmdAudio)).To(Equal("audio: live"))
 			Expect(runCLI(cfg, cmdAudio)).To(Equal("audio: original"))
@@ -134,7 +134,7 @@ var _ = Describe("Command line over the control socket", func() {
 
 		DescribeTable("audio <mode> sets that mode directly",
 			func(command, want string) {
-				_, cfg := specSocketDaemon()
+				cfg := specSocketDaemon()
 
 				reply := runCLI(cfg, command)
 				Expect(reply).To(Equal(want))
@@ -144,7 +144,7 @@ var _ = Describe("Command line over the control socket", func() {
 		)
 
 		It("an unknown audio mode answers a helpful error and changes nothing", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, "audio badmode")
 			Expect(reply).To(HavePrefix("error: audio badmode:"))
@@ -157,7 +157,7 @@ var _ = Describe("Command line over the control socket", func() {
 
 	Context("presets", func() {
 		It("preset save confirms and the preset loads and deletes by name", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			saveReply := runCLI(cfg, "preset save desk")
 			Expect(saveReply).To(Equal(`preset "desk" saved: pan=0 tilt=0 zoom=100`))
@@ -171,7 +171,7 @@ var _ = Describe("Command line over the control socket", func() {
 
 		DescribeTable("rejects invalid preset names",
 			func(command, wantPart string) {
-				_, cfg := specSocketDaemon()
+				cfg := specSocketDaemon()
 
 				reply := runCLI(cfg, command)
 				Expect(reply).To(HavePrefix("error:"))
@@ -182,7 +182,7 @@ var _ = Describe("Command line over the control socket", func() {
 		)
 
 		It("an unknown preset subcommand answers the usage", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, "preset frobnicate")
 			Expect(reply).To(Equal("usage: preset <save|load|delete|push|pull [--dry-run]|list> [name]"))
@@ -192,7 +192,7 @@ var _ = Describe("Command line over the control socket", func() {
 	Context("position", func() {
 		DescribeTable("moves answer with the settled position",
 			func(command, want string) {
-				_, cfg := specSocketDaemon()
+				cfg := specSocketDaemon()
 
 				reply := runCLI(cfg, command)
 				Expect(reply).To(Equal(want))
@@ -204,28 +204,28 @@ var _ = Describe("Command line over the control socket", func() {
 		)
 
 		It("center answers centered", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdCenter)
 			Expect(reply).To(Equal("centered"))
 		})
 
 		It("speed pan 0.5 is accepted by the connected camera", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, "speed pan 0.5")
 			Expect(reply).To(Equal("motor speed set: pan 0.5"))
 		})
 
 		It("tracking face is accepted", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, "tracking face")
 			Expect(reply).To(Equal("tracking variant: face"))
 		})
 
 		It("tracking with an unknown variant answers the usage", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, "tracking bogus")
 			Expect(reply).To(Equal("error: usage: tracking <none|face|halfbody|fullbody>"))
@@ -234,7 +234,7 @@ var _ = Describe("Command line over the control socket", func() {
 
 	Context("status and diagnostics", func() {
 		It("device reports the video and HID nodes with the simulated identity", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdDevice)
 			Expect(reply).To(HavePrefix("/dev/video0 /dev/hidraw7"))
@@ -242,7 +242,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("probe answers a device report without an error prefix", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdProbe)
 			Expect(reply).NotTo(BeEmpty())
@@ -250,14 +250,14 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("sync reports the synced state without changes", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdSync)
 			Expect(reply).To(Equal("synced (no changes)"))
 		})
 
 		It("waybar answers valid JSON carrying a text field", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdWaybar)
 
@@ -269,14 +269,14 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("battery answers with the simulated reading", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdBattery)
 			Expect(reply).To(Equal("battery: 87% (discharging)"))
 		})
 
 		It("every command opens its own connection", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			firstReply := runCLI(cfg, cmdPrivacy)
 			Expect(firstReply).To(Equal("privacy on"))
@@ -286,7 +286,7 @@ var _ = Describe("Command line over the control socket", func() {
 		})
 
 		It("returns the status reply through the helper main uses", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			resp, sendErr := sendCommand(cfg, cmdStatus)
 			Expect(sendErr).NotTo(HaveOccurred())
@@ -296,14 +296,14 @@ var _ = Describe("Command line over the control socket", func() {
 
 	Context("mistyped commands", func() {
 		It("an unknown command answers the unknown-command error", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, "foobar")
 			Expect(reply).To(Equal("error: unknown command: foobar"))
 		})
 
 		It("a blank command answers the status line instead of hanging", func() {
-			_, cfg := specSocketDaemon()
+			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, " ")
 			Expect(reply).To(HavePrefix("camera="))
