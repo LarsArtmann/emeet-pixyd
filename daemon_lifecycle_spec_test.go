@@ -105,8 +105,9 @@ func lifecycleNewDaemon() (*Daemon, *atomic.Int64) {
 // Safety rule: Ginkgo registers its own SIGTERM handler and aborts the whole
 // suite on the first one, so a SIGTERM for the daemon would never be seen by
 // the daemon alone. Unhooking SIGTERM here leaves Run as the only receiver
-// once it registers its handlers (SIGINT stays with Ginkgo); no signal may be
-// sent before the control socket is bound.
+// once it registers its handlers (SIGINT stays with Ginkgo, Ginkgo's SIGTERM
+// handling is not restored); no signal may be sent before the control socket
+// is bound.
 func lifecycleLaunch(daemon *Daemon) *lifecycleRunning {
 	GinkgoHelper()
 
@@ -184,6 +185,10 @@ func lifecycleAwait(running *lifecycleRunning) error {
 
 	running.runErr = runErr
 	close(running.stopped)
+
+	// Run never unregisters its handlers, so the defunct channel is unhooked
+	// again: otherwise it would keep swallowing every later SIGTERM silently.
+	signal.Reset(syscall.SIGTERM)
 
 	return runErr
 }
