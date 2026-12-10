@@ -295,13 +295,17 @@ var _ = Describe("Status, health and static endpoints", func() {
 	})
 
 	Context("when scraping metrics", func() {
-		It("exposes daemon metrics under the emeet_pixyd prefix", func() {
+		// The OTel Prometheus exporter only emits families for instruments
+		// recorded at least once, so the spec drives a command first.
+		It("exposes recorded daemon metrics under the emeet_pixyd prefix", func() {
 			daemon := newSpecDaemon(pixy.DesiredPrivacy, "", "")
 			server := specWebServer(daemon)
 
+			daemon.handleCommand(GinkgoT().Context(), "status")
+
 			response := specGet(server, "/metrics")
 			Expect(response.Status).To(Equal(http.StatusOK))
-			Expect(response.Body).To(ContainSubstring("emeet_pixyd_"))
+			Expect(response.Body).To(ContainSubstring("emeet_pixyd_commands_total"))
 		})
 	})
 
