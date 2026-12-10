@@ -53,8 +53,7 @@ func renderPanel(status webStatus) string {
 func onlineStatus() webStatus {
 	GinkgoHelper()
 
-	return webStatus{
-		PTZValues:    pixy.PTZValues{Zoom: pixy.ZoomDefault},
+	status := webStatus{
 		Camera:       pixy.StateTracking,
 		Audio:        pixy.AudioNC,
 		Auto:         pixy.AutoFull,
@@ -65,6 +64,9 @@ func onlineStatus() webStatus {
 		Version:      "1.2.3",
 		TrackMode:    pixy.TrackFace.String(),
 	}
+	status.Zoom = pixy.ZoomDefault
+
+	return status
 }
 
 var _ = Describe("Web control panel", func() {
