@@ -110,8 +110,9 @@ func specPost(server *httptest.Server, path, body string) specResponse {
 
 // specSocketDaemon builds a hardware-independent daemon whose camera is the
 // pixy simulator, binds its CLI control socket on a short-lived directory,
-// and serves commands through the real accept loop until the spec ends.
-func specSocketDaemon() (*Daemon, pixy.Config) {
+// and serves commands through the real accept loop until the spec ends. It
+// returns the configuration so specs can address the control socket.
+func specSocketDaemon() pixy.Config {
 	GinkgoHelper()
 
 	_, simulatorOption := withPixySimulator()
@@ -126,5 +127,5 @@ func specSocketDaemon() (*Daemon, pixy.Config) {
 
 	go daemon.acceptUnixLoop(ctx, listener)
 
-	return daemon, daemon.config
+	return daemon.config
 }
