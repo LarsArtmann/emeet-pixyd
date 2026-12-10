@@ -34,7 +34,7 @@ const (
 // separately, so specs can prove the render stopped at the failing write.
 type failAfterWriter struct {
 	budget    int
-	written   bytes.Buffer
+	written   []byte
 	calls     int
 	afterFail int
 	failed    bool
@@ -58,7 +58,7 @@ func (w *failAfterWriter) Write(chunk []byte) (int, error) {
 	copied := min(len(chunk), w.budget)
 
 	w.budget -= copied
-	w.written.Write(chunk[:copied])
+	w.written = append(w.written, chunk[:copied]...)
 
 	if copied < len(chunk) {
 		w.failed = true
@@ -158,6 +158,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 			Expect(render(&reference)).NotTo(HaveOccurred())
 
 			html := reference.String()
+			master := []byte(html)
 
 			// The sweep walks every offset through the full length: each
 			// failing offset must leave exactly the intact reference prefix,
@@ -178,7 +179,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 				failedOffsets++
 
 				Expect(renderErr).To(MatchError(errClientDisconnected))
-				Expect(w.written.String()).To(Equal(html[:offset]))
+				Expect(w.written).To(Equal(master[:offset]))
 				Expect(w.afterFail).To(Equal(noCallsAfterFailure))
 			}
 
@@ -200,7 +201,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 			renderErr := render(w)
 
 			Expect(renderErr).To(MatchError(errClientDisconnected))
-			Expect(w.written.Len()).To(Equal(zeroBudget))
+			Expect(len(w.written)).To(Equal(zeroBudget))
 			Expect(w.calls).To(BeNumerically(">", zeroBudget))
 			Expect(w.afterFail).To(Equal(noCallsAfterFailure))
 		},
@@ -220,7 +221,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 			w := &failAfterWriter{budget: len(html)}
 
 			Expect(render(w)).NotTo(HaveOccurred())
-			Expect(w.written.String()).To(Equal(html))
+			Expect(string(w.written)).To(Equal(html))
 		},
 		Entry("the full control page", renderPageHTML),
 		Entry("the morphable status panel", renderPanelHTML),
@@ -238,7 +239,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 			w := &failAfterWriter{budget: len(html) + budgetBeyondContent}
 
 			Expect(render(w)).NotTo(HaveOccurred())
-			Expect(w.written.String()).To(Equal(html))
+			Expect(string(w.written)).To(Equal(html))
 		},
 		Entry("the full control page", renderPageHTML),
 		Entry("the morphable status panel", renderPanelHTML),
