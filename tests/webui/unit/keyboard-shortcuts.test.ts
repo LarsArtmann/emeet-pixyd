@@ -43,11 +43,34 @@ const PAGE_WITHOUT_CENTER_BUTTON_MARKUP =
 const PAGE_WITHOUT_SLIDERS_MARKUP =
   LEGEND_MARKUP + MODE_BUTTONS_MARKUP + CENTER_BUTTON_MARKUP;
 
+// happy-dom keeps one document for the whole file, so every runApp() would
+// stack another keydown listener on document and one keypress would run the
+// handler once per test so far. Record what each run adds and drop the
+// previous run's document listeners before loading again.
+const documentListeners: Array<{ type: string; listener: EventListener }> = [];
+
 function runApp(): void {
-  new Function(appSource)();
+  const originalAddEventListener = document.addEventListener.bind(document);
+  document.addEventListener = ((
+    type: string,
+    listener: EventListener,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    documentListeners.push({ type, listener });
+    return originalAddEventListener(type, listener, options);
+  }) as typeof document.addEventListener;
+  try {
+    new Function(appSource)();
+  } finally {
+    document.addEventListener = originalAddEventListener;
+  }
 }
 
 function loadPage(markup: string = PAGE_MARKUP): void {
+  for (const { type, listener } of documentListeners) {
+    document.removeEventListener(type, listener);
+  }
+  documentListeners.length = 0;
   document.body.innerHTML = markup;
   runApp();
 }
@@ -227,18 +250,19 @@ describe("Keyboard shortcuts", () => {
   });
 
   it.each([
-    { key: "ArrowLeft", axis: "pan", value: "-5" },
-    { key: "ArrowRight", axis: "pan", value: "5" },
-    { key: "ArrowUp", axis: "tilt", value: "5" },
-    { key: "ArrowDown", axis: "tilt", value: "-5" },
-    { key: "+", axis: "zoom", value: "110" },
-    { key: "=", axis: "zoom", value: "110" },
-    { key: "-", axis: "zoom", value: "90" },
-    { key: "_", axis: "zoom", value: "90" },
+    { key: "ArrowLeft", axis: "pan", start: "0", value: "-5" },
+    { key: "ArrowRight", axis: "pan", start: "0", value: "5" },
+    { key: "ArrowUp", axis: "tilt", start: "0", value: "5" },
+    { key: "ArrowDown", axis: "tilt", start: "0", value: "-5" },
+    { key: "+", axis: "zoom", start: "100", value: "110" },
+    { key: "=", axis: "zoom", start: "100", value: "110" },
+    { key: "-", axis: "zoom", start: "120", value: "110" },
+    { key: "_", axis: "zoom", start: "120", value: "110" },
   ])(
-    "moves the $axis slider to $value, fires one bubbling input event and prevents the default when the user presses $key",
-    ({ key, axis, value }) => {
+    "moves the $axis slider from $start to $value, fires one bubbling input event and prevents the default when the user presses $key",
+    ({ key, axis, start, value }) => {
       loadPage();
+      slider(axis).value = start;
       const inputs = inputSpy(slider(axis));
 
       const event = pressKey(key);
