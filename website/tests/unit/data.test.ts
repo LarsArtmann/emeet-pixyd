@@ -162,7 +162,7 @@ describe("Hero tab helpers", () => {
 
 describe("Hero tabs data", () => {
   it("lists exactly the hero tab ids in order", () => {
-    expect(heroTabs.map((tab) => tab.id)).toEqual(["tarball", "nix", "control"]);
+    expect(heroTabs.map((tab) => tab.id)).toEqual([...expectedHeroTabIds]);
   });
 
   it("labels its tabs uniquely without blanks", () => {
