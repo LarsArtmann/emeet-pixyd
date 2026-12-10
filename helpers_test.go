@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -36,7 +35,8 @@ func specShortDir() string {
 func newSpecDaemon(camera pixy.DesiredCameraMode, videoDev, hidrawDev string, opts ...testDaemonOption) *Daemon {
 	GinkgoHelper()
 
-	stubs := []testDaemonOption{withNoopV4L2(), withNoopParsePTZ()}
+	stubs := make([]testDaemonOption, 0, len(opts)+2)
+	stubs = append(stubs, withNoopV4L2(), withNoopParsePTZ())
 
 	return newTestDaemon(suiteTB, camera, videoDev, hidrawDev, append(stubs, opts...)...)
 }

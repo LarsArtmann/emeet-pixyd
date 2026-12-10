@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
