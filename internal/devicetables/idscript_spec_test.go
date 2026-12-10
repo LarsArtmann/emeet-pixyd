@@ -55,7 +55,7 @@ const (
 	// entryKeyPattern is the quoted lowercase vendor:id key of an entry line.
 	entryKeyPattern = `"(` + hexQuad + `:` + hexQuad + `)"`
 	// entryTailPattern is the quoted model and family pair closing an entry.
-	entryTailPattern = `\{ "model": "(` + jsonBody + `)", "family": "(pixy|fixed-uvc)" \},`
+	entryTailPattern = `\{ "model": ("` + jsonBody + `"), "family": "(pixy|fixed-uvc)" \},`
 	// entryLinePattern is the complete shape of one object entry line.
 	entryLinePattern = `^  ` + entryKeyPattern + `: ` + entryTailPattern + `$`
 	// quotedLiteralPattern is a complete double-quoted JS string literal.
