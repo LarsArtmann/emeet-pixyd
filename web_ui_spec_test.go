@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -254,13 +253,8 @@ var _ = Describe("Web control panel", func() {
 		})
 	})
 
-Describe("status panel", func() {
-	It("debug dump", func() {
-		dumpErr := os.WriteFile("/tmp/panel-debug.html", []byte(renderPanel(onlineStatus())), 0o600)
-		Expect(dumpErr).NotTo(HaveOccurred())
-	})
-
-	It("omits the error banner while no error is reported", func() {
+	Describe("status panel", func() {
+		It("omits the error banner while no error is reported", func() {
 			html := renderPanel(onlineStatus())
 
 			Expect(html).NotTo(ContainSubstring("error-banner"))
@@ -329,9 +323,9 @@ Describe("status panel", func() {
 			html := renderPanel(onlineStatus())
 
 			Expect(strings.Count(html, `class="mode-card`)).To(Equal(modeCardTotal))
-			Expect(html).To(ContainSubstring(`data-on:click="@post('/api/track')"`))
-			Expect(html).To(ContainSubstring(`data-on:click="@post('/api/idle')"`))
-			Expect(html).To(ContainSubstring(`data-on:click="@post('/api/privacy')"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/track&#39;)"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/idle&#39;)"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/privacy&#39;)"`))
 		})
 
 		DescribeTable("activates exactly the card matching the camera mode",
@@ -418,17 +412,17 @@ Describe("status panel", func() {
 
 				Expect(html).To(ContainSubstring(want))
 			},
-			Entry("none", pixy.TrackNone, `class="segment active" data-on:click="@post('/api/tracking/none')"`),
-			Entry("face", pixy.TrackFace, `class="segment active" data-on:click="@post('/api/tracking/face')"`),
+			Entry("none", pixy.TrackNone, `class="segment active" data-on:click="@post(&#39;/api/tracking/none&#39;)"`),
+			Entry("face", pixy.TrackFace, `class="segment active" data-on:click="@post(&#39;/api/tracking/face&#39;)"`),
 			Entry(
 				"half body",
 				pixy.TrackHalfBody,
-				`class="segment active" data-on:click="@post('/api/tracking/halfbody')"`,
+				`class="segment active" data-on:click="@post(&#39;/api/tracking/halfbody&#39;)"`,
 			),
 			Entry(
 				"full body",
 				pixy.TrackFullBody,
-				`class="segment active" data-on:click="@post('/api/tracking/fullbody')"`,
+				`class="segment active" data-on:click="@post(&#39;/api/tracking/fullbody&#39;)"`,
 			),
 		)
 
@@ -441,9 +435,9 @@ Describe("status panel", func() {
 
 				Expect(html).To(ContainSubstring(want))
 			},
-			Entry("noise cancellation", pixy.AudioNC, `class="segment active" data-on:click="@post('/api/audio/nc')"`),
-			Entry("live", pixy.AudioLive, `class="segment active" data-on:click="@post('/api/audio/live')"`),
-			Entry("original", pixy.AudioOriginal, `class="segment active" data-on:click="@post('/api/audio/org')"`),
+			Entry("noise cancellation", pixy.AudioNC, `class="segment active" data-on:click="@post(&#39;/api/audio/nc&#39;)"`),
+			Entry("live", pixy.AudioLive, `class="segment active" data-on:click="@post(&#39;/api/audio/live&#39;)"`),
+			Entry("original", pixy.AudioOriginal, `class="segment active" data-on:click="@post(&#39;/api/audio/org&#39;)"`),
 		)
 
 		DescribeTable("reports the gesture switch state",
@@ -573,7 +567,7 @@ Describe("status panel", func() {
 
 				Expect(
 					html,
-				).To(ContainSubstring(`data-signals="{pan:0,tilt:0,zoom:100,speedPan:0,speedTilt:0,speedZoom:0,presetName:''}"`))
+				).To(ContainSubstring(`data-signals="{pan:0,tilt:0,zoom:100,speedPan:0,speedTilt:0,speedZoom:0,presetName:&#39;&#39;}"`))
 			})
 
 			It("aims the PTZ radar at the current position", func() {
@@ -581,7 +575,7 @@ Describe("status panel", func() {
 
 				Expect(
 					html,
-				).To(ContainSubstring(`class="ptz-radar" style="--pan-x: 50.0%; --pan-y: 50.0%; --zoom-pct: 0.0%"`))
+				).To(ContainSubstring(`class="ptz-radar" style="--pan-x: 50.0%; --pan-y: 50.0%; --zoom-pct: 0.0%;"`))
 			})
 
 			It("offers the three motor speed sliders on the zero-to-hundred scale", func() {
@@ -653,9 +647,9 @@ Describe("status panel", func() {
 
 				Expect(html).To(ContainSubstring(`<span class="preset-count">2/16</span>`))
 				Expect(html).To(ContainSubstring(`<option value="Balcony"></option>`))
-				Expect(html).To(ContainSubstring(`data-on:click="@post('/api/preset/load/Balcony')"`))
-				Expect(html).To(ContainSubstring(`data-on:click="@post('/api/preset/load/Desk shelf')"`))
-				Expect(html).To(ContainSubstring(`data-on:click="@post('/api/preset/delete/Balcony')"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/preset/load/Balcony&#39;)"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/preset/load/Desk shelf&#39;)"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/preset/delete/Balcony&#39;)"`))
 			})
 
 			It("marks the collection as full at the preset limit", func() {
