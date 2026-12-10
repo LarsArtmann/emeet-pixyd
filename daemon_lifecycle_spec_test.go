@@ -273,6 +273,18 @@ func lifecycleFreeAddr() string {
 	return addr
 }
 
+// lifecycleOccupyPort binds an ephemeral loopback port and keeps it bound for
+// the rest of the spec, so the daemon cannot bind it; it returns the address.
+func lifecycleOccupyPort() string {
+	GinkgoHelper()
+
+	occupant := lifecycleListen()
+
+	DeferCleanup(func() { _ = occupant.Close() })
+
+	return occupant.Addr().String()
+}
+
 // lifecycleWebRefuses reports whether the address refuses a TCP connection.
 func lifecycleWebRefuses(addr string) bool {
 	conn, dialErr := (&net.Dialer{Timeout: lifecycleDialTimeout}).DialContext(
@@ -377,8 +389,7 @@ func lifecycleExitHelper(family errorfamily.Family) (int, string) {
 // exitWithDaemonError and never returns; without the variable it returns at
 // once, so the regular suite run never notices it.
 //
-//nolint:paralleltest // child-process helper for the exit-code spec, it must not run in parallel
-//nolint:unparam // the parameter is dictated by the testing framework, the helper reads its input from the environment
+//nolint:paralleltest,unparam // child-process helper for the exit-code spec, it must not run in parallel
 func TestExitHelper(t *testing.T) {
 	family := os.Getenv(lifecycleExitHelperEnv)
 	if family == "" {
@@ -452,11 +463,7 @@ var _ = Describe("Daemon lifecycle", func() {
 
 		It("marks itself degraded but keeps answering the control socket when the web port is already taken", func() {
 			daemon, _ := lifecycleNewDaemon()
-
-			occupant := lifecycleListen()
-			DeferCleanup(func() { _ = occupant.Close() })
-
-			daemon.config.WebAddr = occupant.Addr().String()
+			daemon.config.WebAddr = lifecycleOccupyPort()
 			running := lifecycleStart(daemon)
 
 			Expect(lifecycleStatus(daemon)).To(HavePrefix("camera=offline "))
