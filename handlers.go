@@ -594,7 +594,7 @@ func (s *webServer) handleTrackingVariant(responseWriter http.ResponseWriter, re
 
 	slog.Debug("web tracking variant", "variant", variant, "response", result.String())
 
-	status := s.getWebStatus(request.Context())
+	status := s.getWebStatusWithPTZ(request.Context())
 
 	toast, tt := actionToast(cmdTracking)
 	applyResultToStatus(result, &status, toast, tt)
