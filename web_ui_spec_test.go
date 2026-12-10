@@ -54,6 +54,7 @@ func onlineStatus() webStatus {
 	GinkgoHelper()
 
 	status := webStatus{
+		Zoom:         pixy.ZoomDefault,
 		Camera:       pixy.StateTracking,
 		Audio:        pixy.AudioNC,
 		Auto:         pixy.AutoFull,
@@ -64,7 +65,6 @@ func onlineStatus() webStatus {
 		Version:      "1.2.3",
 		TrackMode:    pixy.TrackFace.String(),
 	}
-	status.Zoom = pixy.ZoomDefault
 
 	return status
 }
@@ -336,6 +336,7 @@ var _ = Describe("Web control panel", func() {
 				html := renderPanel(status)
 
 				Expect(html).To(ContainSubstring(active))
+
 				for _, other := range dormant {
 					Expect(html).NotTo(ContainSubstring(other))
 				}
