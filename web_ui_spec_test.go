@@ -426,7 +426,8 @@ var _ = Describe("Web control panel", func() {
 			),
 		)
 
-		DescribeTable("marks the active audio mode",
+		DescribeTable(
+			"marks the active audio mode",
 			func(mode pixy.AudioMode, want string) {
 				status := onlineStatus()
 				status.Audio = mode
@@ -435,9 +436,17 @@ var _ = Describe("Web control panel", func() {
 
 				Expect(html).To(ContainSubstring(want))
 			},
-			Entry("noise cancellation", pixy.AudioNC, `class="segment active" data-on:click="@post(&#39;/api/audio/nc&#39;)"`),
+			Entry(
+				"noise cancellation",
+				pixy.AudioNC,
+				`class="segment active" data-on:click="@post(&#39;/api/audio/nc&#39;)"`,
+			),
 			Entry("live", pixy.AudioLive, `class="segment active" data-on:click="@post(&#39;/api/audio/live&#39;)"`),
-			Entry("original", pixy.AudioOriginal, `class="segment active" data-on:click="@post(&#39;/api/audio/org&#39;)"`),
+			Entry(
+				"original",
+				pixy.AudioOriginal,
+				`class="segment active" data-on:click="@post(&#39;/api/audio/org&#39;)"`,
+			),
 		)
 
 		DescribeTable("reports the gesture switch state",
