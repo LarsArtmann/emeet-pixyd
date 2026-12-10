@@ -92,11 +92,9 @@ func healthyPageStatus() webStatus {
 	GinkgoHelper()
 
 	return webStatus{
-		PTZValues: pixy.PTZValues{
-			Pan:  healthyPanDegree,
-			Tilt: healthyTiltDegree,
-			Zoom: pixy.ZoomDefault,
-		},
+		Pan:             healthyPanDegree,
+		Tilt:            healthyTiltDegree,
+		Zoom:            pixy.ZoomDefault,
 		Camera:          pixy.StateTracking,
 		Audio:           pixy.AudioNC,
 		Gesture:         true,
@@ -200,7 +198,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 			renderErr := render(w)
 
 			Expect(renderErr).To(MatchError(errClientDisconnected))
-			Expect(len(w.written)).To(Equal(zeroBudget))
+			Expect(w.written).To(BeEmpty())
 			Expect(w.calls).To(BeNumerically(">", zeroBudget))
 			Expect(w.afterFail).To(Equal(noCallsAfterFailure))
 		},
