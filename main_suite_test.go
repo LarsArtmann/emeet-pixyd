@@ -18,6 +18,7 @@ var suiteTB *testing.T
 func TestMainSuite(t *testing.T) {
 	t.Parallel()
 	suiteTB = t
+
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "EMEET PIXY Daemon Suite")
 }
