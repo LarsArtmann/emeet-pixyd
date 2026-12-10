@@ -5,7 +5,8 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"strconv"
+"net/url"
+"strconv"
 	"strings"
 
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -253,7 +254,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 
 				panel := specGet(server, "/panel")
 
-				marker := `class="segment active" data-on:click="@post('/api/tracking/` + variant + `')"`
+				marker := `class="segment active" data-on:click="@post(&#39;/api/tracking/` + variant + `&#39;)"`
 				Expect(panel.Body).To(ContainSubstring(marker))
 			},
 			Entry("none", "none"),
@@ -297,7 +298,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 				server := specWebServer(daemon)
 
-				response := specPost(server, "/api/preset/save/"+name, "")
+				response := specPost(server, "/api/preset/save/"+url.PathEscape(name), "")
 
 				validation := pixy.ValidatePresetName(name)
 				Expect(validation).NotTo(Succeed())
@@ -307,8 +308,8 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				Expect(panel.Body).NotTo(ContainSubstring("preset-chip"))
 			},
 			Entry("a backslash", `a\b`),
-			Entry("only spaces", "%20%20"),
-			Entry("a control character", "bell%07room"),
+			Entry("only spaces", "  "),
+			Entry("a control character", "bell\aroom"),
 			Entry("one rune over the limit", strings.Repeat("n", pixy.MaxPresetNameLength+1)),
 		)
 
@@ -405,7 +406,10 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				Expect(patch.Status).To(Equal(http.StatusOK))
 				Expect(patch.Body).To(ContainSubstring("error-banner"))
 				Expect(patch.Body).To(ContainSubstring("not connected"))
+
+			if successToast != "" {
 				Expect(patch.Body).NotTo(ContainSubstring(successToast))
+			}
 
 				status := specStatusJSON(server)
 				Expect(status.Camera).To(Equal(pixy.StateIdle))
