@@ -1,132 +1,288 @@
+/*
+ * Web control panel, exercised in a real browser against the daemon's real HTTP stack.
+ *
+ * The Go runner TestWebUIE2E (webui_e2e_test.go, build tag `e2e`) starts a
+ * hardware-independent daemon (simulated camera, V4L2 stubbed so there are no
+ * video frames), points WEBUI_BASE_URL at it and runs this file through
+ * Playwright. That daemon and its state outlive every test, so each test
+ * reloads "/" and only trusts state it set itself.
+ */
 import { expect, test } from "@playwright/test";
+import type {
+  Locator,
+  Page,
+  Request as SentRequest,
+  Response as ServerResponse,
+} from "@playwright/test";
 
-declare global {
-  interface Window {
-    __events: string[];
-  }
+const LIVE_UPDATE_TIMEOUT = 20_000;
+const PAN_STEP = 5;
+const UNAVAILABLE_IN_THE_SIMULATION = /\/(favicon\.ico|api\/stream)(\?|$)/;
+
+const MODES = {
+  Idle: { camera: "idle", endpoint: "/api/idle" },
+  Privacy: { camera: "privacy", endpoint: "/api/privacy" },
+  Track: { camera: "tracking", endpoint: "/api/track" },
+} as const;
+type ModeName = keyof typeof MODES;
+
+type CameraStatus = {
+  camera: string;
+  controllable: boolean;
+  gesture: boolean;
+  online: boolean;
+};
+
+function modeCard(page: Page, name: ModeName): Locator {
+  return page.getByRole("button", { exact: true, name });
 }
 
-test.describe("explore2", () => {
-  test("interact", async ({ page }) => {
-    const t0 = Date.now();
-    const stamp = (): string => `${Date.now() - t0}ms`;
-    const problems: string[] = [];
-    page.on("console", (m) => {
-      if (m.type() !== "error") return;
-      const url = m.location().url;
-      const known = /\/(favicon\.ico|api\/stream)(\?|$)/.test(url);
-      console.log(stamp(), "CONSOLE", known ? "KNOWN" : "OTHER", m.text(), url);
-      if (!known) problems.push(`${m.text()} (${url})`);
-    });
-    page.on("pageerror", (e) => {
-      console.log(stamp(), "PAGEERROR", e.message);
-      problems.push(`pageerror ${e.message}`);
-    });
+function isPostTo(request: SentRequest, pathname: string): boolean {
+  return request.method() === "POST" && new URL(request.url()).pathname === pathname;
+}
+
+function postRequest(page: Page, pathname: string): Promise<SentRequest> {
+  return page.waitForRequest((request) => isPostTo(request, pathname));
+}
+
+function postResponse(page: Page, pathname: string): Promise<ServerResponse> {
+  return page.waitForResponse((response) => isPostTo(response.request(), pathname));
+}
+
+async function readCameraStatus(page: Page): Promise<CameraStatus> {
+  const response = await page.request.get("/api/status");
+  expect(response.ok()).toBe(true);
+  return (await response.json()) as CameraStatus;
+}
+
+async function expectLiveUpdates(page: Page): Promise<Locator> {
+  const indicator = page.getByRole("status");
+  await expect(indicator).toHaveClass(/connected/, { timeout: LIVE_UPDATE_TIMEOUT });
+  await expect(indicator).toHaveAttribute("aria-label", "Live updates connected");
+  return indicator;
+}
+
+async function expectActiveMode(
+  page: Page,
+  name: ModeName,
+  response: ServerResponse,
+): Promise<void> {
+  expect(response.ok()).toBe(true);
+  const card = modeCard(page, name);
+  await expect(card).toHaveClass(/\bactive\b/);
+  await expect(card).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".mode-card.active")).toHaveCount(1);
+  expect(await readCameraStatus(page)).toMatchObject({ camera: MODES[name].camera });
+}
+
+async function chooseMode(page: Page, name: ModeName): Promise<void> {
+  const posted = postResponse(page, MODES[name].endpoint);
+  await modeCard(page, name).click();
+  await expectActiveMode(page, name, await posted);
+}
+
+async function pressModeKey(page: Page, key: string, name: ModeName): Promise<void> {
+  const posted = postResponse(page, MODES[name].endpoint);
+  await page.keyboard.press(key);
+  await expectActiveMode(page, name, await posted);
+}
+
+function trackProblems(page: Page): () => string[] {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const source = message.location().url;
+    if (UNAVAILABLE_IN_THE_SIMULATION.test(source)) return;
+    problems.push(`console error: ${message.text()} (${source})`);
+  });
+  return () => problems;
+}
+
+test.describe("Web control panel", () => {
+  test("loads with the EMEET PIXY title, an Online badge and no horizontal overflow", async ({
+    page,
+  }) => {
     await page.goto("/");
-    console.log(stamp(), "goto done");
-    await expect(page.getByRole("status")).toHaveClass(/connected/, { timeout: 20000 });
-    console.log(stamp(), "connected");
-    const track = page.getByRole("button", { name: "Track", exact: true });
-    const trackResp = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/track");
-    await track.click();
-    console.log(stamp(), "track resp", (await trackResp).status());
-    await expect(track).toHaveClass(/\bactive\b/);
-    console.log(stamp(), "track active", await (await page.request.get("/api/status")).text());
+
+    await expect(page).toHaveTitle(/^EMEET PIXY — /);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("EMEET PIXY");
+    await expect(page.locator("header .header-badge")).toHaveText("Online");
+    await expectLiveUpdates(page);
+
+    const layout = await page.evaluate(() => ({
+      contentWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    }));
+    expect(layout.contentWidth).toBeLessThanOrEqual(layout.viewportWidth);
+  });
+
+  test("connects to live updates and renders the status panel for an online camera", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    await expectLiveUpdates(page);
+
+    await expect(page.locator("#status-panel")).toBeVisible();
+    await expect(page.locator("#status-panel .mode-card")).toHaveCount(3);
+    await expect(page.locator("#status-panel")).toContainText("Position");
+    expect(await readCameraStatus(page)).toMatchObject({
+      controllable: true,
+      online: true,
+    });
+  });
+
+  test("makes the Track card the active card on click while the daemon reports tracking", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    await chooseMode(page, "Track");
+  });
+
+  test("switches to Idle with the I key and to Privacy with the P key", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await chooseMode(page, "Track");
+
+    await pressModeKey(page, "i", "Idle");
+    await pressModeKey(page, "p", "Privacy");
+  });
+
+  test("offers the tracking variants while tracking and posts /api/tracking/face for Face", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await chooseMode(page, "Track");
+
+    const variants = page.getByRole("group", { name: "Tracking variant" });
+    await expect(variants).toBeVisible();
+    await expect(variants.getByRole("button")).toHaveCount(4);
+
+    const face = variants.getByRole("button", { exact: true, name: "Face" });
+    const posted = postResponse(page, "/api/tracking/face");
+    await face.click();
+
+    expect((await posted).ok()).toBe(true);
+    await expect(face).toHaveClass(/\bactive\b/);
+  });
+
+  test("shows the shortcut legend for ? and hides it for Escape", async ({ page }) => {
+    await page.goto("/");
+    const legend = page.locator("#shortcut-legend");
+    const fab = page.getByRole("button", { name: "Show keyboard shortcuts" });
+    await expect(legend).toBeHidden();
+
+    await page.keyboard.press("?");
+    await expect(legend).toBeVisible();
+    await expect(fab).toHaveAttribute("aria-expanded", "true");
+
+    await page.keyboard.press("Escape");
+    await expect(legend).toBeHidden();
+    await expect(fab).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("moves the pan slider five steps right with ArrowRight and posts the new value", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expectLiveUpdates(page);
+
+    const pan = page.locator("#slider-pan");
+    const resting = Number(await pan.inputValue());
+
+    const posted = postRequest(page, "/api/ptz/pan");
+    await page.keyboard.press("ArrowRight");
+
+    await expect(pan).toHaveValue(String(resting + PAN_STEP));
+    const body = (await posted).postDataJSON() as { pan: number };
+    expect(body.pan).toBe(resting + PAN_STEP);
+  });
+
+  test("flips the gesture switch on click while the daemon reports the new gesture state", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const gesture = page.getByRole("switch", { exact: true, name: "Gesture Control" });
+    const before = await gesture.getAttribute("aria-checked");
+    expect(before).toBeOneOf(["true", "false"]);
+    const after = before === "true" ? "false" : "true";
+
+    const posted = postResponse(page, "/api/gesture");
+    await gesture.click();
+
+    expect((await posted).ok()).toBe(true);
+    await expect(gesture).toHaveAttribute("aria-checked", after);
+    expect(await readCameraStatus(page)).toMatchObject({ gesture: after === "true" });
+  });
+
+  test("shows the Snapshot unavailable toast when the camera has no frame to save", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const snapshot = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/snapshot",
+    );
+    await page.getByRole("button", { name: "Take snapshot" }).click();
+
+    expect((await snapshot).status()).toBe(503);
+    const toast = page.locator("#toast-container .toast");
+    await expect(toast).toHaveText(["Snapshot unavailable"]);
+    await expect(toast).toHaveClass(/\btoast-error\b/);
+  });
+
+  test("raises no page errors and no console errors while loading and interacting", async ({
+    page,
+  }) => {
+    const problems = trackProblems(page);
+
+    await page.goto("/");
+    await expectLiveUpdates(page);
+    await chooseMode(page, "Track");
+
     await page.keyboard.press("?");
     await expect(page.locator("#shortcut-legend")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("#shortcut-legend")).toBeHidden();
-    console.log(stamp(), "legend ok");
-    const panBefore = await page.locator("#slider-pan").inputValue();
-    const panReq = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/ptz/pan");
+    await pressModeKey(page, "p", "Privacy");
+
+    const panPosted = postResponse(page, "/api/ptz/pan");
     await page.keyboard.press("ArrowRight");
-    console.log(stamp(), "pan", panBefore, "->", await page.locator("#slider-pan").inputValue());
-    console.log(stamp(), "pan req", (await panReq).postData());
-    await expect(page.locator("#slider-pan")).toHaveValue(String(Number(panBefore) + 5));
+    expect((await panPosted).ok()).toBe(true);
 
-    const gesture = page.getByRole("switch", { name: "Gesture Control" });
-    const before = await gesture.getAttribute("aria-checked");
-    const gestureResp = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/gesture");
+    const gesture = page.getByRole("switch", { exact: true, name: "Gesture Control" });
+    const wasChecked = await gesture.getAttribute("aria-checked");
+    const gesturePosted = postResponse(page, "/api/gesture");
     await gesture.click();
-    console.log(stamp(), "gesture resp", (await gestureResp).status());
-    await expect(gesture).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
-    console.log(stamp(), "gesture", before, "->", await gesture.getAttribute("aria-checked"), await (await page.request.get("/api/status")).text());
-    await expect(gesture).toHaveClass(before === "true" ? /\btoggle\b(?!.*\bon\b)/ : /\bon\b/);
-    console.log(stamp(), "gesture class", await gesture.getAttribute("class"));
+    expect((await gesturePosted).ok()).toBe(true);
+    await expect(gesture).not.toHaveAttribute("aria-checked", wasChecked ?? "");
 
-    const switches = page.getByRole("switch");
-    console.log(stamp(), "switch count", await switches.count());
-    for (const name of ["Track", "Idle", "Privacy"]) {
-      console.log(stamp(), "button", name, await page.getByRole("button", { name, exact: true }).count());
+    expect(problems()).toEqual([]);
+  });
+
+  test("exposes accessible names for the mode cards and both switches", async ({ page }) => {
+    await page.goto("/");
+
+    for (const name of ["Track", "Idle", "Privacy"] as const) {
+      await expect(modeCard(page, name)).toBeEnabled();
     }
-    console.log(stamp(), "switch auto", await page.getByRole("switch", { name: /Auto Mode/ }).count(), "gesture exact", await page.getByRole("switch", { name: "Gesture Control", exact: true }).count());
-    console.log(stamp(), "switch enabled", await switches.evaluateAll((els) => els.map((el) => (el as HTMLButtonElement).disabled)));
-    await page.getByRole("switch", { name: /Auto Mode/ }).click();
-    console.log(stamp(), "auto after click", await page.getByRole("switch", { name: "Auto Mode", exact: true }).count());
-    console.log(stamp(), "PROBLEMS", JSON.stringify(problems));
+    await expect(page.getByRole("switch")).toHaveCount(2);
+    await expect(page.getByRole("switch", { exact: true, name: "Gesture Control" })).toBeEnabled();
+    await expect(page.getByRole("switch", { name: /^Auto Mode/ })).toBeEnabled();
   });
 
-  test("snapshot", async ({ page }) => {
-    const t0 = Date.now();
-    const stamp = (): string => `${Date.now() - t0}ms`;
+  test("shows the offline banner when live updates cannot reach the daemon", async ({ page }) => {
     await page.goto("/");
-    console.log(stamp(), "goto done");
-    const resp = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/snapshot");
-    await page.getByRole("button", { name: "Take snapshot" }).click();
-    console.log(stamp(), "snap resp", (await resp).status());
-    const toast = page.locator("#toast-container .toast");
-    await expect(toast).toHaveText(["Snapshot unavailable"], { timeout: 3000 });
-    console.log(stamp(), "toast", JSON.stringify(await toast.evaluateAll((els) => els.map((el) => [el.textContent, el.className]))));
-    await expect(toast).toHaveCount(0, { timeout: 10000 });
-    console.log(stamp(), "toast gone");
-  });
+    const banner = page.getByRole("alert").filter({ hasText: "Connection lost" });
+    await expect(banner).toBeHidden();
 
-  test("variants", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("button", { name: "Track", exact: true }).click();
-    const variants = page.getByRole("group", { name: "Tracking variant" });
-    await expect(variants).toBeVisible();
-    await expect(variants.getByRole("button")).toHaveCount(4);
-    const resp = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/tracking/face");
-    await variants.getByRole("button", { name: "Face", exact: true }).click();
-    console.log("face resp", (await resp).status());
-    await expect(variants.getByRole("button", { name: "Face", exact: true })).toHaveClass(/\bactive\b/);
-    console.log("face ok");
-  });
-
-  test("offline", async ({ page }) => {
-    test.setTimeout(260_000);
-    const t0 = Date.now();
-    const stamp = (): string => `${Date.now() - t0}ms`;
-    await page.addInitScript(() => {
-      window.__events = [];
-      document.addEventListener("datastar-fetch", (e) => {
-        const detail = (e as CustomEvent<{ type?: string }>).detail;
-        window.__events.push(`${Math.round(performance.now())}:${detail?.type ?? "none"}`);
-      });
-    });
-    page.on("console", (m) => {
-      if (m.type() === "error") console.log(stamp(), "CONSOLE", m.text(), m.location().url);
-    });
-    page.on("pageerror", (e) => console.log(stamp(), "PAGEERROR", e.message));
-    page.on("requestfailed", (r) => {
-      if (r.url().includes("/api/events")) console.log(stamp(), "REQFAILED", r.url(), r.failure()?.errorText);
-    });
-    await page.goto("/");
-    const banner = page.locator("#offline-banner");
-    console.log(stamp(), "banner before block", await banner.isVisible(), await banner.getAttribute("style"));
-    await expect(page.getByRole("status")).toHaveClass(/connected/, { timeout: 20000 });
-    await page.route("**/api/events*", (route) => {
-      console.log(stamp(), "ROUTE", route.request().url());
-      return route.abort();
-    });
+    await page.route("**/api/events*", (route) => route.abort());
     await page.reload();
-    console.log(stamp(), "reload done; banner", await banner.isVisible(), await banner.getAttribute("style"));
-    await expect(banner).toBeVisible({ timeout: 30000 });
-    console.log(stamp(), "BANNER VISIBLE", JSON.stringify(await banner.textContent()), await page.getByRole("status").getAttribute("class"));
-    await page.waitForFunction(() => window.__events.some((e) => e.endsWith("retries-failed")), null, { timeout: 230_000 });
-    console.log(stamp(), "RETRIES FAILED; banner", await banner.isVisible(), await banner.getAttribute("style"), "indicator", await page.getByRole("status").getAttribute("class"));
-    await page.waitForTimeout(2000);
-    console.log(stamp(), "EVENTS", JSON.stringify(await page.evaluate(() => window.__events)));
+
+    await expect(banner).toBeVisible();
+    await expect(page.getByRole("status")).toHaveClass(/\bdisconnected\b/);
   });
 });
