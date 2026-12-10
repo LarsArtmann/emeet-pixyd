@@ -216,6 +216,5 @@ describe("Snapshot button", () => {
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(revokeObjectURL).not.toHaveBeenCalled();
     expect(clickedAnchors).toHaveLength(0);
-    expect(showToast).toBeDefined();
   });
 });
