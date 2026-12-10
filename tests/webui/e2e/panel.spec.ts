@@ -1,121 +1,132 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("explore", () => {
-  test("dump", async ({ page }) => {
+declare global {
+  interface Window {
+    __events: string[];
+  }
+}
+
+test.describe("explore2", () => {
+  test("interact", async ({ page }) => {
     const t0 = Date.now();
     const stamp = (): string => `${Date.now() - t0}ms`;
-    page.on("console", (m) => console.log(stamp(), "CONSOLE", m.type(), m.text(), JSON.stringify(m.location())));
-    page.on("pageerror", (e) => console.log(stamp(), "PAGEERROR", e.message));
-    page.on("requestfailed", (r) => console.log(stamp(), "REQFAILED", r.url(), r.failure()?.errorText));
-    page.on("response", (r) => {
-      if (r.status() >= 400) console.log(stamp(), "RESP", r.status(), r.url());
+    const problems: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() !== "error") return;
+      const url = m.location().url;
+      const known = /\/(favicon\.ico|api\/stream)(\?|$)/.test(url);
+      console.log(stamp(), "CONSOLE", known ? "KNOWN" : "OTHER", m.text(), url);
+      if (!known) problems.push(`${m.text()} (${url})`);
     });
-    page.on("request", (r) => {
-      if (r.method() === "POST") console.log(stamp(), "POST", r.url(), r.postData());
-    });
-    await page.addInitScript(() => {
-      const w = window as unknown as { events: string[] };
-      w.events = [];
-      document.addEventListener("datastar-fetch", (e) => {
-        const detail = (e as CustomEvent<{ type?: string }>).detail;
-        w.events.push(`${Math.round(performance.now())}:${detail?.type ?? "none"}`);
-      });
+    page.on("pageerror", (e) => {
+      console.log(stamp(), "PAGEERROR", e.message);
+      problems.push(`pageerror ${e.message}`);
     });
     await page.goto("/");
-    console.log(stamp(), "TITLE", await page.title(), JSON.stringify(page.viewportSize()));
-    const status = await page.request.get("/api/status");
-    console.log(stamp(), "STATUS", status.status(), await status.text());
-    const metrics = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-      innerWidth: window.innerWidth,
-      bodyScrollWidth: document.body.scrollWidth,
-      overflow: Array.from(document.querySelectorAll("body *"))
-        .map((el) => {
-          const r = el.getBoundingClientRect();
-          return { tag: el.tagName, cls: el.className, id: el.id, left: r.left, right: r.right };
-        })
-        .filter((x) => x.right > window.innerWidth + 0.5 || x.left < -0.5)
-        .slice(0, 20),
-    }));
-    console.log(stamp(), "METRICS", JSON.stringify(metrics));
-    const connected = await page.locator("#sse-indicator.connected").waitFor({ timeout: 20000 }).then(() => true, () => false);
-    console.log(stamp(), "CONNECTED", connected);
-    console.log(stamp(), "INDICATOR", await page.locator("#sse-indicator").getAttribute("class"), await page.locator("#sse-indicator").getAttribute("aria-label"));
-    console.log(stamp(), "EVENTS", JSON.stringify(await page.evaluate(() => (window as unknown as { events: string[] }).events)));
-    console.log(stamp(), "PANEL", (await page.locator("#status-panel").innerHTML()).slice(0, 6000));
-    console.log(stamp(), "BADGE", await page.getByText("Online", { exact: true }).count());
-    console.log(stamp(), "HEAD", (await page.content()).slice(0, 3000));
-
-    await page.getByRole("button", { name: "Track", exact: true }).click();
-    await expect(page.locator("button.mode-track")).toHaveClass(/active/);
-    console.log(stamp(), "AFTER TRACK", await (await page.request.get("/api/status")).text());
-    console.log(stamp(), "TOASTS", JSON.stringify(await page.locator("#toast-container .toast").allTextContents()));
-    console.log(stamp(), "VARIANTS", await page.locator(".tracking-variants").isVisible());
-    await page.getByRole("button", { name: "Face", exact: true }).click();
-    await expect(page.locator(".tracking-variants .segment").nth(1)).toHaveClass(/active/);
-    console.log(stamp(), "AFTER FACE", await (await page.request.get("/api/status")).text());
-
-    await page.keyboard.press("i");
-    await expect(page.locator("button.mode-idle")).toHaveClass(/active/);
-    console.log(stamp(), "AFTER i", await (await page.request.get("/api/status")).text());
-    console.log(stamp(), "VARIANTS after idle", await page.locator(".tracking-variants").count());
-    await page.keyboard.press("p");
-    await expect(page.locator("button.mode-privacy")).toHaveClass(/active/);
-    console.log(stamp(), "AFTER p", await (await page.request.get("/api/status")).text());
-
+    console.log(stamp(), "goto done");
+    await expect(page.getByRole("status")).toHaveClass(/connected/, { timeout: 20000 });
+    console.log(stamp(), "connected");
+    const track = page.getByRole("button", { name: "Track", exact: true });
+    const trackResp = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/track");
+    await track.click();
+    console.log(stamp(), "track resp", (await trackResp).status());
+    await expect(track).toHaveClass(/\bactive\b/);
+    console.log(stamp(), "track active", await (await page.request.get("/api/status")).text());
     await page.keyboard.press("?");
-    console.log(stamp(), "LEGEND hidden?", await page.locator("#shortcut-legend").getAttribute("hidden"), await page.locator("#shortcut-legend").isVisible());
+    await expect(page.locator("#shortcut-legend")).toBeVisible();
     await page.keyboard.press("Escape");
-    console.log(stamp(), "LEGEND after esc", await page.locator("#shortcut-legend").getAttribute("hidden"), await page.locator("#shortcut-legend").isVisible());
-
-    console.log(stamp(), "PAN before", await page.locator("#slider-pan").inputValue(), await page.locator("#val-pan").textContent());
-    const panResp = page.waitForResponse((r) => r.url().endsWith("/api/ptz/pan") && r.request().method() === "POST");
+    await expect(page.locator("#shortcut-legend")).toBeHidden();
+    console.log(stamp(), "legend ok");
+    const panBefore = await page.locator("#slider-pan").inputValue();
+    const panReq = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/ptz/pan");
     await page.keyboard.press("ArrowRight");
-    console.log(stamp(), "PAN after", await page.locator("#slider-pan").inputValue(), await page.locator("#val-pan").textContent());
-    const pr = await panResp;
-    console.log(stamp(), "PAN RESP", pr.status(), await pr.text());
-    console.log(stamp(), "AFTER pan", await (await page.request.get("/api/status")).text());
+    console.log(stamp(), "pan", panBefore, "->", await page.locator("#slider-pan").inputValue());
+    console.log(stamp(), "pan req", (await panReq).postData());
+    await expect(page.locator("#slider-pan")).toHaveValue(String(Number(panBefore) + 5));
 
     const gesture = page.getByRole("switch", { name: "Gesture Control" });
-    console.log(stamp(), "GESTURE before", await gesture.getAttribute("aria-checked"));
+    const before = await gesture.getAttribute("aria-checked");
+    const gestureResp = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/gesture");
     await gesture.click();
-    console.log(stamp(), "GESTURE after", await gesture.getAttribute("aria-checked"));
-    console.log(stamp(), "AFTER gesture", await (await page.request.get("/api/status")).text());
+    console.log(stamp(), "gesture resp", (await gestureResp).status());
+    await expect(gesture).toHaveAttribute("aria-checked", before === "true" ? "false" : "true");
+    console.log(stamp(), "gesture", before, "->", await gesture.getAttribute("aria-checked"), await (await page.request.get("/api/status")).text());
+    await expect(gesture).toHaveClass(before === "true" ? /\btoggle\b(?!.*\bon\b)/ : /\bon\b/);
+    console.log(stamp(), "gesture class", await gesture.getAttribute("class"));
 
-    const snapResp = page.waitForResponse((r) => r.url().includes("/api/snapshot"));
-    const dl = page.waitForEvent("download", { timeout: 5000 }).then((d) => d.suggestedFilename(), () => "no-download");
-    await page.locator("#snapshot-btn").click();
-    const sr = await snapResp;
-    console.log(stamp(), "SNAP RESP", sr.status(), await sr.text());
-    console.log(stamp(), "DOWNLOAD", await dl);
-    await page.locator("#toast-container .toast").first().waitFor();
-    console.log(stamp(), "SNAP TOASTS", JSON.stringify(await page.locator("#toast-container .toast").allTextContents()), JSON.stringify(await page.locator("#toast-container .toast").evaluateAll((els) => els.map((el) => el.className))));
+    const switches = page.getByRole("switch");
+    console.log(stamp(), "switch count", await switches.count());
+    for (const name of ["Track", "Idle", "Privacy"]) {
+      console.log(stamp(), "button", name, await page.getByRole("button", { name, exact: true }).count());
+    }
+    console.log(stamp(), "switch auto", await page.getByRole("switch", { name: /Auto Mode/ }).count(), "gesture exact", await page.getByRole("switch", { name: "Gesture Control", exact: true }).count());
+    console.log(stamp(), "switch enabled", await switches.evaluateAll((els) => els.map((el) => (el as HTMLButtonElement).disabled)));
+    await page.getByRole("switch", { name: /Auto Mode/ }).click();
+    console.log(stamp(), "auto after click", await page.getByRole("switch", { name: "Auto Mode", exact: true }).count());
+    console.log(stamp(), "PROBLEMS", JSON.stringify(problems));
+  });
 
-    console.log(stamp(), "SWITCHES", JSON.stringify(await page.getByRole("switch").evaluateAll((els) => els.map((el) => ({ label: el.getAttribute("aria-label"), labelledby: el.getAttribute("aria-labelledby"), checked: el.getAttribute("aria-checked") })))), await page.getByRole("switch").count());
-    console.log(stamp(), "BUTTONS by role", JSON.stringify(await page.getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? el.textContent?.trim()))));
-    console.log(stamp(), "EVENTS end", JSON.stringify(await page.evaluate(() => (window as unknown as { events: string[] }).events)));
+  test("snapshot", async ({ page }) => {
+    const t0 = Date.now();
+    const stamp = (): string => `${Date.now() - t0}ms`;
+    await page.goto("/");
+    console.log(stamp(), "goto done");
+    const resp = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/snapshot");
+    await page.getByRole("button", { name: "Take snapshot" }).click();
+    console.log(stamp(), "snap resp", (await resp).status());
+    const toast = page.locator("#toast-container .toast");
+    await expect(toast).toHaveText(["Snapshot unavailable"], { timeout: 3000 });
+    console.log(stamp(), "toast", JSON.stringify(await toast.evaluateAll((els) => els.map((el) => [el.textContent, el.className]))));
+    await expect(toast).toHaveCount(0, { timeout: 10000 });
+    console.log(stamp(), "toast gone");
+  });
+
+  test("variants", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Track", exact: true }).click();
+    const variants = page.getByRole("group", { name: "Tracking variant" });
+    await expect(variants).toBeVisible();
+    await expect(variants.getByRole("button")).toHaveCount(4);
+    const resp = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/tracking/face");
+    await variants.getByRole("button", { name: "Face", exact: true }).click();
+    console.log("face resp", (await resp).status());
+    await expect(variants.getByRole("button", { name: "Face", exact: true })).toHaveClass(/\bactive\b/);
+    console.log("face ok");
   });
 
   test("offline", async ({ page }) => {
+    test.setTimeout(260_000);
     const t0 = Date.now();
     const stamp = (): string => `${Date.now() - t0}ms`;
-    page.on("console", (m) => console.log(stamp(), "CONSOLE", m.type(), m.text(), JSON.stringify(m.location())));
+    await page.addInitScript(() => {
+      window.__events = [];
+      document.addEventListener("datastar-fetch", (e) => {
+        const detail = (e as CustomEvent<{ type?: string }>).detail;
+        window.__events.push(`${Math.round(performance.now())}:${detail?.type ?? "none"}`);
+      });
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") console.log(stamp(), "CONSOLE", m.text(), m.location().url);
+    });
     page.on("pageerror", (e) => console.log(stamp(), "PAGEERROR", e.message));
-    await page.route("**/api/events", (route) => {
-      console.log(stamp(), "ROUTE ABORT", route.request().url());
-      return route.abort();
+    page.on("requestfailed", (r) => {
+      if (r.url().includes("/api/events")) console.log(stamp(), "REQFAILED", r.url(), r.failure()?.errorText);
     });
     await page.goto("/");
-    console.log(stamp(), "LOADED", await page.locator("#offline-banner").isVisible());
-    try {
-      await expect(page.locator("#offline-banner")).toBeVisible({ timeout: 30000 });
-      console.log(stamp(), "BANNER VISIBLE", await page.locator("#offline-banner").textContent());
-    } catch (err) {
-      console.log(stamp(), "BANNER NOT VISIBLE", String(err).slice(0, 500));
-    }
-    console.log(stamp(), "INDICATOR", await page.locator("#sse-indicator").getAttribute("class"));
-    await page.waitForTimeout(5000);
-    console.log(stamp(), "BANNER after 5s", await page.locator("#offline-banner").isVisible());
+    const banner = page.locator("#offline-banner");
+    console.log(stamp(), "banner before block", await banner.isVisible(), await banner.getAttribute("style"));
+    await expect(page.getByRole("status")).toHaveClass(/connected/, { timeout: 20000 });
+    await page.route("**/api/events*", (route) => {
+      console.log(stamp(), "ROUTE", route.request().url());
+      return route.abort();
+    });
+    await page.reload();
+    console.log(stamp(), "reload done; banner", await banner.isVisible(), await banner.getAttribute("style"));
+    await expect(banner).toBeVisible({ timeout: 30000 });
+    console.log(stamp(), "BANNER VISIBLE", JSON.stringify(await banner.textContent()), await page.getByRole("status").getAttribute("class"));
+    await page.waitForFunction(() => window.__events.some((e) => e.endsWith("retries-failed")), null, { timeout: 230_000 });
+    console.log(stamp(), "RETRIES FAILED; banner", await banner.isVisible(), await banner.getAttribute("style"), "indicator", await page.getByRole("status").getAttribute("class"));
+    await page.waitForTimeout(2000);
+    console.log(stamp(), "EVENTS", JSON.stringify(await page.evaluate(() => window.__events)));
   });
 });
