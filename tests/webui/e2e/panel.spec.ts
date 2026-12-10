@@ -240,11 +240,16 @@ test.describe("Web control panel", () => {
 
     const panPosted = postResponse(page, "/api/ptz/pan");
     await page.keyboard.press("ArrowRight");
-    expect((await panPosted).ok()).toBe(true);
+    const panResponse = await panPosted;
+    expect(panResponse.ok()).toBe(true);
 
+    const gesture = page.getByRole("switch", { name: "Gesture Control" });
+    const wasChecked = await gesture.getAttribute("aria-checked");
     const gesturePosted = postResponse(page, "/api/gesture");
-    await page.getByRole("switch", { name: "Gesture Control" }).click();
-    expect((await gesturePosted).ok()).toBe(true);
+    await gesture.click();
+    const gestureResponse = await gesturePosted;
+    expect(gestureResponse.ok()).toBe(true);
+    await expect(gesture).not.toHaveAttribute("aria-checked", wasChecked ?? "");
 
     expect(problems()).toEqual([]);
   });
