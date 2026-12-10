@@ -12,14 +12,8 @@ const PINNED_TIME = new Date("2026-12-07T01:02:03Z");
 const OBJECT_URL = "blob:mock-snapshot-url";
 const EXPECTED_DOWNLOAD_NAME = "pixy-2026-12-07-01-02-03.jpg";
 
-type ToastFn = (message: string, type?: string) => void;
-
 function runApp(): void {
   new Function(appSource)();
-}
-
-function showToast(): ToastFn {
-  return (window as unknown as { __showToast: ToastFn }).__showToast;
 }
 
 function container(): HTMLElement {
