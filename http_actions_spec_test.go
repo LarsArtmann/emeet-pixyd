@@ -5,8 +5,8 @@ package main
 import (
 	"fmt"
 	"net/http"
-"net/url"
-"strconv"
+	"net/url"
+	"strconv"
 	"strings"
 
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
