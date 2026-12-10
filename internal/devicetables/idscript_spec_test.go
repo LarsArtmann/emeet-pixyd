@@ -187,7 +187,11 @@ var _ = Describe("Device-ID script generation", func() {
 			script := devicetables.IDsScript()
 
 			for _, literal := range modelLiterals(script) {
-				Expect(literal).To(MatchRegexp(quotedLiteralPattern), "model value %q must be a quoted JS string with escaped quotes", literal)
+				Expect(literal).To(
+					MatchRegexp(quotedLiteralPattern),
+					"model value %q must be a quoted JS string with escaped quotes",
+					literal,
+				)
 			}
 		})
 	})
@@ -304,8 +308,8 @@ func numericKeyHalves(script string) []int {
 
 	for _, key := range keys {
 		_, productHalf, _ := strings.Cut(key, keySeparator)
-		parsed, parseErr := strconv.ParseInt(productHalf, hexBase, strconv.IntSize)
 
+		parsed, parseErr := strconv.ParseInt(productHalf, hexBase, strconv.IntSize)
 		if parseErr != nil {
 			continue
 		}
