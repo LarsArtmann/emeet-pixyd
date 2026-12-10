@@ -65,7 +65,12 @@ function terminalHtml(options: TerminalOptions = {}): string {
         `  <div role="tabpanel" id="terminal-panel-control" data-terminal-panel="control" aria-labelledby="terminal-tab-control">${panelBody(CONTROL_CODE)}</div>`,
       ]
     : [];
-  return ["<div data-terminal>", ...controls, ...panels, "</div>"].join("\n");
+  return [
+    '<div class="terminal" data-terminal>',
+    ...controls,
+    ...panels,
+    "</div>",
+  ].join("\n");
 }
 
 interface MountedTerminal {
@@ -162,8 +167,9 @@ function expectOnlyVisiblePanel(mounted: MountedTerminal, visible: HTMLElement):
   }
 }
 
-// happy-dom ships no navigator.clipboard; the fixture stub is configurable so
-// the no-clipboard-API test can delete it again.
+// happy-dom (>= 21) serves a built-in Clipboard through a prototype getter on
+// navigator; the stub below shadows it, and is configurable so the
+// no-clipboard-API test can replace it with `undefined` instead.
 const writeText = vi.fn<(text: string) => Promise<void>>();
 
 beforeEach(() => {
@@ -343,7 +349,12 @@ describe("Install terminal", () => {
     loadHeroTerminal();
     const copyButton = requireCopyButton(mounted);
     const status = requireStatus(mounted);
-    Reflect.deleteProperty(navigator, "clipboard");
+    // Shadow the stub (and happy-dom's prototype getter) with `undefined`:
+    // deleting would only remove the own property and reveal the built-in.
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    });
 
     expect(() => click(copyButton)).not.toThrow();
     await vi.advanceTimersByTimeAsync(0);
