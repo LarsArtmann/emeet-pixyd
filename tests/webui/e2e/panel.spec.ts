@@ -17,7 +17,7 @@ import type {
 
 const LIVE_UPDATE_TIMEOUT = 20_000;
 const PAN_STEP = 5;
-const UNAVAILABLE_IN_THE_SIMULATION = /\/(favicon\.ico|api\/stream)(\?|$)/;
+const UNAVAILABLE_IN_THE_SIMULATION = /\/(?:favicon\.ico|api\/stream)(?:\?|$)/u;
 
 const MODES = {
   Idle: { camera: "idle", endpoint: "/api/idle" },
@@ -26,12 +26,12 @@ const MODES = {
 } as const;
 type ModeName = keyof typeof MODES;
 
-type CameraStatus = {
+interface CameraStatus {
   camera: string;
   controllable: boolean;
   gesture: boolean;
   online: boolean;
-};
+}
 
 function modeCard(page: Page, name: ModeName): Locator {
   return page.getByRole("button", { exact: true, name });
@@ -55,11 +55,10 @@ async function readCameraStatus(page: Page): Promise<CameraStatus> {
   return (await response.json()) as CameraStatus;
 }
 
-async function expectLiveUpdates(page: Page): Promise<Locator> {
+async function expectLiveUpdates(page: Page): Promise<void> {
   const indicator = page.getByRole("status");
-  await expect(indicator).toHaveClass(/connected/, { timeout: LIVE_UPDATE_TIMEOUT });
+  await expect(indicator).toHaveClass(/\bconnected\b/u, { timeout: LIVE_UPDATE_TIMEOUT });
   await expect(indicator).toHaveAttribute("aria-label", "Live updates connected");
-  return indicator;
 }
 
 async function expectActiveMode(
@@ -69,10 +68,11 @@ async function expectActiveMode(
 ): Promise<void> {
   expect(response.ok()).toBe(true);
   const card = modeCard(page, name);
-  await expect(card).toHaveClass(/\bactive\b/);
+  await expect(card).toHaveClass(/\bactive\b/u);
   await expect(card).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".mode-card.active")).toHaveCount(1);
-  expect(await readCameraStatus(page)).toMatchObject({ camera: MODES[name].camera });
+  const status = await readCameraStatus(page);
+  expect(status.camera).toBe(MODES[name].camera);
 }
 
 async function chooseMode(page: Page, name: ModeName): Promise<void> {
@@ -91,21 +91,23 @@ function trackProblems(page: Page): () => string[] {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(`page error: ${error.message}`));
   page.on("console", (message) => {
-    if (message.type() !== "error") return;
+    if (message.type() !== "error") {
+      return;
+    }
     const source = message.location().url;
-    if (UNAVAILABLE_IN_THE_SIMULATION.test(source)) return;
+    if (UNAVAILABLE_IN_THE_SIMULATION.test(source)) {
+      return;
+    }
     problems.push(`console error: ${message.text()} (${source})`);
   });
   return () => problems;
 }
 
 test.describe("Web control panel", () => {
-  test("loads with the EMEET PIXY title, an Online badge and no horizontal overflow", async ({
-    page,
-  }) => {
+  test("loads with the EMEET PIXY title, an Online badge and no horizontal overflow", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page).toHaveTitle(/^EMEET PIXY — /);
+    await expect(page).toHaveTitle(/^EMEET PIXY — /u);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("EMEET PIXY");
     await expect(page.locator("header .header-badge")).toHaveText("Online");
     await expectLiveUpdates(page);
@@ -117,9 +119,7 @@ test.describe("Web control panel", () => {
     expect(layout.contentWidth).toBeLessThanOrEqual(layout.viewportWidth);
   });
 
-  test("connects to live updates and renders the status panel for an online camera", async ({
-    page,
-  }) => {
+  test("connects to live updates and renders the status panel for an online camera", async ({ page }) => {
     await page.goto("/");
 
     await expectLiveUpdates(page);
@@ -127,23 +127,17 @@ test.describe("Web control panel", () => {
     await expect(page.locator("#status-panel")).toBeVisible();
     await expect(page.locator("#status-panel .mode-card")).toHaveCount(3);
     await expect(page.locator("#status-panel")).toContainText("Position");
-    expect(await readCameraStatus(page)).toMatchObject({
-      controllable: true,
-      online: true,
-    });
+    const status = await readCameraStatus(page);
+    expect(status).toMatchObject({ controllable: true, online: true });
   });
 
-  test("makes the Track card the active card on click while the daemon reports tracking", async ({
-    page,
-  }) => {
+  test("makes the Track card the active card on click while the daemon reports tracking", async ({ page }) => {
     await page.goto("/");
 
     await chooseMode(page, "Track");
   });
 
-  test("switches to Idle with the I key and to Privacy with the P key", async ({
-    page,
-  }) => {
+  test("switches to Idle with the I key and to Privacy with the P key", async ({ page }) => {
     await page.goto("/");
     await chooseMode(page, "Track");
 
@@ -151,9 +145,7 @@ test.describe("Web control panel", () => {
     await pressModeKey(page, "p", "Privacy");
   });
 
-  test("offers the tracking variants while tracking and posts /api/tracking/face for Face", async ({
-    page,
-  }) => {
+  test("offers the tracking variants while tracking and posts /api/tracking/face for Face", async ({ page }) => {
     await page.goto("/");
     await chooseMode(page, "Track");
 
@@ -165,8 +157,9 @@ test.describe("Web control panel", () => {
     const posted = postResponse(page, "/api/tracking/face");
     await face.click();
 
-    expect((await posted).ok()).toBe(true);
-    await expect(face).toHaveClass(/\bactive\b/);
+    const response = await posted;
+    expect(response.ok()).toBe(true);
+    await expect(face).toHaveClass(/\bactive\b/u);
   });
 
   test("shows the shortcut legend for ? and hides it for Escape", async ({ page }) => {
@@ -184,9 +177,7 @@ test.describe("Web control panel", () => {
     await expect(fab).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("moves the pan slider five steps right with ArrowRight and posts the new value", async ({
-    page,
-  }) => {
+  test("moves the pan slider five steps right with ArrowRight and posts the new value", async ({ page }) => {
     await page.goto("/");
     await expectLiveUpdates(page);
 
@@ -201,26 +192,24 @@ test.describe("Web control panel", () => {
     expect(body.pan).toBe(resting + PAN_STEP);
   });
 
-  test("flips the gesture switch on click while the daemon reports the new gesture state", async ({
-    page,
-  }) => {
+  test("flips the gesture switch on click while the daemon reports the new gesture state", async ({ page }) => {
     await page.goto("/");
     const gesture = page.getByRole("switch", { exact: true, name: "Gesture Control" });
     const before = await gesture.getAttribute("aria-checked");
-    expect(before).toBeOneOf(["true", "false"]);
-    const after = before === "true" ? "false" : "true";
+    expect(["true", "false"]).toContain(before);
+    const after = before !== "true";
 
     const posted = postResponse(page, "/api/gesture");
     await gesture.click();
 
-    expect((await posted).ok()).toBe(true);
-    await expect(gesture).toHaveAttribute("aria-checked", after);
-    expect(await readCameraStatus(page)).toMatchObject({ gesture: after === "true" });
+    const response = await posted;
+    expect(response.ok()).toBe(true);
+    await expect(gesture).toHaveAttribute("aria-checked", String(after));
+    const status = await readCameraStatus(page);
+    expect(status.gesture).toBe(after);
   });
 
-  test("shows the Snapshot unavailable toast when the camera has no frame to save", async ({
-    page,
-  }) => {
+  test("shows the Snapshot unavailable toast when the camera has no frame to save", async ({ page }) => {
     await page.goto("/");
 
     const snapshot = page.waitForResponse(
@@ -228,15 +217,14 @@ test.describe("Web control panel", () => {
     );
     await page.getByRole("button", { name: "Take snapshot" }).click();
 
-    expect((await snapshot).status()).toBe(503);
+    const response = await snapshot;
+    expect(response.status()).toBe(503);
     const toast = page.locator("#toast-container .toast");
     await expect(toast).toHaveText(["Snapshot unavailable"]);
-    await expect(toast).toHaveClass(/\btoast-error\b/);
+    await expect(toast).toHaveClass(/\btoast-error\b/u);
   });
 
-  test("raises no page errors and no console errors while loading and interacting", async ({
-    page,
-  }) => {
+  test("raises no page errors and no console errors while loading and interacting", async ({ page }) => {
     const problems = trackProblems(page);
 
     await page.goto("/");
@@ -253,12 +241,9 @@ test.describe("Web control panel", () => {
     await page.keyboard.press("ArrowRight");
     expect((await panPosted).ok()).toBe(true);
 
-    const gesture = page.getByRole("switch", { exact: true, name: "Gesture Control" });
-    const wasChecked = await gesture.getAttribute("aria-checked");
     const gesturePosted = postResponse(page, "/api/gesture");
-    await gesture.click();
+    await page.getByRole("switch", { name: "Gesture Control" }).click();
     expect((await gesturePosted).ok()).toBe(true);
-    await expect(gesture).not.toHaveAttribute("aria-checked", wasChecked ?? "");
 
     expect(problems()).toEqual([]);
   });
@@ -270,8 +255,9 @@ test.describe("Web control panel", () => {
       await expect(modeCard(page, name)).toBeEnabled();
     }
     await expect(page.getByRole("switch")).toHaveCount(2);
-    await expect(page.getByRole("switch", { exact: true, name: "Gesture Control" })).toBeEnabled();
-    await expect(page.getByRole("switch", { name: /^Auto Mode/ })).toBeEnabled();
+    const gesture = page.getByRole("switch", { exact: true, name: "Gesture Control" });
+    await expect(gesture).toBeEnabled();
+    await expect(page.getByRole("switch", { name: /^Auto Mode/u })).toBeEnabled();
   });
 
   test("shows the offline banner when live updates cannot reach the daemon", async ({ page }) => {
@@ -283,6 +269,6 @@ test.describe("Web control panel", () => {
     await page.reload();
 
     await expect(banner).toBeVisible();
-    await expect(page.getByRole("status")).toHaveClass(/\bdisconnected\b/);
+    await expect(page.getByRole("status")).toHaveClass(/\bdisconnected\b/u);
   });
 });
