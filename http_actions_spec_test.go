@@ -407,9 +407,9 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				Expect(patch.Body).To(ContainSubstring("error-banner"))
 				Expect(patch.Body).To(ContainSubstring("not connected"))
 
-			if successToast != "" {
-				Expect(patch.Body).NotTo(ContainSubstring(successToast))
-			}
+				if successToast != "" {
+					Expect(patch.Body).NotTo(ContainSubstring(successToast))
+				}
 
 				status := specStatusJSON(server)
 				Expect(status.Camera).To(Equal(pixy.StateIdle))
