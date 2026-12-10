@@ -174,11 +174,11 @@ var _ = Describe("Command line over the control socket", func() {
 				_, cfg := specSocketDaemon()
 
 				reply := runCLI(cfg, command)
-				Expect(reply).To(HavePrefix("error: preset save"))
+				Expect(reply).To(HavePrefix("error:"))
 				Expect(reply).To(ContainSubstring(wantPart))
 			},
-			Entry("a missing name", "preset save", "missing name"),
-			Entry("a name containing a slash", "preset save desk/1", "illegal character"),
+			Entry("a missing name", "preset save", "preset save: missing name"),
+			Entry("a name containing a slash", "preset save desk/1", "contains an illegal character"),
 		)
 
 		It("an unknown preset subcommand answers the usage", func() {
