@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -36,9 +37,15 @@ func skipOrFatal(t *testing.T, reason string) {
 	t.Skip(reason)
 }
 
-// TestWebUIE2E serves a hardware-independent daemon (simulated camera, no V4L2)
-// on an ephemeral port and runs the Playwright specs in tests/webui against its
-// real HTTP handlers and HID protocol. It is opt-in via `-tags=e2e`.
+// TestWebUIE2E serves a hardware-independent daemon on an ephemeral port and
+// runs the Playwright specs in tests/webui against its real HTTP handlers and
+// HID protocol. It is opt-in via `-tags=e2e`.
+//
+// Isolation contract: HID is the pixy simulator, V4L2 and PTZ readback are
+// stubbed, and the probe dependency is pinned to a non-existent video node, so
+// the MJPEG stream can only ever answer 503 and no physical camera is opened,
+// probed, or driven.
+//
 // PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH may point at a system Chromium, because
 // NixOS cannot run Playwright's downloaded browsers.
 func TestWebUIE2E(t *testing.T) {
@@ -54,15 +61,31 @@ func TestWebUIE2E(t *testing.T) {
 
 	_, withSimulator := withPixySimulator()
 
+	// A path under a temp dir can never name a real camera node: ffmpeg fails
+	// fast on the missing input, yet the stream handler still runs its real
+	// code path because the device string is non-empty.
+	fakeVideoDev := filepath.Join(t.TempDir(), "video0")
+
 	d := newTestDaemon(
 		t,
 		pixy.DesiredIdle,
-		testVideoDev,
+		fakeVideoDev,
 		testHIDDev,
 		withSimulator,
 		withNoopV4L2(),
 		withNoopParsePTZ(),
 	)
+
+	// The default probeDevices scans real sysfs and could adopt the machine's
+	// physical webcam via any re-probe (stream failure, `probe` command,
+	// hotplug uevent); this stub pins every probe result to the fake node.
+	d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
+		return probeResult{
+			VideoDev:  fakeVideoDev,
+			HidrawDev: testHIDDev,
+			Model:     pixy.ModelOriginal,
+		}
+	}
 
 	srv := httptest.NewServer(d.newHTTPServer().Handler)
 	t.Cleanup(srv.Close)
