@@ -169,7 +169,6 @@ var _ = Describe("Web page render under a failing connection", func() {
 				w := &failAfterWriter{budget: offset}
 
 				renderErr := render(w)
-
 				if renderErr == nil {
 					Expect(offset).To(Equal(len(html)))
 
