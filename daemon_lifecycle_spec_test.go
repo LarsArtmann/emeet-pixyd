@@ -125,6 +125,7 @@ func lifecycleLaunch(daemon *Daemon) *lifecycleRunning {
 		runErr := daemon.Run()
 
 		running.returned.Store(true)
+
 		running.done <- runErr
 	}()
 
@@ -244,14 +245,25 @@ func lifecycleStatus(daemon *Daemon) string {
 	return reply
 }
 
+// lifecycleListen binds an ephemeral loopback port.
+func lifecycleListen() net.Listener {
+	GinkgoHelper()
+
+	listener, listenErr := (&net.ListenConfig{}).Listen(
+		GinkgoT().Context(), "tcp", lifecycleEphemeralAddr,
+	)
+	Expect(listenErr).NotTo(HaveOccurred())
+
+	return listener
+}
+
 // lifecycleFreeAddr returns a loopback address whose port was free a moment
 // ago: it listens on an ephemeral port, reads it and closes the listener again
 // so the daemon can bind it.
 func lifecycleFreeAddr() string {
 	GinkgoHelper()
 
-	listener, listenErr := net.Listen("tcp", lifecycleEphemeralAddr)
-	Expect(listenErr).NotTo(HaveOccurred())
+	listener := lifecycleListen()
 
 	addr := listener.Addr().String()
 
@@ -347,6 +359,7 @@ func lifecycleExitHelper(family errorfamily.Family) (int, string) {
 	var stderr bytes.Buffer
 
 	cmd := exec.CommandContext(GinkgoT().Context(), os.Args[0], lifecycleExitHelperArg)
+
 	cmd.Env = append(os.Environ(), lifecycleExitHelperEnv+"="+family.String())
 	cmd.Stderr = &stderr
 
@@ -365,6 +378,7 @@ func lifecycleExitHelper(family errorfamily.Family) (int, string) {
 // once, so the regular suite run never notices it.
 //
 //nolint:paralleltest // child-process helper for the exit-code spec, it must not run in parallel
+//nolint:unparam // the parameter is dictated by the testing framework, the helper reads its input from the environment
 func TestExitHelper(t *testing.T) {
 	family := os.Getenv(lifecycleExitHelperEnv)
 	if family == "" {
@@ -439,8 +453,7 @@ var _ = Describe("Daemon lifecycle", func() {
 		It("marks itself degraded but keeps answering the control socket when the web port is already taken", func() {
 			daemon, _ := lifecycleNewDaemon()
 
-			occupant, occupyErr := net.Listen("tcp", lifecycleEphemeralAddr)
-			Expect(occupyErr).NotTo(HaveOccurred())
+			occupant := lifecycleListen()
 			DeferCleanup(func() { _ = occupant.Close() })
 
 			daemon.config.WebAddr = occupant.Addr().String()
@@ -511,7 +524,8 @@ var _ = Describe("Daemon lifecycle", func() {
 			Expect(returned).To(BeTrue())
 		})
 
-		DescribeTable("prints the error with the is-it-running hint to stderr and exits with the error family's exit code",
+		DescribeTable(
+			"prints the error with the is-it-running hint to stderr and exits with the error family's exit code",
 			func(family errorfamily.Family) {
 				want := lifecycleExitError(family)
 
