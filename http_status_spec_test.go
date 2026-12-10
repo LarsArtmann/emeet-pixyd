@@ -67,7 +67,6 @@ func specEventStream(server *httptest.Server) (*http.Response, <-chan string) {
 	)
 	Expect(requestErr).NotTo(HaveOccurred())
 
-	//nolint:bodyclose // the stream body stays open for the spec; DeferCleanup closes it
 	response, responseErr := server.Client().Do(request)
 	Expect(responseErr).NotTo(HaveOccurred())
 	DeferCleanup(func() { _ = response.Body.Close() })
