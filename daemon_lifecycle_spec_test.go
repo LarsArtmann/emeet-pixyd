@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"sync/atomic"
 	"syscall"
@@ -100,6 +101,12 @@ func lifecycleNewDaemon() (*Daemon, *atomic.Int64) {
 
 // lifecycleLaunch starts the daemon's real Run method in a goroutine and
 // registers the cleanup that stops the daemon should the spec end early.
+//
+// Safety rule: Ginkgo registers its own SIGTERM handler and aborts the whole
+// suite on the first one, so a SIGTERM for the daemon would never be seen by
+// the daemon alone. Unhooking SIGTERM here leaves Run as the only receiver
+// once it registers its handlers (SIGINT stays with Ginkgo); no signal may be
+// sent before the control socket is bound.
 func lifecycleLaunch(daemon *Daemon) *lifecycleRunning {
 	GinkgoHelper()
 
@@ -110,6 +117,8 @@ func lifecycleLaunch(daemon *Daemon) *lifecycleRunning {
 	}
 
 	DeferCleanup(func() { _ = lifecycleStop(running) })
+
+	signal.Reset(syscall.SIGTERM)
 
 	go func() {
 		runErr := daemon.Run()
@@ -376,7 +385,7 @@ var _ = Describe("Daemon lifecycle", func() {
 			runErr := lifecycleAwait(running)
 			Expect(runErr).To(HaveOccurred())
 			Expect(errorfamily.ExitCode(runErr)).NotTo(BeZero())
-			Expect(daemon.config.SocketPath()).NotTo(BeAnExistingFile())
+			Expect(lifecycleSocketBound(daemon)).To(BeFalse())
 			Expect(lifecycleWebRefuses(daemon.config.WebAddr)).To(BeTrue())
 		})
 
