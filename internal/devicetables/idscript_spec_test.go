@@ -120,7 +120,9 @@ var _ = Describe("Device-ID script generation", func() {
 
 			for _, family := range scriptFamilies() {
 				for _, id := range pixy.ProductIDs(family) {
-					Expect(keys).To(ContainElement(scriptKey(id)), "registered product ID %s must have an entry", scriptKey(id))
+					Expect(
+						keys,
+					).To(ContainElement(scriptKey(id)), "registered product ID %s must have an entry", scriptKey(id))
 				}
 			}
 
@@ -303,6 +305,7 @@ func numericKeyHalves(script string) []int {
 	for _, key := range keys {
 		_, productHalf, _ := strings.Cut(key, keySeparator)
 		parsed, parseErr := strconv.ParseInt(productHalf, hexBase, strconv.IntSize)
+
 		if parseErr != nil {
 			continue
 		}
