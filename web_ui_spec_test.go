@@ -116,7 +116,9 @@ var _ = Describe("Web control panel", func() {
 		It("loads the versioned DataStar client, app script and stylesheet", func() {
 			html := renderPage(onlineStatus())
 
-			Expect(html).To(ContainSubstring(`<script type="module" src="/static/datastar.js?v=` + static.Version + `"></script>`))
+			Expect(
+				html,
+			).To(ContainSubstring(`<script type="module" src="/static/datastar.js?v=` + static.Version + `"></script>`))
 			Expect(html).To(ContainSubstring(`<script src="/static/app.js?v=1.2.3"></script>`))
 			Expect(html).To(ContainSubstring(`<link rel="stylesheet" href="/static/style.css?v=1.2.3">`))
 		})
@@ -124,7 +126,9 @@ var _ = Describe("Web control panel", func() {
 		It("keeps the offline connection banner hidden until the stream drops", func() {
 			html := renderPage(onlineStatus())
 
-			Expect(html).To(ContainSubstring(`<div id="offline-banner" class="offline-banner" style="display:none" role="alert">`))
+			Expect(
+				html,
+			).To(ContainSubstring(`<div id="offline-banner" class="offline-banner" style="display:none" role="alert">`))
 		})
 
 		It("omits the degraded banner while the daemon runs healthy", func() {
@@ -156,13 +160,17 @@ var _ = Describe("Web control panel", func() {
 			It("keeps the in-use fallback hidden behind the live feed", func() {
 				html := renderPage(onlineStatus())
 
-				Expect(html).To(ContainSubstring(`<div id="preview-fallback" class="preview-placeholder" style="display:none`))
+				Expect(
+					html,
+				).To(ContainSubstring(`<div id="preview-fallback" class="preview-placeholder" style="display:none`))
 			})
 
 			It("labels the snapshot action Take snapshot", func() {
 				html := renderPage(onlineStatus())
 
-				Expect(html).To(ContainSubstring(`<button class="preview-snapshot" id="snapshot-btn" type="button" aria-label="Take snapshot">`))
+				Expect(
+					html,
+				).To(ContainSubstring(`<button class="preview-snapshot" id="snapshot-btn" type="button" aria-label="Take snapshot">`))
 				Expect(html).To(ContainSubstring(`<span>Snapshot</span>`))
 			})
 		})
@@ -191,7 +199,13 @@ var _ = Describe("Web control panel", func() {
 
 		Context("when the real HTTP stack serves the panel", func() {
 			It("answers the index with the tracking title and the status panel", func() {
-				daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, withNoopTracking(), withNoopAudio())
+				daemon := newSpecDaemon(
+					pixy.DesiredTracking,
+					testVideoDev,
+					testHIDDev,
+					withNoopTracking(),
+					withNoopAudio(),
+				)
 				server := specWebServer(daemon)
 
 				resp := specGet(server, "/")
@@ -218,7 +232,13 @@ var _ = Describe("Web control panel", func() {
 			})
 
 			It("exposes the status panel fragment at /panel", func() {
-				daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, withNoopTracking(), withNoopAudio())
+				daemon := newSpecDaemon(
+					pixy.DesiredTracking,
+					testVideoDev,
+					testHIDDev,
+					withNoopTracking(),
+					withNoopAudio(),
+				)
 				server := specWebServer(daemon)
 
 				resp := specGet(server, "/panel")
@@ -291,7 +311,9 @@ var _ = Describe("Web control panel", func() {
 
 				html := renderPanel(status)
 
-				Expect(html).To(ContainSubstring(`<div class="status-strip"><span class="status-call-dot"></span> In call</div>`))
+				Expect(
+					html,
+				).To(ContainSubstring(`<div class="status-strip"><span class="status-call-dot"></span> In call</div>`))
 			})
 		})
 
@@ -353,7 +375,9 @@ var _ = Describe("Web control panel", func() {
 
 				html := renderPanel(status)
 
-				Expect(html).To(ContainSubstring(`aria-labelledby="gesture-label" role="switch" aria-checked="false" disabled=""`))
+				Expect(
+					html,
+				).To(ContainSubstring(`aria-labelledby="gesture-label" role="switch" aria-checked="false" disabled=""`))
 			})
 
 			It("hides the tracking variants", func() {
@@ -376,7 +400,8 @@ var _ = Describe("Web control panel", func() {
 			Expect(html).To(ContainSubstring(`>Full Body</button>`))
 		})
 
-		DescribeTable("marks the active tracking variant",
+		DescribeTable(
+			"marks the active tracking variant",
 			func(variant pixy.TargetTrackMode, want string) {
 				status := onlineStatus()
 				status.TrackMode = variant.String()
@@ -387,8 +412,16 @@ var _ = Describe("Web control panel", func() {
 			},
 			Entry("none", pixy.TrackNone, `class="segment active" data-on:click="@post('/api/tracking/none')"`),
 			Entry("face", pixy.TrackFace, `class="segment active" data-on:click="@post('/api/tracking/face')"`),
-			Entry("half body", pixy.TrackHalfBody, `class="segment active" data-on:click="@post('/api/tracking/halfbody')"`),
-			Entry("full body", pixy.TrackFullBody, `class="segment active" data-on:click="@post('/api/tracking/fullbody')"`),
+			Entry(
+				"half body",
+				pixy.TrackHalfBody,
+				`class="segment active" data-on:click="@post('/api/tracking/halfbody')"`,
+			),
+			Entry(
+				"full body",
+				pixy.TrackFullBody,
+				`class="segment active" data-on:click="@post('/api/tracking/fullbody')"`,
+			),
 		)
 
 		DescribeTable("marks the active audio mode",
@@ -436,7 +469,9 @@ var _ = Describe("Web control panel", func() {
 
 				html := renderPanel(status)
 
-				Expect(html).To(ContainSubstring(`<span class="toggle-label">Battery</span> <span class="toggle-desc">87% (charging)</span>`))
+				Expect(
+					html,
+				).To(ContainSubstring(`<span class="toggle-label">Battery</span> <span class="toggle-desc">87% (charging)</span>`))
 			})
 		})
 
@@ -495,7 +530,9 @@ var _ = Describe("Web control panel", func() {
 
 				html := renderPanel(status)
 
-				Expect(html).To(ContainSubstring(`aria-labelledby="auto-label" role="switch" aria-checked="true" disabled=""`))
+				Expect(
+					html,
+				).To(ContainSubstring(`aria-labelledby="auto-label" role="switch" aria-checked="true" disabled=""`))
 			})
 
 			It("mutes the position card with a connect hint", func() {
@@ -526,13 +563,17 @@ var _ = Describe("Web control panel", func() {
 			It("seeds the DataStar signals with the current position and speeds", func() {
 				html := renderPanel(onlineStatus())
 
-				Expect(html).To(ContainSubstring(`data-signals="{pan:0,tilt:0,zoom:100,speedPan:0,speedTilt:0,speedZoom:0,presetName:''}"`))
+				Expect(
+					html,
+				).To(ContainSubstring(`data-signals="{pan:0,tilt:0,zoom:100,speedPan:0,speedTilt:0,speedZoom:0,presetName:''}"`))
 			})
 
 			It("aims the PTZ radar at the current position", func() {
 				html := renderPanel(onlineStatus())
 
-				Expect(html).To(ContainSubstring(`class="ptz-radar" style="--pan-x: 50.0%; --pan-y: 50.0%; --zoom-pct: 0.0%"`))
+				Expect(
+					html,
+				).To(ContainSubstring(`class="ptz-radar" style="--pan-x: 50.0%; --pan-y: 50.0%; --zoom-pct: 0.0%"`))
 			})
 
 			It("offers the three motor speed sliders on the zero-to-hundred scale", func() {
@@ -552,7 +593,8 @@ var _ = Describe("Web control panel", func() {
 			})
 		})
 
-		DescribeTable("renders extreme positions without error",
+		DescribeTable(
+			"renders extreme positions without error",
 			func(values pixy.PTZValues, want string) {
 				status := onlineStatus()
 				status.PTZValues = values
@@ -561,10 +603,26 @@ var _ = Describe("Web control panel", func() {
 
 				Expect(html).To(ContainSubstring(want))
 			},
-			Entry("pan at the left limit", pixy.PTZValues{Pan: pixy.PanRange.Min, Zoom: pixy.ZoomDefault}, `--pan-x: 0.0%`),
-			Entry("pan at the right limit", pixy.PTZValues{Pan: pixy.PanRange.Max, Zoom: pixy.ZoomDefault}, `--pan-x: 100.0%`),
-			Entry("tilt at the bottom limit", pixy.PTZValues{Tilt: pixy.TiltRange.Min, Zoom: pixy.ZoomDefault}, `--pan-y: 100.0%`),
-			Entry("tilt at the top limit", pixy.PTZValues{Tilt: pixy.TiltRange.Max, Zoom: pixy.ZoomDefault}, `--pan-y: 0.0%`),
+			Entry(
+				"pan at the left limit",
+				pixy.PTZValues{Pan: pixy.PanRange.Min, Zoom: pixy.ZoomDefault},
+				`--pan-x: 0.0%`,
+			),
+			Entry(
+				"pan at the right limit",
+				pixy.PTZValues{Pan: pixy.PanRange.Max, Zoom: pixy.ZoomDefault},
+				`--pan-x: 100.0%`,
+			),
+			Entry(
+				"tilt at the bottom limit",
+				pixy.PTZValues{Tilt: pixy.TiltRange.Min, Zoom: pixy.ZoomDefault},
+				`--pan-y: 100.0%`,
+			),
+			Entry(
+				"tilt at the top limit",
+				pixy.PTZValues{Tilt: pixy.TiltRange.Max, Zoom: pixy.ZoomDefault},
+				`--pan-y: 0.0%`,
+			),
 			Entry("zoom at the wide limit", pixy.PTZValues{Zoom: pixy.ZoomRange.Min}, `--zoom-pct: 0.0%`),
 			Entry("zoom at the tele limit", pixy.PTZValues{Zoom: pixy.ZoomRange.Max}, `--zoom-pct: 100.0%`),
 		)
@@ -666,7 +724,9 @@ var _ = Describe("Web control panel", func() {
 
 				html := renderPanel(status)
 
-				Expect(html).To(ContainSubstring(`<a class="last-synced update-available" href="https://github.com/LarsArtmann/emeet-pixyd/releases/tag/v1.3.0"`))
+				Expect(
+					html,
+				).To(ContainSubstring(`<a class="last-synced update-available" href="https://github.com/LarsArtmann/emeet-pixyd/releases/tag/v1.3.0"`))
 				Expect(html).To(ContainSubstring(`rel="noopener"`))
 				Expect(html).To(ContainSubstring(`>1.3.0 available</a>`))
 			})
