@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -253,8 +254,13 @@ var _ = Describe("Web control panel", func() {
 		})
 	})
 
-	Describe("status panel", func() {
-		It("omits the error banner while no error is reported", func() {
+Describe("status panel", func() {
+	It("debug dump", func() {
+		dumpErr := os.WriteFile("/tmp/panel-debug.html", []byte(renderPanel(onlineStatus())), 0o600)
+		Expect(dumpErr).NotTo(HaveOccurred())
+	})
+
+	It("omits the error banner while no error is reported", func() {
 			html := renderPanel(onlineStatus())
 
 			Expect(html).NotTo(ContainSubstring("error-banner"))
