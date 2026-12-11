@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -265,14 +266,26 @@ func (d *Daemon) newHTTPServer() *http.Server {
 	}
 }
 
+// Run starts the daemon and blocks until SIGINT or SIGTERM arrives, then returns
+// nil. A control socket that cannot be bound fails startup with its error.
+// Run only wires the process signals; run holds the daemon itself and is what
+// tests drive with a signal channel of their own.
 func (d *Daemon) Run() error {
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	// Every return path releases the forwarding, the bind failure in run included.
+	defer signal.Stop(sigs)
+
+	return d.run(sigs)
+}
+
+// run serves until the event loop returns and releases everything it acquired
+// on the way out.
+func (d *Daemon) run(sigs <-chan os.Signal) error {
 	createErr := os.MkdirAll(d.config.StateDir, pixy.PermissionStateDir)
 	if createErr != nil {
 		slog.Error("failed to create state dir", "error", createErr)
 	}
-
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 
 	// Bind the CLI socket synchronously: a startup bind failure is fatal
 	// (#191a) — READY=1 with a dead command surface hides the failure from
@@ -285,7 +298,22 @@ func (d *Daemon) Run() error {
 		return listenErr
 	}
 
+	// Closing the listener fails the Accept acceptUnixLoop is blocked in, so the
+	// loop returns instead of leaking its goroutine and file descriptor. The
+	// loop's own deferred Close then hits a closed listener and stays quiet.
+	// This defer is registered before the cancel one on purpose: defers run in
+	// reverse, so the context is already done when Accept fails and the loop
+	// leaves through its context check without logging an accept error.
+	defer func() {
+		closeErr := listener.Close()
+		if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			slog.Warn("control socket listener close failed", "error", closeErr)
+		}
+	}()
+
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	go d.acceptUnixLoop(ctx, listener)
 
 	httpSrv := d.startHTTPServer()
