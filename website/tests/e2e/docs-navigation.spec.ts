@@ -196,7 +196,7 @@ test.describe("code copy", () => {
     const block = page.locator("figure").filter({ hasText: "sudo udevadm control" });
     await expect(block).toHaveCount(1);
     const copyButton = block.getByRole("button", { name: "Copy to clipboard" });
-    const expected = ((await copyButton.getAttribute("data-code")) ?? "").replaceAll("", "\n");
+    const expected = ((await copyButton.getAttribute("data-code")) ?? "").replaceAll("\u007f", "\n");
 
     await copyButton.click();
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
