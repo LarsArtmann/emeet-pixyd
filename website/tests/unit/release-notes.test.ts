@@ -78,8 +78,10 @@ if (!pinnedItem) {
 }
 const pinnedDescription = textOf(pinnedItem, "description");
 const rawDescriptions = Array.from(
-  body.matchAll(/<description>([\s\S]*?)<\/description>/gu),
-).map((match) => match[1]);
+  body.matchAll(/<item>([\s\S]*?)<\/item>/gu),
+).map(
+  (match) => /<description>([\s\S]*?)<\/description>/u.exec(match[1])?.[1],
+);
 const markdownLink = MARKDOWN_LINK.exec(pinnedSection.body);
 if (!markdownLink?.groups) {
   throw new Error(`expected a Markdown link in the [${PINNED_VERSION}] section`);
