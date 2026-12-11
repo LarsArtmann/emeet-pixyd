@@ -1,14 +1,7 @@
 import { experimental_AstroContainer } from "astro/container";
 import { Element, Window } from "happy-dom";
-import type { Node } from "happy-dom";
+import type { HTMLElement, Node } from "happy-dom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import CTASection from "../../src/components/CTASection.astro";
-import FaqSection from "../../src/components/FaqSection.astro";
-import FeatureGrid from "../../src/components/FeatureGrid.astro";
-import Icon from "../../src/components/Icon.astro";
-import Newsletter from "../../src/components/Newsletter.astro";
-import SectionHeader from "../../src/components/SectionHeader.astro";
-import TrustStrip from "../../src/components/TrustStrip.astro";
 import { faq } from "../../src/data/faq.ts";
 import { features } from "../../src/data/features.ts";
 import release from "../../src/data/release.json";
@@ -24,6 +17,35 @@ import type { IconName } from "../../src/data/types.ts";
 // its own is bound to no window and throws when it is used directly.
 const dom = new Window({ settings: { disableJavaScriptFileLoading: true } });
 type Component = Parameters<experimental_AstroContainer["renderToString"]>[0];
+
+// Astro 7 ships no module declaration for .astro files, so plain tsc cannot
+// type a static import of one. Vite's typed glob loads the components instead.
+const components = import.meta.glob<Component>(
+  [
+    "../../src/components/CTASection.astro",
+    "../../src/components/FaqSection.astro",
+    "../../src/components/FeatureGrid.astro",
+    "../../src/components/Icon.astro",
+    "../../src/components/Newsletter.astro",
+    "../../src/components/SectionHeader.astro",
+    "../../src/components/TrustStrip.astro",
+  ],
+  { eager: true, import: "default" },
+);
+
+function component(name: string): Component {
+  const found = components[`../../src/components/${name}.astro`];
+  if (!found) throw new Error(`no component called ${name}`);
+  return found;
+}
+
+const CTASection = component("CTASection");
+const FaqSection = component("FaqSection");
+const FeatureGrid = component("FeatureGrid");
+const Icon = component("Icon");
+const Newsletter = component("Newsletter");
+const SectionHeader = component("SectionHeader");
+const TrustStrip = component("TrustStrip");
 
 let container: experimental_AstroContainer;
 
@@ -41,10 +63,12 @@ function parse(html: string): HTMLElement {
 
 /** Server-renders a component and returns the element its markup was parsed into. */
 async function render(
-  component: Component,
+  astroComponent: Component,
   props: Record<string, unknown> = {},
 ): Promise<HTMLElement> {
-  return parse(await container.renderToString(component, { props }));
+  return parse(
+    await container.renderToString(astroComponent, { props }),
+  );
 }
 
 function select(root: Element, selector: string): Element {
@@ -423,12 +447,12 @@ describe("TrustStrip", () => {
 const BUTTONDOWN_ACTION =
   "https://buttondown.email/api/emails/embed-subscribe/larsartmann";
 
-function classesOf(element: Element | null | undefined): string[] {
+function classesOf(element: Element | null): string[] {
   return (element?.getAttribute("class") ?? "").split(/\s+/);
 }
 
-function signupWrapper(root: HTMLElement): Element | undefined {
-  return select(root, "form").parentElement?.parentElement;
+function signupWrapper(root: HTMLElement): Element | null {
+  return select(root, "form").parentElement?.parentElement ?? null;
 }
 
 describe("Newsletter", () => {
