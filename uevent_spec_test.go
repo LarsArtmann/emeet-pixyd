@@ -43,6 +43,7 @@ var errUeventSocketGone = errorfamily.NewInfrastructure("spec.uevent_read", "uev
 // before any frame arrives; every later read goes to the wrapped connection.
 type ueventSource struct {
 	ueventConn
+
 	firstReadErr error
 }
 
