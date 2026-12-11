@@ -248,8 +248,8 @@ var _ = Describe("Web page render under a failing connection", func() {
 
 				w := &failAfterWriter{budget: mid}
 				renderErr := render(w)
-
 				if renderErr != nil {
+					Expect(renderErr).To(MatchError(errClientDisconnected))
 					Expect(w.written).To(Equal(master[:mid]))
 					Expect(w.calls).To(BeNumerically(">", zeroBudget))
 					Expect(w.afterFail).To(Equal(noCallsAfterFailure))
