@@ -67,6 +67,15 @@ func (netlinkUeventListener) Listen(ctx context.Context, ch chan<- struct{}) {
 	listenNetlinkUevents(ctx, ch)
 }
 
+// ueventConn is the read side of a uevent source. The read loop needs nothing
+// but framed reads and a close that unblocks them, which keeps it independent
+// of netlink: unprivileged processes cannot inject kernel uevents, so specs
+// feed frames through an in-memory pipe that satisfies the same interface.
+type ueventConn interface {
+	Read(buf []byte) (int, error)
+	Close() error
+}
+
 // listenNetlinkUevents connects to the kernel netlink socket and forwards
 // relevant device uevents to the provided channel. Returns early if the
 // socket cannot be opened (hotplug disabled).
@@ -89,17 +98,24 @@ func listenNetlinkUevents(ctx context.Context, ch chan<- struct{}) {
 		return
 	}
 
+	forwardUevents(ctx, fd, ch)
+}
+
+// forwardUevents reads uevent frames from conn until ctx is done and signals
+// ch once per relevant frame. It owns conn and closes it once ctx is done:
+// that unblocks a pending read, so cancelling the context alone ends the loop.
+func forwardUevents(ctx context.Context, conn ueventConn, ch chan<- struct{}) {
 	go func() {
 		<-ctx.Done()
 
-		if closeErr := fd.Close(); closeErr != nil {
+		if closeErr := conn.Close(); closeErr != nil {
 			slog.Debug("uevent socket close failed", "err", closeErr)
 		}
 	}()
 
 	buf := make([]byte, ueventBufSize)
 	for {
-		n, readErr := fd.Read(buf)
+		n, readErr := conn.Read(buf)
 		if readErr != nil {
 			if ctx.Err() != nil {
 				return

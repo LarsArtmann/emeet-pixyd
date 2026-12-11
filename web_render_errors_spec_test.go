@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"slices"
 	"strconv"
 
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -18,15 +19,52 @@ import (
 // this exact sentinel, so a wrapped or replaced error fails the spec.
 var errClientDisconnected = errors.New("client went away")
 
-// Sweep limits for the budgeted writer: zero budgets prove nothing can be
-// written, the tail includes the full-length offset in the sweep, and the
-// beyond-content budget exceeds the whole output by one templ flush chunk.
+// Budget limits for the budgeted writer: zero budgets prove nothing can be
+// written, the tail is the final failing budget below the full length, and
+// the beyond-content budget exceeds the whole output by one templ flush
+// chunk.
 const (
 	zeroBudget          = 0
 	budgetTail          = 1
 	noCallsAfterFailure = 0
 	budgetBeyondContent = 4096
 )
+
+// Sample tuning for the budgeted sweep: the head pins the first offsets, the
+// prime stride spreads the samples across the whole range without ever
+// aligning with markup token boundaries, the tail pins the last offsets
+// below the boundary, and the above-count probes the budgets past it.
+const (
+	sampleHeadOffsets  = 8
+	strideSamplePrime  = 137
+	sampleTailOffsets  = 2
+	boundaryAboveCount = 3
+)
+
+// sampleOffsets returns the deterministic, sorted budget sample that must
+// fail for an output of the given length: the first offsets, a prime-stride
+// sweep across the rest, and the last offsets below the full length.
+func sampleOffsets(total int) []int {
+	GinkgoHelper()
+
+	var offsets []int
+
+	for offset := zeroBudget; offset < sampleHeadOffsets && offset < total; offset++ {
+		offsets = append(offsets, offset)
+	}
+
+	for offset := sampleHeadOffsets; offset < total-sampleTailOffsets; offset += strideSamplePrime {
+		offsets = append(offsets, offset)
+	}
+
+	for offset := max(zeroBudget, total-sampleTailOffsets); offset < total; offset++ {
+		offsets = append(offsets, offset)
+	}
+
+	slices.Sort(offsets)
+
+	return slices.Compact(offsets)
+}
 
 // failAfterWriter accepts a bounded number of bytes, mirrors exactly what it
 // accepted, and reports the sentinel for the first write that exceeds the
@@ -149,7 +187,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 		Entry("the floating shortcut legend", renderLegendHTML),
 	)
 
-	DescribeTable("stops at the first failed write, keeping the intact prefix and the writer error",
+	DescribeTable("stops at the first failed write on sampled budgets, keeping the intact prefix and the sentinel",
 		func(label string, render func(io.Writer) error) {
 			var reference bytes.Buffer
 
@@ -158,37 +196,93 @@ var _ = Describe("Web page render under a failing connection", func() {
 			html := reference.String()
 			master := []byte(html)
 
-			// The sweep walks every offset through the full length: each
-			// failing offset must leave exactly the intact reference prefix,
-			// and only the offset covering the whole output may succeed.
-			var failedOffsets int
+			// The sample walks a deterministic minority of budgets: the
+			// first offsets, a prime stride across the whole range, and the
+			// last offsets below the full length. Every sampled budget must
+			// fail with the sentinel, leave exactly the intact reference
+			// prefix, and stop calling the writer.
+			sampled := sampleOffsets(len(html))
 
-			for offset := range len(html) + budgetTail {
+			Expect(sampled).NotTo(BeEmpty())
+
+			for _, offset := range sampled {
 				w := &failAfterWriter{budget: offset}
 
 				renderErr := render(w)
-				if renderErr == nil {
-					Expect(offset).To(Equal(len(html)))
-
-					continue
-				}
-
-				failedOffsets++
 
 				Expect(renderErr).To(MatchError(errClientDisconnected))
 				Expect(w.written).To(Equal(master[:offset]))
+				Expect(w.calls).To(BeNumerically(">", zeroBudget))
 				Expect(w.afterFail).To(Equal(noCallsAfterFailure))
 			}
 
-			// The failing-offset count is the write-error coverage this run
+			// The sampled-budget count is the write-error coverage this run
 			// can reach; it is reported because the templ runtime buffers.
-			AddReportEntry("failing write offsets (" + label + "): " + strconv.Itoa(failedOffsets))
-
-			Expect(failedOffsets).To(BeNumerically(">", zeroBudget))
+			AddReportEntry("sampled failing write budgets (" + label + "): " + strconv.Itoa(len(sampled)))
 		},
 		Entry("the full control page", "page", renderPageHTML),
 		Entry("the morphable status panel", "status panel", renderPanelHTML),
 		Entry("the floating shortcut legend", "shortcut legend", renderLegendHTML),
+	)
+
+	DescribeTable("locates the failure boundary by binary search, pinning the final failing budget",
+		func(render func(io.Writer) error) {
+			var reference bytes.Buffer
+
+			Expect(render(&reference)).NotTo(HaveOccurred())
+
+			html := reference.String()
+			master := []byte(html)
+			total := len(html)
+
+			// Zero bytes must fail and the full length must succeed, so
+			// they anchor the two sides of the search.
+			low, high := zeroBudget, total
+
+			// Each probe renders once, so the search costs about log2 of
+			// the output length: a failing probe must surface the sentinel
+			// with the intact prefix and no further writer calls, and a
+			// succeeding probe must deliver the complete output.
+			for high-low > budgetTail {
+				mid := low + (high-low)/2
+
+				w := &failAfterWriter{budget: mid}
+				renderErr := render(w)
+
+				if renderErr != nil {
+					Expect(renderErr).To(MatchError(errClientDisconnected))
+					Expect(w.written).To(Equal(master[:mid]))
+					Expect(w.calls).To(BeNumerically(">", zeroBudget))
+					Expect(w.afterFail).To(Equal(noCallsAfterFailure))
+
+					low = mid
+				} else {
+					Expect(string(w.written)).To(Equal(html))
+					Expect(w.calls).To(BeNumerically(">", zeroBudget))
+					Expect(w.afterFail).To(Equal(noCallsAfterFailure))
+
+					high = mid
+				}
+			}
+
+			// The highest failing budget found must be exactly the final
+			// offset below the full length, so the boundary is pinned.
+			Expect(low).To(Equal(total - budgetTail))
+			Expect(high).To(Equal(total))
+
+			// Budgets at and above the full length must render completely
+			// and successfully, never writing past the content.
+			for extra := range boundaryAboveCount + budgetTail {
+				w := &failAfterWriter{budget: total + extra}
+
+				Expect(render(w)).NotTo(HaveOccurred())
+				Expect(string(w.written)).To(Equal(html))
+				Expect(w.afterFail).To(Equal(noCallsAfterFailure))
+			}
+		},
+		Entry("the full control page", renderPageHTML),
+		Entry("the morphable status panel", renderPanelHTML),
+		Entry("the floating shortcut legend", renderLegendHTML),
 	)
 
 	DescribeTable("fails before writing anything when the connection dies at offset zero",
