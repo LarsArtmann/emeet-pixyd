@@ -564,7 +564,7 @@ func lifecycleDaemonChild(t *testing.T, stateDir string) {
 // names a state directory it runs a daemon until a signal stops it. Without
 // either it returns at once, so the regular suite run never notices it.
 //
-//nolint:paralleltest,unparam // child-process helper for the exit-code spec, it must not run in parallel
+//nolint:paralleltest // child-process helper for specs that need their own process, it must not run in parallel
 func TestExitHelper(t *testing.T) {
 	family := os.Getenv(lifecycleExitHelperEnv)
 	if family != "" {
