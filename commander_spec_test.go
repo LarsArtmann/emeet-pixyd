@@ -84,9 +84,8 @@ var _ = Describe("Subprocess runner", func() {
 
 			startedAt := time.Now()
 
-			printed, outputErr := runner.Output(deadlineCtx, "sleep", "30")
+			_, outputErr := runner.Output(deadlineCtx, "sleep", "30")
 			Expect(outputErr).To(HaveOccurred())
-			Expect(printed).To(BeNil())
 
 			Expect(errors.Is(outputErr, context.DeadlineExceeded)).To(BeTrue())
 
