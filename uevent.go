@@ -23,22 +23,39 @@ type uevent struct {
 	DevPath string
 }
 
+// parseUevent parses one uevent frame in either shape the daemon observes: a
+// kernel netlink datagram is NUL-separated with a leading action@devpath
+// header ("add@/devices/...<NUL>ACTION=add<NUL>SUBSYSTEM=..."), while a sysfs
+// uevent file is newline-separated KEY=VALUE lines. Both must yield the same
+// uevent, so the separator is normalized before parsing. The header fills
+// only the fields the KEY=VALUE pairs leave empty: the pairs are the
+// authoritative form. The captured-frame cases in uevent_test.go and the
+// corpus fixture under testdata/fuzz/FuzzParseUevent pin the wire bytes.
 func parseUevent(data string) uevent {
 	evt := uevent{}
 
-	for line := range strings.SplitSeq(data, "\n") {
-		key, val, ok := strings.Cut(line, "=")
-		if !ok {
+	for token := range strings.SplitSeq(strings.ReplaceAll(data, "\n", "\x00"), "\x00") {
+		if key, val, ok := strings.Cut(token, "="); ok {
+			switch key {
+			case "ACTION":
+				evt.Action = val
+			case "SUBSYSTEM":
+				evt.Subsys = val
+			case "DEVPATH":
+				evt.DevPath = val
+			}
+
 			continue
 		}
 
-		switch key {
-		case "ACTION":
-			evt.Action = val
-		case "SUBSYSTEM":
-			evt.Subsys = val
-		case "DEVPATH":
-			evt.DevPath = val
+		if action, devpath, ok := strings.Cut(token, "@"); ok {
+			if evt.Action == "" {
+				evt.Action = action
+			}
+
+			if evt.DevPath == "" {
+				evt.DevPath = devpath
+			}
 		}
 	}
 
