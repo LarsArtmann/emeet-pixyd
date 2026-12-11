@@ -51,7 +51,7 @@ func (realCommandRunner) Run(ctx context.Context, name string, args ...string) e
 	// and exec.Cmd.Wait surfaces the kill's *exec.ExitError in place of the
 	// context error, so prefer ctx.Err to keep Transient classification.
 	if ctx.Err() != nil {
-		return ctx.Err() //nolint:wrapcheck // caller wraps with context
+		return ctx.Err()
 	}
 
 	return err //nolint:wrapcheck // caller wraps with context
@@ -66,7 +66,7 @@ func (realCommandRunner) Output(ctx context.Context, name string, args ...string
 
 	// Prefer ctx.Err over the killed process's *exec.ExitError (see Run).
 	if ctx.Err() != nil {
-		return out, ctx.Err() //nolint:wrapcheck // caller wraps with context
+		return out, ctx.Err()
 	}
 
 	return out, err //nolint:wrapcheck // caller wraps with context
