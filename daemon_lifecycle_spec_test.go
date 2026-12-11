@@ -14,6 +14,9 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -52,18 +55,58 @@ const (
 	// lifecycleExitCode and lifecycleExitMessage build the error the exit helper carries.
 	lifecycleExitCode    = "spec.exit"
 	lifecycleExitMessage = "boom"
+	// lifecycleDaemonDirEnv turns the exit helper into a daemon running the real
+	// Run method: the value is the daemon's state directory.
+	lifecycleDaemonDirEnv = "EMEET_PIXYD_SPEC_DAEMON_DIR"
+	// lifecycleDaemonWebEnv is the web address that daemon binds, when given.
+	lifecycleDaemonWebEnv = "EMEET_PIXYD_SPEC_DAEMON_WEB_ADDR"
+	// lifecycleDaemonSinkEnv makes the daemon child keep catching SIGTERM for
+	// the rest of its life, so a repeated SIGTERM that lands after Run released
+	// its own handler cannot end the test binary through the default action.
+	lifecycleDaemonSinkEnv = "EMEET_PIXYD_SPEC_DAEMON_SINK"
+	// lifecycleStateDirPattern prefixes the state directory of a daemon child.
+	// It lives under /tmp because Unix socket paths must stay short.
+	lifecycleStateDirPattern = "pxd-lifecycle-"
+	// lifecycleSinkBuffer lets the daemon child's SIGTERM sink hold one signal.
+	lifecycleSinkBuffer = 1
+	// lifecycleStackBytes is the first size of the buffer holding every goroutine's stack.
+	lifecycleStackBytes = 1 << 20
+	// lifecycleAcceptLoopFrame names the accept loop inside a goroutine's stack.
+	lifecycleAcceptLoopFrame = "(*Daemon).acceptUnixLoop("
+	// lifecycleExitClean is how a child process reports an exit without an error.
+	lifecycleExitClean = "exit status 0"
 )
 
-// lifecycleRunning is a daemon whose real Run method executes in a goroutine.
+// lifecycleRunning is a daemon whose run method, all of Run but the wiring of
+// the process signals, executes in a goroutine.
 type lifecycleRunning struct {
 	daemon *Daemon
-	// done receives Run's result exactly once.
+	// signals stands in for the channel Run forwards the process signals into:
+	// the spec owns it and hands the daemon its signals directly.
+	signals chan os.Signal
+	// done receives run's result exactly once.
 	done chan error
-	// returned is set the moment Run came back, before its result is sent.
-	returned atomic.Bool
-	// stopped is closed once Run's result was collected into runErr.
+	// stopped is closed once the result was collected into runErr.
 	stopped chan struct{}
 	runErr  error
+}
+
+// lifecycleChild is a daemon running the real Run method in a child process,
+// the only place this suite can send a real signal: Ginkgo hooks SIGINT and
+// SIGTERM in the test process and aborts the suite on the first one.
+type lifecycleChild struct {
+	// config locates the daemon's files inside the state directory the spec made.
+	config pixy.Config
+	// cmd is the child test binary running the daemon helper.
+	cmd *exec.Cmd
+	// output collects everything the child wrote.
+	output *bytes.Buffer
+	// done receives the child's Wait result exactly once.
+	done chan error
+	// ended is set once that result was collected into waitErr.
+	ended bool
+	// waitErr is the child's Wait result.
+	waitErr error
 }
 
 // lifecycleReply is one answer of the daemon's web server.
@@ -78,7 +121,7 @@ type lifecycleHealth struct {
 	Version string `json:"version"`
 }
 
-// lifecycleNewDaemon builds a camera-less daemon for the real Run method with
+// lifecycleNewDaemon builds a camera-less daemon for the real run method with
 // every external effect stubbed so no hardware or real device scan is touched:
 // the uevent listener is a no-op because the harness leaves it nil (the event
 // loop would panic in its goroutine) and the device probe reports no device.
@@ -99,43 +142,32 @@ func lifecycleNewDaemon() (*Daemon, *atomic.Int64) {
 	return daemon, probeCalls
 }
 
-// lifecycleLaunch starts the daemon's real Run method in a goroutine and
-// registers the cleanup that stops the daemon should the spec end early.
+// lifecycleLaunch starts the daemon's run method in a goroutine and registers
+// the cleanup that stops the daemon should the spec end early.
 //
-// Safety rule: Ginkgo registers its own SIGTERM handler and aborts the whole
-// suite on the first one, so a SIGTERM for the daemon would never be seen by
-// the daemon alone. Unhooking SIGTERM here leaves Run as the only receiver
-// once it registers its handlers (SIGINT stays with Ginkgo, Ginkgo's SIGTERM
-// handling is not restored); no signal may be sent before the control socket
-// is bound.
+// Safety rule: Ginkgo hooks SIGINT and SIGTERM in this process and aborts the
+// whole suite on the first one, so no spec may send a real one here. The daemon
+// reads its signals from a channel and the spec owns that channel, so the
+// daemon is stopped through lifecycleSignal alone. Real signals go to a child
+// process (lifecycleSpawn).
 func lifecycleLaunch(daemon *Daemon) *lifecycleRunning {
 	GinkgoHelper()
 
 	running := &lifecycleRunning{
 		daemon:  daemon,
+		signals: make(chan os.Signal, lifecycleDoneBuffer),
 		done:    make(chan error, lifecycleDoneBuffer),
 		stopped: make(chan struct{}),
 	}
 
 	DeferCleanup(func() { _ = lifecycleStop(running) })
 
-	signal.Reset(syscall.SIGTERM)
-
-	go func() {
-		runErr := daemon.Run()
-
-		running.returned.Store(true)
-
-		running.done <- runErr
-	}()
+	go func() { running.done <- daemon.run(running.signals) }()
 
 	return running
 }
 
-// lifecycleStart launches the daemon and waits until its control socket is
-// bound. The socket is bound strictly after signal.Notify registered the
-// handlers, so once the socket file exists every signal sent to the test
-// process is caught and can never kill the test binary.
+// lifecycleStart launches the daemon and waits until its control socket is bound.
 func lifecycleStart(daemon *Daemon) *lifecycleRunning {
 	GinkgoHelper()
 
@@ -153,24 +185,23 @@ func lifecycleSocketBound(daemon *Daemon) bool {
 	return statErr == nil
 }
 
-// lifecycleSignal sends a signal to the test process for the running daemon's
-// event loop. It requires the control socket to be bound: signal.Notify
-// registered the handlers strictly before the socket was bound, which is what
-// guarantees the signal is caught instead of killing the test binary.
+// lifecycleSignal hands the running daemon a signal the way the kernel would
+// deliver one into the channel Run forwards.
 func lifecycleSignal(running *lifecycleRunning, sig syscall.Signal) {
 	GinkgoHelper()
 
-	Expect(running.daemon.config.SocketPath()).To(
-		BeAnExistingFile(),
-		"a signal may only be sent once the control socket is bound",
-	)
-
-	killErr := syscall.Kill(syscall.Getpid(), sig)
-	Expect(killErr).NotTo(HaveOccurred())
+	Eventually(func() bool {
+		select {
+		case running.signals <- sig:
+			return true
+		default:
+			return false
+		}
+	}, lifecycleTimeout).Should(BeTrue(), "the daemon did not take the %s signal", sig)
 }
 
-// lifecycleAwait waits until Run has returned and reports its result. Calling
-// it again afterwards replays the collected result.
+// lifecycleAwait waits until the daemon's run method has returned and reports
+// its result. Calling it again afterwards replays the collected result.
 func lifecycleAwait(running *lifecycleRunning) error {
 	GinkgoHelper()
 
@@ -187,16 +218,13 @@ func lifecycleAwait(running *lifecycleRunning) error {
 	running.runErr = runErr
 	close(running.stopped)
 
-	// Run never unregisters its handlers, so the defunct channel is unhooked
-	// again: otherwise it would keep swallowing every later SIGTERM silently.
-	signal.Reset(syscall.SIGTERM)
-
 	return runErr
 }
 
 // lifecycleStop asks the daemon to shut down the way systemd does, with
-// SIGTERM, and reports Run's result. A daemon whose Run already returned is
-// left alone, so the registered cleanup is harmless after a regular stop.
+// SIGTERM, and reports its result. A daemon whose run method already returned
+// is left alone, so the registered cleanup is harmless after a regular stop,
+// and so is one that never bound its socket: it has already failed.
 func lifecycleStop(running *lifecycleRunning) error {
 	GinkgoHelper()
 
@@ -206,9 +234,6 @@ func lifecycleStop(running *lifecycleRunning) error {
 	default:
 	}
 
-	// Safety rule: a signal is only sent while the control socket exists. The
-	// socket is bound strictly after signal.Notify registered the handlers, so
-	// the signal reaches the daemon instead of killing the test binary.
 	if lifecycleSocketBound(running.daemon) {
 		lifecycleSignal(running, syscall.SIGTERM)
 	}
@@ -216,14 +241,15 @@ func lifecycleStop(running *lifecycleRunning) error {
 	return lifecycleAwait(running)
 }
 
-// lifecycleExpectRunning asserts that the daemon's Run has not returned yet.
-func lifecycleExpectRunning(running *lifecycleRunning) {
-	GinkgoHelper()
+// lifecycleDial opens one connection to a control socket the way the CLI does
+// and closes it again, so a poll can tell whether a daemon accepts.
+func lifecycleDial(socketPath string) error {
+	conn, dialErr := (&net.Dialer{}).DialContext(GinkgoT().Context(), "unix", socketPath)
+	if dialErr != nil {
+		return dialErr
+	}
 
-	Expect(running.returned.Load()).To(
-		BeFalse(),
-		"Run returned while the daemon was expected to keep running",
-	)
+	return conn.Close()
 }
 
 // lifecycleStatus polls the control socket until the daemon answers the status
@@ -231,18 +257,118 @@ func lifecycleExpectRunning(running *lifecycleRunning) {
 func lifecycleStatus(daemon *Daemon) string {
 	GinkgoHelper()
 
+	return lifecycleStatusAt(daemon.config.SocketPath())
+}
+
+// lifecycleStatusAt is lifecycleStatus for a socket path, which also reaches a
+// daemon running in a child process.
+func lifecycleStatusAt(socketPath string) string {
+	GinkgoHelper()
+
 	ctx := GinkgoT().Context()
 
 	var reply string
 
 	Eventually(func() error {
-		answer, sendErr := pixy.SendCommand(ctx, daemon.config.SocketPath(), cmdStatus)
+		answer, sendErr := pixy.SendCommand(ctx, socketPath, cmdStatus)
 		reply = answer
 
 		return sendErr
 	}, lifecycleTimeout).Should(Succeed())
 
 	return reply
+}
+
+// lifecycleAcceptLoops counts the goroutines that are currently inside the
+// daemon's accept loop, the goroutine a returning Run used to leave behind.
+func lifecycleAcceptLoops() int {
+	buffer := make([]byte, lifecycleStackBytes)
+
+	for {
+		written := runtime.Stack(buffer, true)
+		if written < len(buffer) {
+			return strings.Count(string(buffer[:written]), lifecycleAcceptLoopFrame)
+		}
+
+		buffer = make([]byte, len(buffer)*2)
+	}
+}
+
+// lifecycleSpawn starts a daemon child with a fresh state directory and waits
+// until its control socket accepts a connection. The extra environment entries
+// configure the helper. The socket accepts only once Run registered the
+// daemon's signal handlers, so every signal sent afterwards is caught. The
+// child is killed when the spec ends before it exited.
+func lifecycleSpawn(extraEnv ...string) *lifecycleChild {
+	GinkgoHelper()
+
+	stateDir, dirErr := os.MkdirTemp("/tmp", lifecycleStateDirPattern)
+	Expect(dirErr).NotTo(HaveOccurred())
+	DeferCleanup(func() { _ = os.RemoveAll(stateDir) })
+
+	cmd := exec.CommandContext(GinkgoT().Context(), os.Args[0], lifecycleExitHelperArg)
+	cmd.Env = slices.Concat(
+		os.Environ(), extraEnv, []string{lifecycleDaemonDirEnv + "=" + stateDir},
+	)
+
+	output := &bytes.Buffer{}
+	cmd.Stdout = io.MultiWriter(output, GinkgoWriter)
+	cmd.Stderr = cmd.Stdout
+	Expect(cmd.Start()).To(Succeed())
+
+	child := &lifecycleChild{
+		config: pixy.Config{StateDir: stateDir},
+		cmd:    cmd,
+		output: output,
+		done:   make(chan error, lifecycleDoneBuffer),
+	}
+
+	go func() { child.done <- cmd.Wait() }()
+
+	DeferCleanup(func() { _ = cmd.Process.Kill() })
+
+	Eventually(func() error {
+		return lifecycleDial(child.config.SocketPath())
+	}, lifecycleTimeout).Should(Succeed())
+
+	return child
+}
+
+// signal sends a real signal to the daemon child.
+func (child *lifecycleChild) signal(sig syscall.Signal) {
+	GinkgoHelper()
+
+	Expect(child.cmd.Process.Signal(sig)).To(Succeed(), "sending %s to the daemon child", sig)
+}
+
+// exitState waits until the daemon child ended and reports how it ended:
+// lifecycleExitClean for a normal exit, "signal: terminated" and alike when a
+// signal ended it.
+func (child *lifecycleChild) exitState() string {
+	GinkgoHelper()
+
+	if !child.ended {
+		Eventually(child.done, lifecycleTimeout).Should(
+			Receive(&child.waitErr),
+			"the daemon child did not end within %s",
+			lifecycleTimeout,
+		)
+		child.ended = true
+
+		// A child ended by a signal cannot report a race it detected on exit.
+		Expect(child.output.String()).NotTo(ContainSubstring("DATA RACE"))
+	}
+
+	return child.cmd.ProcessState.String()
+}
+
+// lifecycleExpectCleanExit asserts that the daemon child exited with code 0
+// and shows everything it wrote otherwise.
+func lifecycleExpectCleanExit(child *lifecycleChild) {
+	GinkgoHelper()
+
+	state := child.exitState()
+	Expect(state).To(Equal(lifecycleExitClean), "daemon output:\n%s", child.output.String())
 }
 
 // lifecycleListen binds an ephemeral loopback port.
@@ -384,19 +510,72 @@ func lifecycleExitHelper(family errorfamily.Family) (int, string) {
 	return exitErr.ExitCode(), stderr.String()
 }
 
-// TestExitHelper is the child-process body of the exit-code specs: when the
-// environment variable names an error family it exits through
-// exitWithDaemonError and never returns; without the variable it returns at
-// once, so the regular suite run never notices it.
+// lifecycleDaemonChild is the daemon mode of the exit helper: it runs a
+// camera-less daemon, built like the in-process lifecycle subject, through the
+// real Run method until a signal stops it. The child's exit code is the
+// verdict, so everything Run gets wrong fails the test: an error from Run, a
+// control socket that outlived it, a web port still accepting connections.
+func lifecycleDaemonChild(t *testing.T, stateDir string) {
+	t.Helper()
+
+	daemon := newTestDaemon(
+		t, pixy.DesiredPrivacy, "", "", withNoopV4L2(), withNoopParsePTZ(), withConfig(stateDir),
+	)
+	daemon.deps.ueventListener = noopUeventListener{}
+	daemon.deps.probeDevices = func([]pixy.USBProductID) probeResult { return probeResult{} }
+
+	webAddr := os.Getenv(lifecycleDaemonWebEnv)
+	if webAddr != "" {
+		daemon.config.WebAddr = webAddr
+	}
+
+	if os.Getenv(lifecycleDaemonSinkEnv) != "" {
+		// Run releases its own SIGTERM handler when it returns, and a second
+		// SIGTERM arriving after that would end the test binary through the
+		// default action. The sink keeps catching it instead.
+		sink := make(chan os.Signal, lifecycleSinkBuffer)
+		signal.Notify(sink, syscall.SIGTERM)
+	}
+
+	runErr := daemon.Run()
+	if runErr != nil {
+		t.Fatalf("Run returned an error: %v", runErr)
+	}
+
+	if _, statErr := os.Stat(daemon.config.SocketPath()); statErr == nil {
+		t.Errorf("the control socket %s still exists after Run returned", daemon.config.SocketPath())
+	}
+
+	if webAddr != "" {
+		conn, dialErr := (&net.Dialer{Timeout: lifecycleDialTimeout}).DialContext(
+			t.Context(), "tcp", webAddr,
+		)
+		if dialErr == nil {
+			_ = conn.Close()
+
+			t.Errorf("the web port %s still accepts connections after Run returned", webAddr)
+		}
+	}
+}
+
+// TestExitHelper is the child-process body of the specs that need a process of
+// their own. When the environment variable names an error family it exits
+// through exitWithDaemonError and never returns; when the environment variable
+// names a state directory it runs a daemon until a signal stops it. Without
+// either it returns at once, so the regular suite run never notices it.
 //
 //nolint:paralleltest,unparam // child-process helper for the exit-code spec, it must not run in parallel
 func TestExitHelper(t *testing.T) {
 	family := os.Getenv(lifecycleExitHelperEnv)
-	if family == "" {
+	if family != "" {
+		exitWithDaemonError(lifecycleExitError(errorfamily.ParseFamily(family)))
+
 		return
 	}
 
-	exitWithDaemonError(lifecycleExitError(errorfamily.ParseFamily(family)))
+	if stateDir := os.Getenv(lifecycleDaemonDirEnv); stateDir != "" {
+		lifecycleDaemonChild(t, stateDir)
+	}
 }
 
 var _ = Describe("Daemon lifecycle", func() {
@@ -478,43 +657,68 @@ var _ = Describe("Daemon lifecycle", func() {
 
 	Context("when it receives SIGHUP", func() {
 		It("writes its state file and keeps running", func() {
-			daemon, _ := lifecycleNewDaemon()
-			running := lifecycleStart(daemon)
+			child := lifecycleSpawn()
 
-			Expect(daemon.config.StateFile()).NotTo(BeAnExistingFile())
+			Expect(child.config.StateFile()).NotTo(BeAnExistingFile())
 
-			lifecycleSignal(running, syscall.SIGHUP)
+			child.signal(syscall.SIGHUP)
 
-			Eventually(daemon.config.StateFile, lifecycleTimeout).Should(BeAnExistingFile())
-			Expect(lifecycleStatus(daemon)).To(HavePrefix("camera=offline "))
-			lifecycleExpectRunning(running)
+			Eventually(child.config.StateFile, lifecycleTimeout).Should(BeAnExistingFile())
+			Expect(lifecycleStatusAt(child.config.SocketPath())).To(HavePrefix("camera=offline "))
 
-			Expect(lifecycleStop(running)).NotTo(HaveOccurred())
+			child.signal(syscall.SIGTERM)
+			lifecycleExpectCleanExit(child)
 		})
 	})
 
 	Context("when it receives SIGTERM", func() {
-		It("returns nil and takes the control socket and the web port down", func() {
-			daemon, _ := lifecycleNewDaemon()
-			daemon.config.WebAddr = lifecycleFreeAddr()
-			running := lifecycleStart(daemon)
-			lifecycleExpectWeb(daemon.config.WebAddr, "/api/status")
+		It("exits with code 0 and has taken its control socket and its web port down", func() {
+			webAddr := lifecycleFreeAddr()
+			child := lifecycleSpawn(lifecycleDaemonWebEnv + "=" + webAddr)
+			lifecycleExpectWeb(webAddr, "/api/status")
 
-			Expect(lifecycleStop(running)).NotTo(HaveOccurred())
+			child.signal(syscall.SIGTERM)
 
-			Expect(daemon.config.SocketPath()).NotTo(BeAnExistingFile())
-			Expect(lifecycleWebRefuses(daemon.config.WebAddr)).To(BeTrue())
+			lifecycleExpectCleanExit(child)
+			Expect(child.config.SocketPath()).NotTo(BeAnExistingFile())
 		})
 
-		It("writes its state file", func() {
+		It("writes its state file and exits with code 0", func() {
+			child := lifecycleSpawn()
+
+			Expect(child.config.StateFile()).NotTo(BeAnExistingFile())
+
+			child.signal(syscall.SIGTERM)
+
+			lifecycleExpectCleanExit(child)
+			Expect(child.config.StateFile()).To(BeAnExistingFile())
+		})
+
+		It("still exits with code 0 when the signal arrives twice", func() {
+			// The daemon child keeps catching SIGTERM after Run returned, so the
+			// repeated signal is judged by what it does to the daemon alone.
+			child := lifecycleSpawn(lifecycleDaemonSinkEnv + "=1")
+
+			child.signal(syscall.SIGTERM)
+			child.signal(syscall.SIGTERM)
+
+			lifecycleExpectCleanExit(child)
+		})
+
+		It("releases its accept loop and its control socket when it returns", func() {
+			acceptLoops := lifecycleAcceptLoops()
+
 			daemon, _ := lifecycleNewDaemon()
 			running := lifecycleStart(daemon)
-
-			Expect(daemon.config.StateFile()).NotTo(BeAnExistingFile())
+			Expect(lifecycleStatus(daemon)).To(HavePrefix("camera=offline "))
 
 			Expect(lifecycleStop(running)).NotTo(HaveOccurred())
 
-			Expect(daemon.config.StateFile()).To(BeAnExistingFile())
+			Eventually(lifecycleAcceptLoops, lifecycleTimeout).Should(
+				BeNumerically("<=", acceptLoops),
+				"an accept loop goroutine outlived the daemon",
+			)
+			Expect(lifecycleDial(daemon.config.SocketPath())).To(HaveOccurred())
 		})
 	})
 
