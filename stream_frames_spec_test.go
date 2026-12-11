@@ -210,7 +210,7 @@ func mjpegCut(frames [][]byte, frameIndex int, segment int) int {
 	case mjpegSegmentBody:
 		cut += len(mjpegPart(frame)) + len(frame)
 	case mjpegSegmentSeparator:
-		cut += len(mjpegPart(frame)) + len(frame) + len(mjpegSeparator)
+		cut += len(mjpegPart(frame)) + len(frame)
 	}
 
 	return cut + mjpegOneByteInto
