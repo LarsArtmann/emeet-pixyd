@@ -238,7 +238,7 @@ func sdNotify(state string) {
 // newHTTPMiddlewareStack already validates, and the stack's inputs (the fixed
 // securityHeadersConfig) are compile-time constants, so a build error here is
 // a programming error that cannot be returned: it panics, never discarded.
-func (d *Daemon) httpMiddlewareStack() *httputil.MiddlewareStack {
+func (d *Daemon) httpMiddlewareStack() *httputil.MiddlewareStack { //nolint:erraudit // deliberate panic: the stack inputs are compile-time constants, a build failure is a programming error that cannot be returned
 	if d.mwStack != nil {
 		return d.mwStack
 	}
