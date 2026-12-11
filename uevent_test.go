@@ -19,7 +19,7 @@ func TestParseUevent(t *testing.T) {
 		want  uevent
 	}{
 		{
-			name:  "video add",
+			name:  "sysfs file shape: video add",
 			input: "ACTION=add\nSUBSYSTEM=video4linux\nDEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0",
 			want: ueventOf(
 				"add",
@@ -28,7 +28,41 @@ func TestParseUevent(t *testing.T) {
 			),
 		},
 		{
-			name:  "hidraw remove",
+			name:  "netlink wire shape: video add",
+			input: "add@/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0\x00ACTION=add\x00DEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0\x00SUBSYSTEM=video4linux\x00MAJOR=81\x00MINOR=0\x00DEVNAME=video0\x00SEQNUM=117976\x00",
+			want: ueventOf(
+				"add",
+				"video4linux",
+				"/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0",
+			),
+		},
+		{
+			name: "captured kernel frame (live probe 2026-12-11)",
+			input: "add@/devices/virtual/mem/null\x00ACTION=add\x00DEVPATH=/devices/virtual/mem/null\x00SUBSYSTEM=mem\x00SYNTH_UUID=0\x00MAJOR=1\x00MINOR=3\x00DEVNAME=null\x00DEVMODE=0666\x00SEQNUM=117975\x00",
+			want:  ueventOf("add", "mem", "/devices/virtual/mem/null"),
+		},
+		{
+			name:  "netlink header only, no KEY=VALUE pairs",
+			input: "remove@/devices/pci0000:00/hidraw/hidraw0\x00",
+			want:  ueventOf("remove", "", "/devices/pci0000:00/hidraw/hidraw0"),
+		},
+		{
+			name:  "netlink garbage without header or pairs",
+			input: "GARBAGE\x00ANOTHER\x00",
+			want:  uevent{},
+		},
+		{
+			name:  "netlink NULs only",
+			input: "\x00\x00\x00",
+			want:  uevent{},
+		},
+		{
+			name:  "mixed separators",
+			input: "bind@/devices/x\nSUBSYSTEM=hidraw\x00",
+			want:  ueventOf("bind", "hidraw", "/devices/x"),
+		},
+		{
+			name:  "sysfs file shape: hidraw remove",
 			input: "ACTION=remove\nSUBSYSTEM=hidraw\nDEVPATH=/devices/pci0000:00/hidraw/hidraw0",
 			want:  ueventOf("remove", "hidraw", "/devices/pci0000:00/hidraw/hidraw0"),
 		},
@@ -41,6 +75,12 @@ func TestParseUevent(t *testing.T) {
 		{
 			name:  "no equals sign",
 			input: "GARBAGE\nANOTHER",
+
+			want: uevent{},
+		},
+		{
+			name:  "header token without an at sign",
+			input: "add/devices/video0\x00",
 
 			want: uevent{},
 		},
