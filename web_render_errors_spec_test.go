@@ -247,6 +247,7 @@ var _ = Describe("Web page render under a failing connection", func() {
 				mid := low + (high-low)/2
 
 				w := &failAfterWriter{budget: mid}
+
 				renderErr := render(w)
 				if renderErr != nil {
 					Expect(renderErr).To(MatchError(errClientDisconnected))
