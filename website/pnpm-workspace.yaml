@@ -19,6 +19,14 @@ minimumReleaseAgeExclude:
   - "@tailwindcss/vite@4.3.5"
   - html-validate@11.19.0 || 11.26.0 || 11.27.0
   - tailwindcss@4.3.5
+  - '@astrojs/internal-helpers@0.14.0'
+  - '@astrojs/markdown-satteri@0.5.0'
+  - '@astrojs/runtime@0.1.4'
+  - '@astrojs/vite-plugin-astro@0.1.5'
+  - '@playwright/test@1.66.0'
+  - astro@7.5.0
+  - playwright-core@1.66.0
+  - playwright@1.66.0
 overrides:
   brace-expansion: 5.0.6
   fast-uri: 3.1.9

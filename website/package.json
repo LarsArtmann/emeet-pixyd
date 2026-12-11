@@ -44,7 +44,7 @@
     "@astrojs/sitemap": "^3.7.7",
     "@astrojs/starlight": "^0.42.10",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.4.14",
+    "astro": "^7.5.0",
     "astro-og-canvas": "^0.13.3",
     "canvaskit-wasm": "0.42.0",
     "tailwindcss": "^4.3.5"
@@ -52,9 +52,9 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "happy-dom": "^21.0.4",
-    "html-validate": "^11.27.0",
+    "html-validate": "^11.28.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   },
