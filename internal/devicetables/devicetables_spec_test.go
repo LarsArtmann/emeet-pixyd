@@ -23,12 +23,6 @@ const (
 	sectionBody = "generated line one\ngenerated line two"
 	// replacementBody is the body the replace specs write into a section.
 	replacementBody = "replaced line one\nreplaced line two"
-	// unpairedMarkersMessage is the distinctive part of the error both section
-	// functions reject a document without one start followed by one end marker with.
-	unpairedMarkersMessage = "needs one start marker line followed by one end marker line"
-	// duplicatedMarkerMessage is the distinctive part of the error a document
-	// with a repeated marker is rejected with.
-	duplicatedMarkerMessage = "appears more than once"
 )
 
 // Comment syntaxes a marker line may use: HTML comments in Markdown files and
@@ -56,6 +50,14 @@ var (
 	markdownEnd   = devicetables.EndMarker(specSection)
 	mdxStart      = mdxMarker(markdownStart)
 	mdxEnd        = mdxMarker(markdownEnd)
+	// unpairedMarkersMessage is the distinctive part of the error both section
+	// functions reject a document without one start followed by one end marker
+	// with. It names the missing tokens, so a stale document shows which
+	// markers it needs.
+	unpairedMarkersMessage = "needs one " + markdownStart + " line followed by one " + markdownEnd + " line"
+	// duplicatedMarkerMessage is the distinctive part of the error a document
+	// with a repeated marker is rejected with.
+	duplicatedMarkerMessage = "appears more than once"
 )
 
 var _ = Describe("Generated device tables", func() {
