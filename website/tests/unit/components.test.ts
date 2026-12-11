@@ -161,7 +161,7 @@ describe("Icon", () => {
     }
   });
 
-  it("puts a custom size on the width and height attributes and keeps the glyph scaled", async () => {
+  it("scales a custom size onto width and height without changing the viewBox", async () => {
     for (const name of iconNames) {
       const svg = await renderIcon(name, { size: 32 });
 
@@ -184,7 +184,7 @@ describe("Icon", () => {
 });
 
 describe("SectionHeader", () => {
-  it("puts the title in a level-2 heading and the subtitle in a paragraph, each exactly once", async () => {
+  it("shows the title in one level-2 heading and the subtitle in one paragraph", async () => {
     const title = "What the daemon takes over";
     const subtitle = "It notices every call and switches the camera for you.";
     const root = await render(SectionHeader, { title, subtitle });
@@ -300,7 +300,7 @@ describe("FaqSection", () => {
     expect(openStates).toEqual(faq.map((_, index) => index === 0));
   });
 
-  it("ships FAQPage JSON-LD that mirrors every question and its answer without backticks", async () => {
+  it("ships FAQPage JSON-LD with every question and answer, minus the backticks", async () => {
     const scripts = selectAll(await render(FaqSection), JSON_LD_SELECTOR);
 
     expect(scripts).toHaveLength(1);
@@ -338,7 +338,7 @@ describe("FaqSection", () => {
     }
   });
 
-  it("renders the inline code of an answer as code elements with the backticks removed", async () => {
+  it("renders the inline code of an answer as code elements without backticks", async () => {
     const answers = selectAll(await render(FaqSection), "details > p");
 
     expect(answers.map((answer) => answer.textContent)).toEqual(
@@ -390,7 +390,7 @@ describe("CTASection", () => {
     ).toEqual(INSTALL_PATH_TITLES.map(() => INSTALL_GUIDE_HREF));
   });
 
-  it("links the amd64 tarball of the latest GitHub release and names the release version", async () => {
+  it("links the amd64 tarball from the latest release and names its version", async () => {
     const root = await render(CTASection);
     const downloads = selectAll(root, "a").filter(
       (link) => link.getAttribute("href") === AMD64_TARBALL_URL,
