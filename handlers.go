@@ -483,7 +483,10 @@ func (s *webServer) handlePresetPull(responseWriter http.ResponseWriter, request
 func serveDatastarJS(responseWriter http.ResponseWriter, _ *http.Request) {
 	responseWriter.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	responseWriter.Header().Set("Cache-Control", staticCacheControl(buildVersion))
-	_, _ = responseWriter.Write(static.Bytes())
+
+	if _, writeErr := responseWriter.Write(static.Bytes()); writeErr != nil {
+		slog.Debug("datastar.js write failed (client likely gone)", "error", writeErr)
+	}
 }
 
 func newWebMux(server *webServer) *http.ServeMux {
