@@ -190,10 +190,11 @@ describe("SectionHeader", () => {
     const root = await render(SectionHeader, { title, subtitle });
     const text = root.textContent ?? "";
 
-    expect(
-      selectAll(root, "h1, h2, h3, h4, h5, h6").map((heading) => heading.textContent),
-    ).toEqual([title]);
-    expect(selectAll(root, "p").map((paragraph) => paragraph.textContent)).toEqual(
+    const headings = selectAll(root, "h1, h2, h3, h4, h5, h6");
+    const paragraphs = selectAll(root, "p");
+
+    expect(headings.map((heading) => heading.textContent)).toEqual([title]);
+    expect(paragraphs.map((paragraph) => paragraph.textContent)).toEqual(
       [subtitle],
     );
     expect(occurrences(text, title)).toBe(1);
