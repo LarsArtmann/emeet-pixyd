@@ -60,7 +60,7 @@ var _ = Describe("Subprocess runner", func() {
 	})
 
 	Context("when the caller deadline expires while the command runs", func() {
-		It("kills the subprocess and returns well before its runtime ends", func() {
+		It("kills the subprocess, reports the deadline, and returns well before its runtime ends", func() {
 			runner := realCommandRunner{}
 
 			deadlineCtx, cancelDeadline := context.WithTimeout(GinkgoT().Context(), runnerDeadlineSpecsTimeout)
@@ -71,8 +71,24 @@ var _ = Describe("Subprocess runner", func() {
 			runErr := runner.Run(deadlineCtx, "sleep", "30")
 			Expect(runErr).To(HaveOccurred())
 
-			var exitErr *exec.ExitError
-			Expect(errors.As(runErr, &exitErr)).To(BeTrue())
+			Expect(errors.Is(runErr, context.DeadlineExceeded)).To(BeTrue())
+
+			Expect(time.Since(startedAt)).To(BeNumerically("<", runnerDeadlineWaitBound))
+		})
+
+		It("reports the deadline for Output the same way", func() {
+			runner := realCommandRunner{}
+
+			deadlineCtx, cancelDeadline := context.WithTimeout(GinkgoT().Context(), runnerDeadlineSpecsTimeout)
+			DeferCleanup(cancelDeadline)
+
+			startedAt := time.Now()
+
+			printed, outputErr := runner.Output(deadlineCtx, "sleep", "30")
+			Expect(outputErr).To(HaveOccurred())
+			Expect(printed).To(BeNil())
+
+			Expect(errors.Is(outputErr, context.DeadlineExceeded)).To(BeTrue())
 
 			Expect(time.Since(startedAt)).To(BeNumerically("<", runnerDeadlineWaitBound))
 		})
