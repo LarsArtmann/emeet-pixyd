@@ -13,8 +13,11 @@ import (
 // bounded, so a wedged v4l2-ctl/wpctl/notify-send/ffmpeg can never hold
 // v4l2Mu, hidMu, or the stream semaphore until the systemd watchdog kills the
 // daemon. HID I/O carries its own 500ms deadline (hid.go). When a deadline
-// fires the commander kills the subprocess and the resulting
-// context.DeadlineExceeded classifies as Transient (stdlib registry entry).
+// fires the commander kills the subprocess, and Run/Output report the
+// context's own error rather than the kill's *exec.ExitError, because
+// exec.Cmd.Wait prefers the process error and would otherwise discard the
+// deadline; context.DeadlineExceeded must classify as Transient (stdlib
+// registry entry).
 const (
 	v4l2CommandTimeout      = 5 * time.Second
 	wpctlCommandTimeout     = 5 * time.Second
@@ -44,6 +47,13 @@ func (realCommandRunner) Run(ctx context.Context, name string, args ...string) e
 
 	logSubprocess(name, args, time.Since(start), err)
 
+	// If the context ended, the deadline or cancellation killed the subprocess
+	// and exec.Cmd.Wait surfaces the kill's *exec.ExitError in place of the
+	// context error, so prefer ctx.Err to keep Transient classification.
+	if ctx.Err() != nil {
+		return ctx.Err() //nolint:wrapcheck // caller wraps with context
+	}
+
 	return err //nolint:wrapcheck // caller wraps with context
 }
 
@@ -53,6 +63,11 @@ func (realCommandRunner) Output(ctx context.Context, name string, args ...string
 	out, err := exec.CommandContext(ctx, name, args...).Output()
 
 	logSubprocess(name, args, time.Since(start), err)
+
+	// Prefer ctx.Err over the killed process's *exec.ExitError (see Run).
+	if ctx.Err() != nil {
+		return out, ctx.Err() //nolint:wrapcheck // caller wraps with context
+	}
 
 	return out, err //nolint:wrapcheck // caller wraps with context
 }
