@@ -75,9 +75,11 @@ const acceptRetryDelay = 100 * time.Millisecond
 // its own; hitting the ceiling marks the daemon degraded instead (#191b)
 // and one healthy accept clears the mark again.
 func (d *Daemon) acceptUnixLoop(ctx context.Context, listener net.Listener) {
+	// Run closes the listener first when the daemon shuts down, so the second
+	// Close here reports net.ErrClosed, which is the normal case, not an error.
 	defer func() {
 		closeErr := listener.Close()
-		if closeErr != nil {
+		if closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
 			slog.Debug("listener close error", "error", closeErr)
 		}
 	}()
