@@ -186,8 +186,11 @@ func mjpegInput(frames [][]byte) []byte {
 // mjpegFlushOffsets returns, for each frame, how many stream bytes a viewer has
 // received once that frame's part is complete: the pump must flush exactly there.
 func mjpegFlushOffsets(frames [][]byte) []int {
-	var offsets []int
+	if len(frames) == 0 {
+		return nil
+	}
 
+	offsets := make([]int, 0, len(frames))
 	received := 0
 
 	for _, frame := range frames {
@@ -352,8 +355,11 @@ func expectConsumed(source *bytes.Reader, reader *bufio.Reader, want int) {
 	Expect(int(source.Size()) - source.Len() - reader.Buffered()).To(Equal(want))
 }
 
-// ffmpegStandIn is a benign stand-in for the ffmpeg process a stream owns: it
-// runs with the stdout and stderr pipes the stream handler gives ffmpeg.
+// ffmpegStandIn is a benign stand-in for the ffmpeg process a stream owns. It is
+// built the way the stream handler builds ffmpeg: bound to the context of the
+// request, with a stdout and a stderr pipe. A command bound to a context reports
+// its shutdown through a channel that only one Wait can take, so a stand-in
+// built any other way would shut down differently from the real process.
 type ffmpegStandIn struct {
 	cmd    *exec.Cmd
 	stdout io.ReadCloser
@@ -364,7 +370,7 @@ type ffmpegStandIn struct {
 func startStandIn(name string, args ...string) *ffmpegStandIn {
 	GinkgoHelper()
 
-	cmd := exec.Command(name, args...)
+	cmd := exec.CommandContext(GinkgoT().Context(), name, args...)
 
 	stdout, err := cmd.StdoutPipe()
 	Expect(err).NotTo(HaveOccurred())
@@ -417,7 +423,10 @@ func shutDown(cmd *exec.Cmd) time.Duration {
 		cleanupFFmpeg(cmd)
 	}()
 
-	Eventually(returned, ffmpegShutdownTimeout+shutdownHangSlack).Should(BeClosed())
+	Eventually(returned, ffmpegShutdownTimeout+shutdownHangSlack).Should(
+		BeClosed(),
+		"cleanupFFmpeg must return once it killed and reaped the process",
+	)
 
 	return time.Since(startedAt)
 }
@@ -468,7 +477,9 @@ var _ = Describe("MJPEG frame pump", func() {
 			Expect(snapshot.Header.Get("Content-Type")).To(Equal(mjpegContentType))
 			Expect(snapshot.Body).To(Equal(string(frames[len(frames)-1])))
 		})
+	})
 
+	Context("when the source writes garbage around its frames", func() {
 		DescribeTable("skips the garbage ahead of the first start marker",
 			func(garbage []byte) {
 				frames := specJPEGFrames(mjpegFrameCount)
@@ -547,7 +558,7 @@ var _ = Describe("MJPEG frame pump", func() {
 	})
 
 	Context("when the viewer's request is cancelled", func() {
-		It("writes nothing when the request is already cancelled", func() {
+		It("writes nothing if the request was cancelled up front", func() {
 			frames := specJPEGFrames(mjpegFrameCount)
 			source := bytes.NewReader(mjpegInput(frames))
 			pump := newFramePump(source, &streamViewer{})
@@ -560,7 +571,7 @@ var _ = Describe("MJPEG frame pump", func() {
 			expectConsumed(source, pump.reader, noBytes)
 		})
 
-		It("stops after the first frame, whose flush cancels the request", func() {
+		It("stops after the first frame when its flush cancels the request", func() {
 			frames := specJPEGFrames(mjpegFrameCount)
 			source := bytes.NewReader(mjpegInput(frames))
 			ctx, cancel := context.WithCancel(GinkgoT().Context())
