@@ -41,10 +41,10 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/sitemap": "^3.7.8",
     "@astrojs/starlight": "^0.42.10",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.5.0",
+    "astro": "^7.5.1",
     "astro-og-canvas": "^0.13.3",
     "canvaskit-wasm": "0.42.0",
     "tailwindcss": "^4.3.5"
