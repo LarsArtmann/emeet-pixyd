@@ -33,6 +33,14 @@ const (
 	ueventBlockDevpath = "/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/host3/target3:0:0/3:0:0:0/block/sdb"
 )
 
+// capturedKernelUeventFrame is a uevent datagram captured live from a
+// NETLINK_KOBJECT_UEVENT socket (group 1) on 2026-12-11, triggered by writing
+// to /sys/class/mem/null/uevent. It pins the real wire format: NUL-separated
+// fields with a leading action@devpath header, which the parser must
+// understand — the newline-splitting parser that predates it never produced
+// a non-empty uevent from frames like this one.
+const capturedKernelUeventFrame = "add@/devices/virtual/mem/null\x00ACTION=add\x00DEVPATH=/devices/virtual/mem/null\x00SUBSYSTEM=mem\x00SYNTH_UUID=0\x00MAJOR=1\x00MINOR=3\x00DEVNAME=null\x00DEVMODE=0666\x00SEQNUM=117975\x00"
+
 // errUeventSocketGone stands in for a read error the listener must not treat
 // as retryable, the way a socket that is gone for good reports itself. It
 // carries its family at construction, so its log level never depends on which
@@ -175,17 +183,20 @@ func (capture *ueventLogCapture) retriedReadErrorLevels() []slog.Level {
 	return levels
 }
 
-// ueventFrame renders a frame in the newline-separated shape the listener
-// parses: the action@devpath header, then one KEY=VALUE line per property.
+// ueventFrame renders a frame in the kernel netlink wire shape: NUL-separated
+// fields, a leading action@devpath header, one KEY=VALUE field per property,
+// and a trailing NUL — the shape captured live from the socket on 2026-12-11.
+// The sysfs newline shape is a tolerated input, covered by the header-less
+// table entries and TestParseUevent.
 func ueventFrame(action, subsystem, devpath string, props ...string) string {
-	lines := append([]string{
+	fields := append([]string{
 		action + "@" + devpath,
 		"ACTION=" + action,
 		"DEVPATH=" + devpath,
 		"SUBSYSTEM=" + subsystem,
 	}, props...)
 
-	return strings.Join(lines, "\n") + "\n"
+	return strings.Join(fields, "\x00") + "\x00"
 }
 
 // daemonSignals returns the signal channel the daemon hands the listener. It
@@ -356,9 +367,19 @@ var _ = Describe("Hotplug listener", func() {
 				true,
 			),
 			Entry(
-				"a hidraw remove without the action@devpath header",
+				"a hidraw remove in the sysfs newline shape, without the header",
 				"ACTION=remove\nSUBSYSTEM=hidraw\nDEVPATH="+ueventHidrawDevpath+"\n",
 				true,
+			),
+			Entry(
+				"a wire frame whose header carries the action without an ACTION pair",
+				"add@"+ueventHidrawDevpath+"\x00SUBSYSTEM=hidraw\x00DEVPATH="+ueventHidrawDevpath+"\x00",
+				true,
+			),
+			Entry(
+				"the exact frame captured from the kernel socket (mem subsystem)",
+				capturedKernelUeventFrame,
+				false,
 			),
 			Entry(
 				"a change on video4linux",
@@ -376,12 +397,12 @@ var _ = Describe("Hotplug listener", func() {
 				false,
 			),
 			Entry(
-				"a frame without an ACTION line",
+				"a frame without an ACTION pair or a header",
 				"SUBSYSTEM=video4linux\nDEVPATH="+ueventVideoDevpath+"\n",
 				false,
 			),
 			Entry("an empty frame", "", false),
-			Entry("garbage without an equals sign", "GARBAGE\nANOTHER", false),
+			Entry("garbage without an equals sign", "GARBAGE\x00ANOTHER\x00", false),
 		)
 
 		It("keeps the next relevant frame when an irrelevant one comes first", func() {
