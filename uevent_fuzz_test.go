@@ -40,6 +40,12 @@ func FuzzParseUevent(f *testing.F) {
 		"HID_ID=::",
 		"\n\n\n",
 		"garbage",
+		// Kernel netlink datagram shapes (NUL-separated, action@devpath
+		// header): the frame captured live from a NETLINK_KOBJECT_UEVENT
+		// socket on 2026-12-11 and a PIXY video-node add in the same shape.
+		capturedKernelUeventFrame,
+		"add@/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0\x00ACTION=add\x00DEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0\x00SUBSYSTEM=video4linux\x00PRODUCT=328f/11c0/100\x00SEQNUM=117976\x00",
+		"\x00\x00\x00",
 	}
 
 	for _, seed := range seeds {
