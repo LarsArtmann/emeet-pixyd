@@ -327,7 +327,13 @@ var _ = Describe("Hotplug listener", func() {
 			),
 			Entry(
 				"a hidraw add",
-				ueventFrame(ueventAdd, "hidraw", ueventHidrawDevpath, "HID_ID=0003:0000328F:000000C0", "HID_NAME=EMEET Pixy"),
+				ueventFrame(
+					ueventAdd,
+					"hidraw",
+					ueventHidrawDevpath,
+					"HID_ID=0003:0000328F:000000C0",
+					"HID_NAME=EMEET Pixy",
+				),
 				true,
 			),
 			Entry(
