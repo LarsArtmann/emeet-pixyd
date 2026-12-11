@@ -37,7 +37,7 @@ func TestParseUevent(t *testing.T) {
 			),
 		},
 		{
-			name: "captured kernel frame (live probe 2026-12-11)",
+			name:  "captured kernel frame (live probe 2026-12-11)",
 			input: "add@/devices/virtual/mem/null\x00ACTION=add\x00DEVPATH=/devices/virtual/mem/null\x00SUBSYSTEM=mem\x00SYNTH_UUID=0\x00MAJOR=1\x00MINOR=3\x00DEVNAME=null\x00DEVMODE=0666\x00SEQNUM=117975\x00",
 			want:  ueventOf("add", "mem", "/devices/virtual/mem/null"),
 		},
