@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -40,11 +41,13 @@ var errUeventSocketGone = errorfamily.NewInfrastructure("spec.uevent_read", "uev
 
 // ueventSource is the kernel side of a spec's pipe. When firstReadErr is set
 // its very first read fails with it, the way a real socket reports an error
-// before any frame arrives; every later read goes to the wrapped connection.
+// before any frame arrives; every later read goes to the wrapped connection
+// and is counted in reads.
 type ueventSource struct {
 	ueventConn
 
 	firstReadErr error
+	reads        atomic.Int64
 }
 
 // ueventLog is one record the listener wrote, reduced to what specs assert.
@@ -67,23 +70,27 @@ type ueventLogCapture struct {
 // relevant frame arrives on signals, and done is closed once the loop returned.
 type ueventLoop struct {
 	feed    net.Conn
+	source  *ueventSource
 	logs    *ueventLogCapture
 	signals chan struct{}
 	done    chan struct{}
 	cancel  context.CancelFunc
+	written int64
 }
 
 // Read fails once with the injected error, if any, and otherwise reads the
-// wrapped connection.
+// wrapped connection, counting the attempt.
 func (source *ueventSource) Read(buf []byte) (int, error) {
-	if source.firstReadErr == nil {
-		return source.ueventConn.Read(buf)
+	if source.firstReadErr != nil {
+		err := source.firstReadErr
+		source.firstReadErr = nil
+
+		return 0, err
 	}
 
-	err := source.firstReadErr
-	source.firstReadErr = nil
+	source.reads.Add(1)
 
-	return 0, err
+	return source.ueventConn.Read(buf)
 }
 
 // Enabled lets debug records through: the listener reports forwarded frames
@@ -228,15 +235,16 @@ func runUeventLoop(firstReadErr error, signals chan struct{}) *ueventLoop {
 
 	ctx, cancel := context.WithCancel(GinkgoT().Context())
 
+	source := &ueventSource{ueventConn: kernelEnd, firstReadErr: firstReadErr}
+
 	loop := &ueventLoop{
 		feed:    feed,
+		source:  source,
 		logs:    captureUeventLogs(),
 		signals: signals,
 		done:    make(chan struct{}),
 		cancel:  cancel,
 	}
-
-	source := &ueventSource{ueventConn: kernelEnd, firstReadErr: firstReadErr}
 
 	go func() {
 		defer close(loop.done)
@@ -261,11 +269,23 @@ func (loop *ueventLoop) write(frame string) {
 
 	_, err := loop.feed.Write([]byte(frame))
 	Expect(err).NotTo(HaveOccurred())
+
+	loop.written++
 }
 
-// takeSignal waits for the loop to signal once. A spec must take every signal
-// it expects before stopping the loop: a cancelled loop drops the signals it
-// has not delivered yet.
+// settled waits until the loop has processed every frame written so far and
+// reads again. The pipe is synchronous, so the loop has made one counted read
+// attempt per frame and is now parked in the next one; whatever it did with
+// those frames, signalling included, has happened by then. A spec must settle
+// the loop before stopping it to prove that a frame did not signal: a
+// cancelled loop may drop a signal, which would hide the difference.
+func (loop *ueventLoop) settled() {
+	GinkgoHelper()
+
+	Eventually(loop.source.reads.Load, ueventSpecTimeout).Should(Equal(loop.written + 1))
+}
+
+// takeSignal takes one signal the settled loop queued.
 func (loop *ueventLoop) takeSignal() {
 	GinkgoHelper()
 
@@ -304,14 +324,12 @@ var _ = Describe("Hotplug listener", func() {
 				loop := startUeventLoop(daemonSignals())
 
 				loop.write(frame)
+				loop.settled()
 
 				if wantSignal {
 					loop.takeSignal()
 				}
 
-				// Stopped, the loop cannot signal anymore: an ignored frame
-				// leaves nothing behind, a forwarded one exactly the signal
-				// taken above.
 				loop.stop()
 
 				Expect(loop.untakenSignals()).To(BeZero())
@@ -371,6 +389,7 @@ var _ = Describe("Hotplug listener", func() {
 
 			loop.write(ueventFrame(ueventAdd, "usb", ueventUsbDevpath))
 			loop.write(ueventFrame(ueventRemove, "video4linux", ueventVideoDevpath))
+			loop.settled()
 
 			loop.takeSignal()
 			loop.stop()
@@ -390,6 +409,8 @@ var _ = Describe("Hotplug listener", func() {
 			for _, frame := range frames {
 				loop.write(ueventFrame(frame.Action, frame.Subsys, frame.DevPath))
 			}
+
+			loop.settled()
 
 			for range frames {
 				loop.takeSignal()
@@ -411,6 +432,7 @@ var _ = Describe("Hotplug listener", func() {
 				loop := startUeventLoopFailing(readErr, daemonSignals())
 
 				loop.write(ueventFrame(ueventAdd, "video4linux", ueventVideoDevpath))
+				loop.settled()
 
 				loop.takeSignal()
 				loop.stop()
@@ -435,6 +457,7 @@ var _ = Describe("Hotplug listener", func() {
 		It("returns once its context is cancelled", func() {
 			loop := startUeventLoop(daemonSignals())
 
+			loop.settled()
 			loop.stop()
 
 			Expect(loop.untakenSignals()).To(BeZero())
@@ -443,12 +466,14 @@ var _ = Describe("Hotplug listener", func() {
 		It("returns even while it waits for the daemon to take a signal", func() {
 			loop := startUeventLoop(make(chan struct{}))
 
-			loop.write(ueventFrame(ueventAdd, "video4linux", ueventVideoDevpath))
+			frame := uevent{Action: ueventAdd, Subsys: "video4linux", DevPath: ueventVideoDevpath}
 
-			// Nobody takes the signal, so the loop is parked in its send.
+			loop.write(ueventFrame(frame.Action, frame.Subsys, frame.DevPath))
 			loop.stop()
 
-			Expect(loop.untakenSignals()).To(BeZero())
+			// The frame reached the send and nobody receives, so only the
+			// cancel branch of the send can have ended the loop.
+			Expect(loop.logs.forwarded()).To(Equal([]uevent{frame}))
 		})
 
 		It("lets the production listener return on cancellation", func() {
