@@ -255,14 +255,14 @@ func findSection(lines []string, name string) (int, int, error) {
 		case strings.Contains(line, startToken):
 			if start != -1 {
 				return 0, 0, errorfamily.NewRejection("devicetables.marker_duplicate",
-					"start marker of section "+name+" appears more than once")
+					"start marker "+startToken+" of section "+name+" appears more than once")
 			}
 
 			start = i
 		case strings.Contains(line, endToken):
 			if end != -1 {
 				return 0, 0, errorfamily.NewRejection("devicetables.marker_duplicate",
-					"end marker of section "+name+" appears more than once")
+					"end marker "+endToken+" of section "+name+" appears more than once")
 			}
 
 			end = i
@@ -271,7 +271,7 @@ func findSection(lines []string, name string) (int, int, error) {
 
 	if start == -1 || end == -1 || end < start {
 		return 0, 0, errorfamily.NewRejection("devicetables.marker_missing",
-			"section "+name+" needs one start marker line followed by one end marker line")
+			"section "+name+" needs one "+startToken+" line followed by one "+endToken+" line")
 	}
 
 	return start, end, nil
