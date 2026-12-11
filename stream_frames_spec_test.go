@@ -200,17 +200,14 @@ func mjpegFlushOffsets(frames [][]byte) []int {
 
 // mjpegCut returns the stream offset one byte into the given stretch of the
 // given frame's part: a connection that breaks there fails exactly that write.
+// The separator counts as the stretch after the frame, so a cut there lands
+// on the first of its two bytes.
 func mjpegCut(frames [][]byte, frameIndex int, segment int) int {
 	frame := frames[frameIndex]
-	cut := len(mjpegStream(frames[:frameIndex]))
+	cut := len(mjpegStream(frames[:frameIndex])) + len(mjpegPart(frame))
 
-	switch segment {
-	case mjpegSegmentHeader:
-		cut += len(mjpegPart(frame))
-	case mjpegSegmentBody:
-		cut += len(mjpegPart(frame)) + len(frame)
-	case mjpegSegmentSeparator:
-		cut += len(mjpegPart(frame)) + len(frame)
+	if segment != mjpegSegmentHeader {
+		cut += len(frame)
 	}
 
 	return cut + mjpegOneByteInto
