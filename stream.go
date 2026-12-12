@@ -21,6 +21,7 @@ import (
 const (
 	ffmpegBin             = "ffmpeg"
 	ffmpegShutdownTimeout = 2 * time.Second
+	ffmpegKillGrace       = 5 * time.Second
 	streamBufSize         = 64 * 1024
 )
 
@@ -99,16 +100,19 @@ func cleanupFFmpeg(cmd *exec.Cmd) {
 	case waitErr := <-done:
 		if waitErr != nil {
 			slog.Debug("ffmpeg exited nonzero", "err", waitErr)
-
-			return
 		}
 	case <-time.After(ffmpegShutdownTimeout):
 		if killErr := cmd.Process.Kill(); killErr != nil {
 			slog.Warn("ffmpeg kill after shutdown timeout failed", "pid", cmd.Process.Pid, "err", killErr)
 		}
 
-		if waitErr := cmd.Wait(); waitErr != nil {
-			slog.Debug("ffmpeg wait after kill failed", "err", waitErr)
+		select {
+		case waitErr := <-done:
+			if waitErr != nil {
+				slog.Debug("ffmpeg wait after kill failed", "err", waitErr)
+			}
+		case <-time.After(ffmpegKillGrace):
+			slog.Warn("ffmpeg did not exit after kill; abandoning its reaper", "pid", cmd.Process.Pid)
 		}
 	}
 }

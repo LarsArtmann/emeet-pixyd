@@ -245,7 +245,7 @@ func (d *Daemon) httpMiddlewareStack() *httputil.MiddlewareStack {
 
 	stack, err := newHTTPMiddlewareStack(slog.Default())
 	if err != nil {
-		panic(err) //nolint:erraudit // deliberate: the stack inputs are compile-time constants, a build failure is a programming error that cannot be returned
+		panic(err) //nolint:erraudit // deliberate, see doc comment: a programming error, cannot be returned
 	}
 
 	return stack
