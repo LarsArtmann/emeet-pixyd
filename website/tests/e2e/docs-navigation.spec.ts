@@ -45,9 +45,8 @@ test.describe("docs sidebar", () => {
     await docsSidebar(page).getByRole("link", { name: "Quick Start" }).click();
     await expect(page).toHaveURL(/\/getting-started\/quick-start\/$/);
 
-    const sidebar = docsSidebar(page);
-    await expect(sidebar).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Quick Start" })).toHaveAttribute("aria-current", "page");
+    await expect(docsSidebar(page).getByRole("link", { name: "Quick Start" })).toHaveAttribute("aria-current", "page");
+    await expect(docsSidebar(page).getByRole("link", { name: "Installation" })).not.toHaveAttribute("aria-current", /.*/);
   });
 
   test("a collapsible sidebar group expands and collapses from the keyboard", async ({ page }) => {
@@ -160,7 +159,7 @@ test.describe("search", () => {
     await expect(input).toBeVisible();
     // "authelia" appears on exactly one docs page.
     await input.fill("authelia");
-    const result = dialog.getByRole("link", { name: "Monitoring & Health", exact: true });
+    const result = dialog.getByRole("link", { name: "Monitoring & Health Checks", exact: true });
     await expect(result).toBeVisible();
 
     await result.click();
@@ -192,6 +191,7 @@ test.describe("code copy", () => {
 
   test("the copy button puts the shown code on the clipboard and reports the copied state", async ({ page }) => {
     await page.goto(INSTALLATION);
+    await page.getByRole("tab", { name: "Other distributions" }).click();
 
     const block = page.locator("figure").filter({ hasText: "sudo udevadm control" });
     await expect(block).toHaveCount(1);
