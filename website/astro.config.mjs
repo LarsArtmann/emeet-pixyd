@@ -28,6 +28,22 @@ function readBuildInfo() {
 
 const buildInfo = readBuildInfo();
 
+// Both typefaces ship as local @fontsource packages, so the build resolves
+// them from the lockfile instead of fetching woff2 files from a CDN at build
+// time (a CDN hiccup failed CI with CannotFetchFontFile).
+const latinUnicodeRange =
+  "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
+
+function localVariants(packageName, weights) {
+  const family = packageName.replace("@fontsource/", "");
+  return weights.map((weight) => ({
+    weight,
+    style: "normal",
+    unicodeRange: [latinUnicodeRange],
+    src: [`${packageName}/files/${family}-latin-${weight}-normal.woff2`],
+  }));
+}
+
 export default defineConfig({
   site: "https://emeet-pixyd.lars.software",
 
@@ -51,22 +67,22 @@ export default defineConfig({
 
   fonts: [
     {
-      provider: fontProviders.google(),
+      provider: fontProviders.local(),
       name: "Space Grotesk",
       cssVariable: "--font-space-grotesk",
-      weights: [300, 400, 500, 600, 700],
-      styles: ["normal"],
-      subsets: ["latin"],
       fallbacks: ["sans-serif"],
+      options: {
+        variants: localVariants("@fontsource/space-grotesk", [300, 400, 500, 600, 700]),
+      },
     },
     {
-      provider: fontProviders.fontsource(),
+      provider: fontProviders.local(),
       name: "JetBrains Mono",
       cssVariable: "--font-jetbrains-mono",
-      weights: [400, 500, 600, 700],
-      styles: ["normal"],
-      subsets: ["latin"],
       fallbacks: ["monospace"],
+      options: {
+        variants: localVariants("@fontsource/jetbrains-mono", [400, 500, 600, 700]),
+      },
     },
   ],
 

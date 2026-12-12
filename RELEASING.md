@@ -40,8 +40,8 @@ tooltip, web panel footer.
    `[X.Y.Z] - YYYY-MM-DD`, empty `[Unreleased]` placeholder left behind, compare
    link refs at the bottom flipped.
 2. **CI green at HEAD on master** — `gh run list --branch master --limit 5`;
-   Go tests, Nix, Website build (incl. `lint-workflows`), and Release `validate`
-   all green. Red master forbids tagging.
+   Go tests (incl. the GoReleaser `validate` job), Nix, and Website build
+   (incl. `lint-workflows`) all green. Red master forbids tagging.
 3. **Local snapshot build passes**:
    ```bash
    GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign

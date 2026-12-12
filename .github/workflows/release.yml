@@ -2,14 +2,13 @@ name: Release
 
 on:
   push:
-    branches: [master]
     tags:
       - "v*"
-  pull_request:
-    branches: [master]
 
+# The fleet #ReleaseWorkflow policy pins the floor at contents:write (releases
+# must publish); jobs that need less narrow it below.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -19,42 +18,10 @@ env:
   GOWORK: off
 
 jobs:
-  # Deliberately unconditional (no path filters): ~1 min of CI minutes buys a
-  # continuous config-drift guard on every master push and PR — including
-  # website/doc-only pushes — so drift is caught the day it lands, not at tag
-  # time, and the release path is proven releasable before anything depends on it.
-  validate:
-    if: github.ref_type != 'tag'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          check-latest: true
-
-      - name: Validate GoReleaser config
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          # Floating "~> v2" is a deliberate policy (decision 2026-11-07): this
-          # validate job continuously proves the config against the latest v2
-          # release, so drift is caught here the day it lands. Dependabot's
-          # github-actions ecosystem does NOT cover the `version:` input, so an
-          # exact pin would rot silently until a tag-time failure.
-          version: "~> v2"
-          args: check
-
-      - name: Snapshot build (no publish, no signing)
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: "~> v2"
-          # --skip=sign: cosign is only installed in the release job
-          args: release --clean --snapshot --skip=publish --skip=sign
-
   verify:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -70,7 +37,6 @@ jobs:
         run: go test -race -count=1 ./...
 
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: verify
     runs-on: ubuntu-latest
     permissions:

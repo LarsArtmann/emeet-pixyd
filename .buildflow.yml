@@ -1,0 +1,23 @@
+# BuildFlow project config: non-default policy only, every entry carries its reason.
+skip_steps:
+  # go-auto-upgrade only ever surfaces samber/lo adoption pushes here
+  # (lo.Filter/lo.FromPtr over trivial loops and the error-family's deliberate
+  # nil-guards). Rejected per how-to-golang minimalism: no third-party
+  # dependency for stdlib-expressible code; modernization stays covered by
+  # erraudit strict + golangci-lint. Revisit only if the tool reports
+  # non-lo modernizations.
+  - go-auto-upgrade
+  # No Python tests exist; tools/ holds reverse-engineering artifacts, so
+  # pytest-test only ever reports "collected 0 items".
+  - pytest-test
+
+exclude:
+  # The landing-page demo video is a deliberately committed deploy artifact.
+  - website/public/demo.mp4
+  # Astro's build cache and output: generated prerender chunks, not source;
+  # duplicates found there are noise.
+  - website/.astro/**
+  - website/dist/**
+  # Archived status reports are frozen historical snapshots; their illustrative
+  # Go snippets are annotated, never edited to satisfy a validator.
+  - docs/status/archive/**

@@ -54,6 +54,9 @@ export const { getStaticPaths, GET } = await OGImageRoute({
       color: [139, 92, 246],
       width: 12,
     },
+    // The OG renderer defaults to fetching Noto Sans from the fontsource API at
+    // build time; the committed latin-subset TTF keeps the build hermetic.
+    fonts: ["src/assets/fonts/noto-sans-latin-400-normal.ttf"],
     font: {
       title: {
         color: [244, 242, 255],

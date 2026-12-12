@@ -235,7 +235,7 @@
                   # port registries (SystemNix's ports.emeet-pixyd) couple to.
                   hardware.emeet-pixy = {
                     enable = true;
-                    package = self.packages.${pkgs.system}.emeet-pixyd;
+                    package = self.packages.${pkgs.stdenv.hostPlatform.system}.emeet-pixyd;
                     user = "pixy";
                   };
                 };
@@ -252,7 +252,7 @@
 
                   hardware.emeet-pixy = {
                     enable = true;
-                    package = self.packages.${pkgs.system}.emeet-pixyd;
+                    package = self.packages.${pkgs.stdenv.hostPlatform.system}.emeet-pixyd;
                     user = "pixy";
                     auto = "off";
                     port = 8091;
