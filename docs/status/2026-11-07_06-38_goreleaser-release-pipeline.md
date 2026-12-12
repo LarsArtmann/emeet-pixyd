@@ -61,7 +61,7 @@ Sorted roughly by impact; the first ~12 are the actionable core, the rest are br
 5. **(H) Decide goreleaser version policy**: pin exact (`v2.x.y`) like golangci-lint, or keep `~> v2` and document why the validate job makes it safe.
 6. **(H) Add a post-publish smoke step to the release job**: download the amd64 tarball from the fresh release, `sha256sum -c`, run `--version`, assert it equals the tag — closes the "artifacts actually consumable" loop automatically.
 7. **(H) Tighten the cosign identity regexp** to the exact workflow path (`https://github.com/LarsArtmann/emeet-pixyd/.github/workflows/release.yml@refs/tags/` prefix).
-8. **(H) Add `persist-credentials: false`** to the release-job checkout (and optionally everywhere, as one sweep).
+8. ~~**(H) Add `persist-credentials: false`** to the release-job checkout (and optionally everywhere, as one sweep).~~ done (docs-health pass -:v:release.yml release-job checkout carries persist-credentials: false)
 9. **(H) Check `.github/dependabot.yml` covers `github-actions` ecosystem** (it exists with a github-actions entry — verify it will PR-bump the three new SHA pins; confirm group rules don't clash with SHA-pin comments).
 10. **(H) nix.yml on tags** (or an explicit note why tag==master-HEAD makes it redundant).
 11. **(Q) Tag protection rule** for `v*` (repo admin settings).

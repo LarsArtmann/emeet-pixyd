@@ -60,7 +60,7 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 1. ~~Fix the red Go-tests run: make `datastarTestTimeout` load-tolerant (10s) or poll until the event arrives; re-run the fuzz job.~~ done (docs-health pass -:v:root-caused as the SSE connect race, fixed in 2d0a7f1; pinned by TestSSEEndpoint_SubscribesBeforeInitialPatch)
 2. Owner ruling on #210, then implement or record. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated POST /api/* actions" row**
 3. Add `withFakeFFmpeg` note to AGENTS.md Testing section. **→ routed to TODO_LIST, the "Document the `withFakeFFmpeg`/`withNoFFmpeg` stream-test pattern in AGENTS.md" row**
-4. Add an MJPEG test through `d.newHTTPServer()`.
+4. ~~Add an MJPEG test through `d.newHTTPServer()`.~~ done (docs-health pass -:v:stack_contract_test.go runs stream/snapshot through d.newHTTPServer() with the real middleware stack)
 5. Slow-tag 31s SSE test. **→ routed to TODO_LIST, the "Add a slow-tagged 31s SSE stream test proving writes outlive proxies" row**
 6. Update `docs/review/libs/index.html` with adoption verdicts. **→ routed to TODO_LIST, the "Refresh `docs/review/libs/index.html` with the post-adoption verdicts" row**
 7. #214: draft the seven upstream issues for Lars to file.
@@ -72,7 +72,7 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 13. `failfast_test.go`: check whether errorfamilytest gained a non-zero exit helper in a newer version.
 14. `subprocess_timeout_test.go`: extract the response-code-vs-status assertion into a shared helper.
 15. Stale `//nolint:bodyclose` in `sse_test.go` (editor reports it unused); remove.
-16. LSP reports `gci` on `handlers.go`/`main.go`; whole-package lint is 0, so stale; confirm with the CI pin.
+16. ~~LSP reports `gci` on `handlers.go`/`main.go`; whole-package lint is 0, so stale; confirm with the CI pin.~~ done (docs-health pass -:v:whole-module lint 0 issues; CI lint step green on the 19:01 push run (coverage step failed, not lint))
 17. `go.mod` editor hint "go-datastar/static should be direct": tidy is silent; ignore or add a comment.
 18. Consider a lock file or session banner so two sessions do not edit one checkout at once.
 19. Pin a commit-per-task discipline in the auto-commit daemon config (SystemNix, owner).
@@ -84,15 +84,15 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 25. `integration_test.go` and `integration_privacy_hardware_test.go` were touched by the other session; review that diff before the hardware session.
 26. CHANGELOG: decide whether test-only changes belong there (two of my entries are test-only).
 27. FEATURES.md: add rows for immutable static caching and the download CTA if not present. **→ routed to TODO_LIST, the "Add FEATURES.md rows for immutable static caching and the download CTA" row**
-28. Website: check the hero on mobile after the CTA change.
+28. ~~Website: check the hero on mobile after the CTA change.~~ done (docs-health pass -:v:landing.spec.ts 390-px specs green (36/36 browser suite 2026-12-12))
 29. ROADMAP: record the datastartest "no timeout" gap as an upstream item (#214 list).
 30. `golangci-lint` "unknown linter erraudit" warning: drop the inert directives or configure the linter name.
 31. Pre-commit gate runs whole-module lint; fine, but document the single-file false `undefined` in AGENTS.md (already there; verify).
-32. Delete the `landing` worktree if it is stale.
+32. ~~Delete the `landing` worktree if it is stale.~~ done (docs-health pass -:v:landing worktree removed 2026-12-12 (branch merged into master))
 33. Run `pnpm audit` in website after the CTA change (no dep change expected).
 34. Add a test for `staticCacheControl` through the real handler on a release build value (helper-only now).
-35. Check `docs/status` naming consistency (the other session's report `2026-12-06_00-57` exists).
-36. TODO #172 (shared V2 query helper) stays closed until the trigger; verify the row still reads correctly.
+35. ~~Check `docs/status` naming consistency (the other session's report `2026-12-06_00-57` exists).~~ done (docs-health pass -:v:archive ritual 2026-12-12 normalized docs/status naming)
+36. ~~TODO #172 (shared V2 query helper) stays closed until the trigger; verify the row still reads correctly.~~ done (docs-health pass -:v:TODO #172 row verified: reads OPEN, trigger-gated on the 4th GET family)
 37. Add the fake-ffmpeg script to test fixtures so `subprocess_timeout_test.go` can share it.
 38. Review the 7 auto-commit commits for anything swept mid-state.
 39. #211: mark DONE only after the two leftovers are either migrated or accepted (currently DONE with note).

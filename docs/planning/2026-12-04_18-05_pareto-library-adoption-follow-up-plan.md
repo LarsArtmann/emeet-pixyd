@@ -293,3 +293,5 @@ Sorted by medium task, then in execution order. Every task ends with the files s
 ## Rulings
 
 (Owner answers recorded here as they arrive.)
+
+**Applied defaults (recorded 2026-12-12; the living record is AGENTS.md "External libraries" + `docs/review/libs/`):** adopted `go-error-family` v0.12.0, `httputil` v1.9.1 root (Recovery/RequestID/Logging/SecurityHeaders), `go-datastar/static` v0.8.0, `go-datastar/datastartest` v0.7.0 (test-only); not adopted: `httputil/endpoints`, `httputil` server_timing, go-retry, go-idempotency, go-business-rules, go-etag, go-codec, go-htmx, the go-sse root; M10 CSRF deferred pending the owner ruling (TODO_LIST #210); M11 `httpspec.Run` contract test judged low value once `stack_contract_test.go` covered the real stack.

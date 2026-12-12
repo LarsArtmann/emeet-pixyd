@@ -99,8 +99,8 @@
 21. #129 retake ONLINE web UI screenshots (bundle with #166)
 22. #200 accessibility + real-device checklists (blocked: graphical session/Orca/NVDA/devices)
 23. #148 send the staged innoextract 6.6.1 upstream PR (Lars's call)
-24. #172 shared V2 query helper (trigger: 4th GET family — gated on #138/#166)
-25. #138 clamp speed unit/limit at command layer after hardware pins it
+24. #172 shared V2 query helper (trigger: 4th GET family — gated on #138/#166) **→ routed to TODO_LIST Open, the "Extract a shared V2 query helper (trigger: 4th GET family lands — evaluated 2026-09-19: NOT met, identity/power/preset are 3; 4th = speed readback, gated on #138/#166)" row**
+25. #138 clamp speed unit/limit at command layer after hardware pins it **→ routed to TODO_LIST Open, the "Hardware-verify speed unit + limit; then clamp at command layer + set web slider max" row**
 26. #139 hardware verdict: battery/charge heads on wired firmware
 27. #140 hardware-confirm tracking variants + re-assert policy after power cycles
 28. #141 preset slot count + response shape (needs Lars Q1 call if mode-only)

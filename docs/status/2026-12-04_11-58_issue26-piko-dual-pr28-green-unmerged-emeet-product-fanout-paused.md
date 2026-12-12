@@ -336,7 +336,7 @@ Reported 11 candidate PIDs with quoted snippets; I re-fetched 7 of its citations
 | 39  | CI lint pin `v2.14.0` vs host `v2.15.0`: align, and fix the AGENTS.md sentence about the devShell version        | Low      | S      | Cleanup       |
 | 40  | Fix or dismiss the `golangci_lint_ls` pane error / `.crushrc` pins (E14)                                          | Low      | S      | Cleanup       |
 | ~~41~~  | ~~Trash `/tmp/emeet.text.dis`, `/tmp/emeet.exe`, `/tmp/devpages` when done (E13)~~ done (docs-health pass -:v:/tmp/emeet.text.dis, /tmp/emeet.exe, /tmp/devpages all absent) | ~~Low~~ | ~~S~~ | ~~Cleanup~~ |
-| 42  | Dependabot PR #23 red `Nix` build (vendorHash?) — not from this session, flagging only                            | Low      | M      | Bug           |
+| ~~42~~  | ~~Dependabot PR #23 red `Nix` build (vendorHash?) — not from this session, flagging only~~ done (docs-health pass -:v:dependabot groups merged (6fafbcc); Nix CI run 49013576214 success) | ~~Low~~ | ~~M~~ | ~~Bug~~ |
 
 ---
 

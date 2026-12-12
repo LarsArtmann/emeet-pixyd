@@ -84,7 +84,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 8. M25/F4.5: a build-tagged slow test (e.g. `-tags=slow`) that holds an SSE stream 31 s and still receives a patch. **→ routed to TODO_LIST, the "Add a slow-tagged 31s SSE stream test proving writes outlive proxies" row**
 9. M9/F9.2: MJPEG first-frame test through the stack with a fake frame source, or the manual browser pass (TODO #219).
 10. Remove the stale worktree `/tmp/epd-merge` (`git worktree remove`); check `~/.cache/emeet-pixyd/worktrees/landing` (owned by the other session).
-11. Record the applied defaults in the plan's "Rulings" section.
+11. ~~Record the applied defaults in the plan's "Rulings" section.~~ done (docs-health pass -:v:applied defaults recorded in the plan Rulings section 2026-12-12; living record is AGENTS.md)
 12. ~~M11 decision: either write the `httpspec.Run` contract test or record "not adopted" next to the `endpoints` rejection.~~ **NOT-DO — judged low value: stack_contract_test.go pins SSE flush/health/status/snapshot through the real httputil stack (M11 skipped in-session).**
 13. M21: ROADMAP entries for go-idempotency and go-business-rules; narrow line 67 to heartbeat.
 14. Move the FEATURES.md "Library Utilization Review" row out of "Website & Docs". **→ routed to TODO_LIST, the "Move the Library Utilization Review FEATURES row out of Website & Docs" row**
@@ -110,9 +110,9 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 34. Re-run the 9-benchmark suite in a quiet window to confirm the stack is perf-neutral versus the hand-rolled chain.
 35. Check that the request log line volume at Info is acceptable for the loopback SSE reconnect path (one line per request now comes from httputil `Logging`).
 36. Confirm `X-Request-ID` format change (nanosecond integer to 32-char hex) is not parsed by any consumer: website docs, monitoring guide, Quickshell guide.
-37. Add the golangci single-file-mode note to the plan's guard rails for future sessions.
+37. ~~Add the golangci single-file-mode note to the plan's guard rails for future sessions.~~ done (docs-health pass -:v:AGENTS.md Gotchas carries the golangci single-file-mode false-undefined note)
 38. Add a subagent git-safety block to the project AGENTS.md "Testing"/workflow notes so future sessions inherit it. **→ routed to TODO_LIST, the "Add a subagent git-safety block to AGENTS.md workflow notes" row**
-39. Reconcile TODO #204 (kept in place with a DONE marker) with the file's "open work only" convention.
+39. ~~Reconcile TODO #204 (kept in place with a DONE marker) with the file's "open work only" convention.~~ done (docs-health pass -:v:TODO #204 struck done 2026-12-12 with the docs-health verdict form)
 40. Full `nix flake check` on the final tree (only `nix build` was run).
 41. `GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign` on the final tree (the other session cut the v0.7.0 changelog; these adoptions landed after it and belong to the next version).
 42. Verify on real hardware that the daemon still controls the camera after the middleware switch (all automated tests ran with the simulator or no device).
@@ -121,7 +121,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 45. Look at whether `errorfamily.IsRetryable` should also drive the `acceptUnixLoop` retry logging in `socket.go`.
 46. Ask the go-sse maintainer (first-party) whether a tagged release without the templ pin is planned; if so, re-open the root-SDK question per the new trigger.
 47. Decide the fate of the user's `stash@{0}` (`feat/c980-pro` WIP): it was popped by two agents by accident; nothing lost, but it should be applied or dropped deliberately. **→ routed to TODO_LIST, the "Disposition stash@{0} (`WIP on feat/c980-pro`, Nova webcam recognition): apply, rebase, or drop" row**
-48. Check CI on GitHub for `4ea4d69` (go-test, nix, release validate); only local gates were run.
+48. ~~Check CI on GitHub for `4ea4d69` (go-test, nix, release validate); only local gates were run.~~ done (docs-health pass -:v:4ea4d69 is master history; CI ran across the 19:01Z push window)
 49. Re-run erraudit strict mode after the `WithContext` changes (AGENTS.md records a 0-violation baseline).
 50. Next status report after items 1-10.
 

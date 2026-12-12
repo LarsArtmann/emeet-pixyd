@@ -84,7 +84,7 @@
 14. After the next release tag: live-verify a real "behind" verdict on the flake SHA channel (currently fake-only)
 15. Set an explicit `User-Agent: emeet-pixyd/<version>` on update fetches (default Go UA leaks toolchain version)
 16. Harvest this report's (f) into `TODO_LIST.md`/`ROADMAP.md` (docs-health HARVEST)
-17. Clean the /tmp e2e litter (`tmp.TRxZolZq55/`, `/tmp/eptest.pid`)
+17. ~~Clean the /tmp e2e litter (`tmp.TRxZolZq55/`, `/tmp/eptest.pid`)~~ done (docs-health pass -:v:/tmp/tmp.TRxZolZq55 and /tmp/eptest.pid absent 2026-12-12)
 18. Consider `update` as an additive Waybar JSON field (tooltip-only today)
 19. Panel: shorten the flake SHA version display in the footer (`e8013c9a…` instead of 40+ chars) — noticed ugliness, pre-existing
 20. Decide + document: should `--version` (flag path) ever show the hint? (currently socket `version` only)

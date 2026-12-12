@@ -183,7 +183,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | 9 | Repair the strict `erraudit` gate: reasoned trailing directive or returned error at `main.go:247`, debug-log the ignored write at `handlers.go:486`, put the marker tokens into the three `devicetables` messages; re-run to 0 violations | High | S | Quality |
 | 10 | Update `AGENTS.md`: Ginkgo suites and commands, both pnpm test projects, the browser runner and its env vars, the content-store setup, the `run(sigs)` seam, correct the erraudit and Go version claims | High | M | Documentation |
 | 11 | Add `CHANGELOG.md` entries: the four behavior changes and the test suites | High | S | Documentation |
-| 12 | HARVEST this report into `TODO_LIST.md`, `FEATURES.md` and `ROADMAP.md` | High | M | Documentation |
+| ~~12~~ | ~~HARVEST this report into `TODO_LIST.md`, `FEATURES.md` and `ROADMAP.md`~~ done (docs-health pass -:v:harvest landed 2026-12-12: #247-#278 + #279; suites recorded in FEATURES Test Infrastructure) | ~~High~~ | ~~M~~ | ~~Documentation~~ |
 | 13 | Add a stream source seam so no test spawns ffmpeg; point plain tests away from `/dev/video0`; let the browser suite see an online stream and test the snapshot success path | High | M | Quality |
 | 14 | After fix 1: plug and unplug the PIXY and confirm the daemon logs a `uevent action=add subsys=video4linux` line and re-probes within one second | High | S | Bug |
 | 15 | Write the website site-contract browser spec: crawl internal links, one `h1` per page, `lang`, canonical, `/llms.txt`, sitemap, `/release-notes.xml`, OpenGraph images, no console errors | High | M | Quality |

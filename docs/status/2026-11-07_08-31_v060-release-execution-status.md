@@ -154,8 +154,8 @@
 | # | Thing | Why |
 | --- | --- | --- |
 | 33 | Push crush-config lessons d96af68 | Deploy = push; blocked on Lars (Q1) |
-| 34 | Clean /tmp scratch artifacts (`/tmp/epixy-uat`, tarballs, logs) | Session litter |
-| 35 | Confirm the scratch v0.5.0 daemon is dead | `pkill` ran; unverified |
+| ~~34~~ | ~~Clean /tmp scratch artifacts (`/tmp/epixy-uat`, tarballs, logs)~~ done (docs-health pass -:v:/tmp/epixy-uat and tarballs absent 2026-12-12) | ~~Session litter~~ |
+| ~~35~~ | ~~Confirm the scratch v0.5.0 daemon is dead~~ done (docs-health pass -:v:pgrep shows only the NixOS system daemon; the scratch v0.5.0 process is gone) | ~~`pkill` ran; unverified~~ |
 | 36 | Consider keep-a-changelog compare link refs at CHANGELOG bottom | None exist; headings only (cosmetic) |
 | 37 | Waybar/webStatus fresh-render check with a real v0.6.0 binary | 20.9 remainder beyond unit pins |
 | 38 | Web panel screenshot on v0.6.0 | Pairs with #129 (hardware session for online state) |

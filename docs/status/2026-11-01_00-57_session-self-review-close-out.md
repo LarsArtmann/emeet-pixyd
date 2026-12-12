@@ -80,7 +80,7 @@ Nothing catastrophically broken — HEAD is green everywhere and all content ver
 
 6. V1-mode decode (the `09 01 01 01` constant-0x02 answer) — unblocks #182 and makes `sync`/reconcile mode reads trustworthy **→ TODO_LIST #166 checklist.**
 7. Pin `MotorType` 0/1/2 mapping + `DefaultPosMode` values (static decode exhausted) **→ TODO_LIST #150 + #166.**
-8. Speed unit + limit hardware verdict → clamp at command layer + slider max (#138) **→ TODO_LIST #138 + #166.**
+8. Speed unit + limit hardware verdict → clamp at command layer + slider max (#138) **→ routed to TODO_LIST Open, the "Hardware-verify speed unit + limit; then clamp at command layer + set web slider max" row + the "Hardware-verification bundle — one wired session closes" row.**
 9. Preset slot count + response-shape verdict (#141) **→ TODO_LIST #141 + #166.**
 10. Wired-firmware battery/charge query verdict (#139) **→ TODO_LIST #139 + #166.**
 11. T27: extract shared V2 query helper, migrate identity/power/motor, parity tests (#172) **→ TODO_LIST #172.**
