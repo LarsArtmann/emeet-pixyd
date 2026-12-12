@@ -123,7 +123,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 47. Decide the fate of the user's `stash@{0}` (`feat/c980-pro` WIP): it was popped by two agents by accident; nothing lost, but it should be applied or dropped deliberately. **→ routed to TODO_LIST, the "Disposition stash@{0} (`WIP on feat/c980-pro`, Nova webcam recognition): apply, rebase, or drop" row**
 48. ~~Check CI on GitHub for `4ea4d69` (go-test, nix, release validate); only local gates were run.~~ done (docs-health pass -:v:4ea4d69 is master history; CI ran across the 19:01Z push window)
 49. Re-run erraudit strict mode after the `WithContext` changes (AGENTS.md records a 0-violation baseline).
-50. Next status report after items 1-10.
+50. ~~Next status report after items 1-10.~~ done (docs-health pass -:v:closing report docs/status/2026-12-13_00-28_buildflow-failures-fixed-docs-ritual-archived-gates-green.md)
 
 ## g) Questions
 
