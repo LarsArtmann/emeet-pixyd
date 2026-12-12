@@ -87,7 +87,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 11. ~~Record the applied defaults in the plan's "Rulings" section.~~ done (docs-health pass -:v:applied defaults recorded in the plan Rulings section 2026-12-12; living record is AGENTS.md)
 12. ~~M11 decision: either write the `httpspec.Run` contract test or record "not adopted" next to the `endpoints` rejection.~~ **NOT-DO — judged low value: stack_contract_test.go pins SSE flush/health/status/snapshot through the real httputil stack (M11 skipped in-session).**
 13. M21: ROADMAP entries for go-idempotency and go-business-rules; narrow line 67 to heartbeat.
-14. Move the FEATURES.md "Library Utilization Review" row out of "Website & Docs". **→ routed to TODO_LIST, the "Move the Library Utilization Review FEATURES row out of Website & Docs" row**
+14. ~~Move the FEATURES.md "Library Utilization Review" row out of "Website & Docs".~~ **NOT-DO — no fitting FEATURES section exists; a one-row section adds structure for nothing, and the row's notes already carry the `docs/review/libs/` pointer.**
 15. M23: fix "HTTP + HTMX" in `docs/architecture-understanding/2026-05-03_02-38_current.d2:188`.
 16. M23: `Cache-Control: immutable` for `/static/` on release builds, with test.
 17. M22: file httputil `ResponseRecorder`/`compressWriter` lack `Unwrap()` (re-verify at HEAD first).
