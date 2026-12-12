@@ -88,7 +88,7 @@ The review task is DONE and verified at the level of a written review: ten per-l
 3. Adopt `go-datastar/static v0.8.0` (P1): serve `static.Bytes()`, header test, `?v=` keyed on `static.Version`, `vendorHash` in both nix files, browser pass on 1.0.2 to 1.0.4.
 4. Set `WriteTimeout: 0`, drop the two deadline clears, add a test that an SSE handler outlives 30 s (P1, correct with or without httputil).
 5. Adopt `httputil v1.9.1` root (P2): `NewMiddlewareStack`, fail startup on `Validate()`, delete `chain`/`statusRecorder`/`loggingMiddlewareFactory`/`securityHeadersMiddleware`/`requestIDMiddleware` and the three globals, update `middleware_test.go`.
-6. Refresh `vendorHash` in `flake.nix` and `package.nix` once, after steps 3 and 5 together.
+6. ~~Refresh `vendorHash` in `flake.nix` and `package.nix` once, after steps 3 and 5 together.~~ done (docs-health pass -:v:nix build green 2026-12-12; the shared-hash sync rule lives in AGENTS.md and TODO #311 tracks the extraction)
 7. go-error-family: `WithContext`/`WithContextf` at the hidraw, identity head, motor axis and socket wrap sites.
 8. go-error-family: migrate 34 assertions to `errorfamilytest` helpers.
 9. Adopt `go-datastar/datastartest` (or `ssetest`) and rewrite `sse_test.go`.

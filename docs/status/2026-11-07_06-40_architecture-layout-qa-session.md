@@ -84,7 +84,7 @@ Radical honesty. Nothing in the *repo* was broken by this session (no code touch
 | 4 | Read `.github/workflows/*.yml` for root-path references (fuzz-list assert, nix jobs, website greps) and fix any hits **before** the move | High | S | Verification |
 | 5 | Read `.crushrc` for path-pinned LSP/templ config; update if the move happens | Medium | S | Verification |
 | 6 | `flake.nix`/`package.nix`: add `subPackages = ["cmd/emeet-pixyd"]`, confirm `vendorHash` unchanged | High | S | Build |
-| 7 | Verify `nix build .#emeet-pixyd` green after the move | High | S | Verification |
+| ~~7~~ | ~~Verify `nix build .#emeet-pixyd` green after the move~~ done (docs-health pass -:v:nix build .#emeet-pixyd --no-link exit 0 on 2026-12-12 HEAD) | ~~High~~ | ~~S~~ | ~~Verification~~ |
 | 8 | Full `GOWORK=off go test -race -count=1 ./...` after the move (lock-order + serialization pins must stay same-package green) | High | S | Verification |
 | 9 | `templ generate` sanity check after the move (go.mod-pinned CLI, per AGENTS.md gotcha) | High | S | Verification |
 | 10 | Update AGENTS.md architecture table + Commands section to new paths | High | M | Documentation |

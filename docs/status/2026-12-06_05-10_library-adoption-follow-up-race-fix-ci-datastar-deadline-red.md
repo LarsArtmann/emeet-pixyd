@@ -64,7 +64,7 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 5. Slow-tag 31s SSE test. **→ routed to TODO_LIST, the "Add a slow-tagged 31s SSE stream test proving writes outlive proxies" row**
 6. Update `docs/review/libs/index.html` with adoption verdicts. **→ routed to TODO_LIST, the "Refresh `docs/review/libs/index.html` with the post-adoption verdicts" row**
 7. #214: draft the seven upstream issues for Lars to file.
-8. `nix build .#emeet-pixyd` once more on HEAD for the record.
+8. ~~`nix build .#emeet-pixyd` once more on HEAD for the record.~~ done (docs-health pass -:v:nix build .#emeet-pixyd --no-link exit 0 on 2026-12-12 HEAD)
 9. Owner decision: keep or clean history.
 10. Website: retake online screenshots once hardware session happens (#129). **→ routed to TODO_LIST, the "Retake online web UI screenshots (live MJPEG, tracking active)" row**
 11. Review the ROADMAP line-67 edit.
