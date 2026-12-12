@@ -74,20 +74,20 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 
 ## f) Up to 50 next tasks (ranked)
 
-1. Owner ruling on CSRF (TODO #210); if yes: `httputil.CSRFMiddleware` in `newHTTPMiddlewareStack`, token header on all DataStar requests, 403/200 tests, website note.
+1. Owner ruling on CSRF (TODO #210); if yes: `httputil.CSRFMiddleware` in `newHTTPMiddlewareStack`, token header on all DataStar requests, 403/200 tests, website note. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated POST /api/* actions" row**
 2. If CSRF is declined: record "loopback exposure accepted" in ROADMAP, AGENTS.md and the website security page.
 3. M14: migrate `errorfamily_test.go` assertions to `errorfamilytest`.
 4. M14: migrate `failfast_test.go`.
 5. M15: migrate `update_test.go`.
 6. M15: migrate `subprocess_timeout_test.go`; grep for any remaining hand-written family/code assertions.
 7. M19: migrate remaining `sse_test.go` tests to `datastartest`, delete `readSSELine` (TODO #218).
-8. M25/F4.5: a build-tagged slow test (e.g. `-tags=slow`) that holds an SSE stream 31 s and still receives a patch.
+8. M25/F4.5: a build-tagged slow test (e.g. `-tags=slow`) that holds an SSE stream 31 s and still receives a patch. **→ routed to TODO_LIST, the "Add a slow-tagged 31s SSE stream test proving writes outlive proxies" row**
 9. M9/F9.2: MJPEG first-frame test through the stack with a fake frame source, or the manual browser pass (TODO #219).
 10. Remove the stale worktree `/tmp/epd-merge` (`git worktree remove`); check `~/.cache/emeet-pixyd/worktrees/landing` (owned by the other session).
 11. Record the applied defaults in the plan's "Rulings" section.
-12. M11 decision: either write the `httpspec.Run` contract test or record "not adopted" next to the `endpoints` rejection.
+12. ~~M11 decision: either write the `httpspec.Run` contract test or record "not adopted" next to the `endpoints` rejection.~~ **NOT-DO — judged low value: stack_contract_test.go pins SSE flush/health/status/snapshot through the real httputil stack (M11 skipped in-session).**
 13. M21: ROADMAP entries for go-idempotency and go-business-rules; narrow line 67 to heartbeat.
-14. Move the FEATURES.md "Library Utilization Review" row out of "Website & Docs".
+14. Move the FEATURES.md "Library Utilization Review" row out of "Website & Docs". **→ routed to TODO_LIST, the "Move the Library Utilization Review FEATURES row out of Website & Docs" row**
 15. M23: fix "HTTP + HTMX" in `docs/architecture-understanding/2026-05-03_02-38_current.d2:188`.
 16. M23: `Cache-Control: immutable` for `/static/` on release builds, with test.
 17. M22: file httputil `ResponseRecorder`/`compressWriter` lack `Unwrap()` (re-verify at HEAD first).
@@ -97,8 +97,8 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 21. M22: go-business-rules untagged sub-modules, `doc.go` version drift, README JSON v2 note.
 22. M22: go-etag Range/`Last-Modified`, as a question.
 23. M22: link the filed issues from `docs/review/libs/index.html` section 05.
-24. Update `docs/review/libs/go-sse.md` body: it still recommends adding `ssetest` in steps 2 and 4 while the verdict line now says "covered by datastartest".
-25. Update the reports' "current usage" sections for httputil and go-datastar, which still describe the pre-adoption state.
+24. Update `docs/review/libs/go-sse.md` body: it still recommends adding `ssetest` in steps 2 and 4 while the verdict line now says "covered by datastartest". **→ routed to TODO_LIST, the "Align `docs/review/libs/go-sse.md` body with its covered-by-datastartest verdict" row**
+25. Update the reports' "current usage" sections for httputil and go-datastar, which still describe the pre-adoption state. **→ routed to TODO_LIST, the "Rewrite libs reports' current-usage sections to post-adoption state" row**
 26. M24: website docs check for a hard-coded DataStar client version.
 27. M24: release-notes draft; version-bump decision (new dependencies suggest a minor).
 28. M26: verify #202, #205, #172, #203, #148, #176, #183 are still open and classify.
@@ -111,7 +111,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 35. Check that the request log line volume at Info is acceptable for the loopback SSE reconnect path (one line per request now comes from httputil `Logging`).
 36. Confirm `X-Request-ID` format change (nanosecond integer to 32-char hex) is not parsed by any consumer: website docs, monitoring guide, Quickshell guide.
 37. Add the golangci single-file-mode note to the plan's guard rails for future sessions.
-38. Add a subagent git-safety block to the project AGENTS.md "Testing"/workflow notes so future sessions inherit it.
+38. Add a subagent git-safety block to the project AGENTS.md "Testing"/workflow notes so future sessions inherit it. **→ routed to TODO_LIST, the "Add a subagent git-safety block to AGENTS.md workflow notes" row**
 39. Reconcile TODO #204 (kept in place with a DONE marker) with the file's "open work only" convention.
 40. Full `nix flake check` on the final tree (only `nix build` was run).
 41. `GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign` on the final tree (the other session cut the v0.7.0 changelog; these adoptions landed after it and belong to the next version).
@@ -120,7 +120,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 44. Sweep `docs/review/libs/index.html` stat cards for the adopted count now that three modules are in `go.mod`.
 45. Look at whether `errorfamily.IsRetryable` should also drive the `acceptUnixLoop` retry logging in `socket.go`.
 46. Ask the go-sse maintainer (first-party) whether a tagged release without the templ pin is planned; if so, re-open the root-SDK question per the new trigger.
-47. Decide the fate of the user's `stash@{0}` (`feat/c980-pro` WIP): it was popped by two agents by accident; nothing lost, but it should be applied or dropped deliberately.
+47. Decide the fate of the user's `stash@{0}` (`feat/c980-pro` WIP): it was popped by two agents by accident; nothing lost, but it should be applied or dropped deliberately. **→ routed to TODO_LIST, the "Disposition stash@{0} (`WIP on feat/c980-pro`, Nova webcam recognition): apply, rebase, or drop" row**
 48. Check CI on GitHub for `4ea4d69` (go-test, nix, release validate); only local gates were run.
 49. Re-run erraudit strict mode after the `WithContext` changes (AGENTS.md records a 0-violation baseline).
 50. Next status report after items 1-10.

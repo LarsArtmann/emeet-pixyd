@@ -44,12 +44,12 @@
 
 ## c) NOT STARTED (deliberate cuts or oversights — each should have been a TODO either way)
 
-1. **Metrics**: no `emeet_pixyd_update_available` gauge / last-check-success timestamp in the OTel surface. Cut for scope, decision recorded nowhere.
-2. **Persisted check backoff**: a crash-looping daemon hits GitHub once per 30s (120/h > the 60/h unauthenticated limit → 403s → debug logs). Harmless-by-design, but the reasoning lives only in my head, and no state-dir cache of the last check exists to dampen it.
-3. **`Retry-After` handling** on 403/429; ticker jitter.
-4. **ADR**: the project writes ADRs for smaller decisions than "the daemon now phones GitHub by default" (see `docs/adr/`). I wrote none.
-5. **Transition-broadcast test**: I claimed "morphs in live over SSE" — the broadcast-on-verdict-change call is implemented but no test asserts it fires.
-6. **Loop-cadence test**: `runUpdateChecker`'s initial delay/ticker untested (durations not injectable).
+1. **Metrics**: no `emeet_pixyd_update_available` gauge / last-check-success timestamp in the OTel surface. Cut for scope, decision recorded nowhere. **→ routed to TODO_LIST, the "Add update-check metrics (available gauge + last-check timestamp)" row**
+2. **Persisted check backoff**: a crash-looping daemon hits GitHub once per 30s (120/h > the 60/h unauthenticated limit → 403s → debug logs). Harmless-by-design, but the reasoning lives only in my head, and no state-dir cache of the last check exists to dampen it. **→ routed to TODO_LIST, the "Persist update-check last-check/verdict in the state dir to dampen crash-loop GitHub hits" row**
+3. **`Retry-After` handling** on 403/429; ticker jitter. **→ routed to TODO_LIST, the "Honor `Retry-After` on 403/429 and add jitter to the update-check ticker" row**
+4. **ADR**: the project writes ADRs for smaller decisions than "the daemon now phones GitHub by default" (see `docs/adr/`). I wrote none. **→ routed to TODO_LIST, the "Write the ADR for the default-on update check (phone-home privacy tradeoff, opt-out env)" row**
+5. **Transition-broadcast test**: I claimed "morphs in live over SSE" — the broadcast-on-verdict-change call is implemented but no test asserts it fires. **→ routed to TODO_LIST, the "Pin transition-only update broadcast with a test (`broadcastStateChanged` unpinned)" row**
+6. **Loop-cadence test**: `runUpdateChecker`'s initial delay/ticker untested (durations not injectable). **→ routed to TODO_LIST, the "Make update-check delay/interval injectable and test the loop cadence" row**
 7. **`emeet-pixyd version` semantic**: the flag path (`--version`) never shows the hint (it doesn't talk to the daemon) — untested, undocumented asymmetry (socket `version` does).
 
 ## d) TOTALLY FUCKED UP

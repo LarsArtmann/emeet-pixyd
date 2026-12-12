@@ -75,17 +75,17 @@
 
 1. Lars decides #202: refactor slices vs size-threshold policy vs curated skip for the 25 file-size findings
 2. Lars decides #202: `/cmd/` restructure vs documented exception for the 3 cmd-directory findings
-3. File the `nix-hash-fix` placeholder-repair gap upstream at buildflow (verify-before-filing first: read its fixer source)
+3. File the `nix-hash-fix` placeholder-repair gap upstream at buildflow (verify-before-filing first: read its fixer source) **→ routed to TODO_LIST, the "File the nix-hash-fix placeholder-repair gap upstream at buildflow" row**
 4. Add a vendorHash-placeholder guard so the auto-commit daemon can never again sweep `sha256-AAA…` to HEAD
-5. Align templ: bump the nixpkgs templ pin toward go.mod's v0.3.1070, or formally accept drift and fix the stale CI comment ("match go.mod AND nix pkgs.templ" is no longer true)
+5. ~~Align templ: bump the nixpkgs templ pin toward go.mod's v0.3.1070, or formally accept drift and fix the stale CI comment ("match go.mod AND nix pkgs.templ" is no longer true)~~ done (docs-health pass -:v:drift structurally closed 2026-11-07: flake.nix templPinned builds go.mod version; bump-together rule in AGENTS.md)
 6. Seed-swept `-shuffle` battery (50 seeds) as the standard test-change verification
-7. Pin-test the treefmt excludes contract (flake glob list + golangci generated-file behavior) so the layering can't drift silently
+7. Pin-test the treefmt excludes contract (flake glob list + golangci generated-file behavior) so the layering can't drift silently **→ routed to TODO_LIST, the "Pin the treefmt-excludes/golangci generated-file contract with a test" row**
 8. Run `buildflow doctor --verbose` and disposition the 9 unavailable tools
 9. Root-cause the go.sum -32 shrink in 45b8267 (tidy churn vs dep removal; confirm no dep silently left go.mod earlier)
 10. `nix flake check --all-systems` (or an aarch64 builder) once available
 11. Push/CI-run the recovered tree to prove go-test.yml + nix.yml green remotely
 12. End-of-session `nix develop -c templ generate` no-diff confirmation as a standing step in every templ-touching session
-13. Consider a `vmTest`-lite format-check CI split so website/PRs don't pay the full check closure cost (nix.yml currently `--no-build` + package build)
+13. ~~Consider a `vmTest`-lite format-check CI split so website/PRs don't pay the full check closure cost (nix.yml currently `--no-build` + package build)~~ **NOT-DO — cost does not exist: nix.yml runs eval-only (--no-build), no push ever builds the format-check closure.**
 14. Re-verify the "82% nix-hash-fix failure" stat's causes before trusting the tool's self-report (the placeholder case pollutes it)
 15. Sweep remaining prose marker words in comments (`BUG`, `TODO`, `FIXME` at line starts) that can false-positive todo-check — one grep pass
 
@@ -112,7 +112,7 @@
 **Smaller hygiene noticed en route:**
 
 32. The CI "Pin templ version" comment block (go-test.yml) is stale relative to reality — one-line fix
-33. dprint remote-plugin fetch warning (buildflow preflight): vendor the 3 .wasm plugins locally
+33. dprint remote-plugin fetch warning (buildflow preflight): vendor the 3 .wasm plugins locally **→ routed to TODO_LIST, the "Vendor dprint remote-plugin wasm files into the devShell" row**
 34. `docs/benchmarks/` re-run in a quiet window for a post-recovery baseline (today's load made timings meaningless — the regression-verdict lines in my runs are cold-cache noise, e.g. prettier 2ms→2723ms)
 35. Consider recording the successful flake-hunt method (per-formatter treefmt isolation + glob one-file test) as a reference snippet in AGENTS.md if treefmt issues recur
 

@@ -57,18 +57,18 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 
 ## f) Next (ranked)
 
-1. Fix the red Go-tests run: make `datastarTestTimeout` load-tolerant (10s) or poll until the event arrives; re-run the fuzz job.
-2. Owner ruling on #210, then implement or record.
-3. Add `withFakeFFmpeg` note to AGENTS.md Testing section.
+1. ~~Fix the red Go-tests run: make `datastarTestTimeout` load-tolerant (10s) or poll until the event arrives; re-run the fuzz job.~~ done (docs-health pass -:v:root-caused as the SSE connect race, fixed in 2d0a7f1; pinned by TestSSEEndpoint_SubscribesBeforeInitialPatch)
+2. Owner ruling on #210, then implement or record. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated POST /api/* actions" row**
+3. Add `withFakeFFmpeg` note to AGENTS.md Testing section. **→ routed to TODO_LIST, the "Document the `withFakeFFmpeg`/`withNoFFmpeg` stream-test pattern in AGENTS.md" row**
 4. Add an MJPEG test through `d.newHTTPServer()`.
-5. Slow-tag 31s SSE test.
-6. Update `docs/review/libs/index.html` with adoption verdicts.
+5. Slow-tag 31s SSE test. **→ routed to TODO_LIST, the "Add a slow-tagged 31s SSE stream test proving writes outlive proxies" row**
+6. Update `docs/review/libs/index.html` with adoption verdicts. **→ routed to TODO_LIST, the "Refresh `docs/review/libs/index.html` with the post-adoption verdicts" row**
 7. #214: draft the seven upstream issues for Lars to file.
 8. `nix build .#emeet-pixyd` once more on HEAD for the record.
 9. Owner decision: keep or clean history.
-10. Website: retake online screenshots once hardware session happens (#129).
+10. Website: retake online screenshots once hardware session happens (#129). **→ routed to TODO_LIST, the "Retake online web UI screenshots (live MJPEG, tracking active)" row**
 11. Review the ROADMAP line-67 edit.
-12. Add `-shuffle` to the local gate command in AGENTS.md.
+12. Add `-shuffle` to the local gate command in AGENTS.md. **→ routed to TODO_LIST, the "Add `-shuffle` to the local go-test gate command in AGENTS.md" row**
 13. `failfast_test.go`: check whether errorfamilytest gained a non-zero exit helper in a newer version.
 14. `subprocess_timeout_test.go`: extract the response-code-vs-status assertion into a shared helper.
 15. Stale `//nolint:bodyclose` in `sse_test.go` (editor reports it unused); remove.
@@ -76,14 +76,14 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 17. `go.mod` editor hint "go-datastar/static should be direct": tidy is silent; ignore or add a comment.
 18. Consider a lock file or session banner so two sessions do not edit one checkout at once.
 19. Pin a commit-per-task discipline in the auto-commit daemon config (SystemNix, owner).
-20. Add the 3s-deadline class to the flaky-test list in AGENTS.md.
+20. Add the 3s-deadline class to the flaky-test list in AGENTS.md. **→ routed to TODO_LIST, the "Record the 3s datastartest-deadline flaky class in AGENTS.md" row**
 21. Re-run `buildflow -s test-race` to confirm the original failure is gone.
-22. Add a race-repeat (`-count=5`) for stream tests in CI's fuzz job.
+22. Add a race-repeat (`-count=5`) for stream tests in CI's fuzz job. **→ routed to TODO_LIST, the "Run the Ginkgo suites with `-count=3` in CI" row**
 23. Make `withFakeFFmpeg` emit several frames so `writeFrames` loop is covered, not just the first frame.
 24. Cover `ffmpegFirstFrameTimeout` expiry through the handler (script that prints nothing) with a short injected timeout.
 25. `integration_test.go` and `integration_privacy_hardware_test.go` were touched by the other session; review that diff before the hardware session.
 26. CHANGELOG: decide whether test-only changes belong there (two of my entries are test-only).
-27. FEATURES.md: add rows for immutable static caching and the download CTA if not present.
+27. FEATURES.md: add rows for immutable static caching and the download CTA if not present. **→ routed to TODO_LIST, the "Add FEATURES.md rows for immutable static caching and the download CTA" row**
 28. Website: check the hero on mobile after the CTA change.
 29. ROADMAP: record the datastartest "no timeout" gap as an upstream item (#214 list).
 30. `golangci-lint` "unknown linter erraudit" warning: drop the inert directives or configure the linter name.

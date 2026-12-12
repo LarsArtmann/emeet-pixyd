@@ -101,11 +101,11 @@
 
 | # | Thing | Why |
 | --- | --- | --- |
-| 1 | Add `gh attestation verify <tarball> -R LarsArtmann/emeet-pixyd` to RELEASING.md §4 + the release footer | The working provenance command is absent from the runbook |
-| 2 | Smoke job: cosign-verify the downloaded bundle in CI | Closes the last manual supply-chain link; smoke already downloads the file |
-| 3 | Smoke job: run `gh attestation verify` on the artifact | Self-proving provenance |
-| 4 | Smoke job: checksum-verify + execute arm64 (qemu-user/binfmt) | arm64 is published but never executed anywhere |
-| 5 | Release header: link CHANGELOG.md at the tag blob, not master HEAD | Header currently drifts as master moves |
+| 1 | Add `gh attestation verify <tarball> -R LarsArtmann/emeet-pixyd` to RELEASING.md §4 + the release footer **→ routed to TODO_LIST, the "Add `gh attestation verify` to RELEASING.md §4 and the release footer" row** | The working provenance command is absent from the runbook |
+| 2 | Smoke job: cosign-verify the downloaded bundle in CI **→ routed to TODO_LIST, the "Cosign-verify the downloaded bundle in the release smoke job" row** | Closes the last manual supply-chain link; smoke already downloads the file |
+| 3 | Smoke job: run `gh attestation verify` on the artifact **→ routed to TODO_LIST, the "Run `gh attestation verify` in the release smoke job" row** | Self-proving provenance |
+| 4 | Smoke job: checksum-verify + execute arm64 (qemu-user/binfmt) **→ routed to TODO_LIST, the "Smoke-execute the arm64 tarball (checksum-verify + run under qemu/binfmt)" row** | arm64 is published but never executed anywhere |
+| 5 | Release header: link CHANGELOG.md at the tag blob, not master HEAD **→ routed to TODO_LIST, the "Link the release header CHANGELOG at the tag blob, not master" row** | Header currently drifts as master moves |
 | 6 | Verify the live site shows the v0.6.0 changelog section | Deploy ran on push; never fetched the live URL |
 | 7 | AGENTS.md CI paragraph: mention the smoke job | The paragraph predates T03; describes verify→release only |
 | 8 | CHANGELOG GoReleaser bullet: update filter wording to scope-less | My curation still describes the old exact-colon filters |
@@ -139,7 +139,7 @@
 | 26 | Monitor the exclude list: once the young versions age past 24h it goes stale — prune or leave to pnpm | The block pnpm wrote is version-sensitive |
 | 27 | Evaluate the flake version-contract check (X.14) or reject with rationale | Candidate only |
 | 28 | SystemNix goreleaser pin assessment (host `/run/current-system/sw/bin` vs devShell) | Plan X-item, never assessed |
-| 29 | dependabot.yml oddity: npm ecosystem at `directory: /` with no root package.json | Pre-existing; verify intentional |
+| 29 | dependabot.yml oddity: npm ecosystem at `directory: /` with no root package.json **→ routed to TODO_LIST, the "Disposition the odd npm dependabot entry at `directory: /`" row** | Pre-existing; verify intentional |
 | 30 | Post-v0.8.0 `.goreleaser.yaml` prune against three real outputs | Calendar note exists |
 
 **Lars repo-settings actions (medium, blocked on Lars):**

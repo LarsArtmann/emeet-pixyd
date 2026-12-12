@@ -174,8 +174,8 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | --- | --- | --- | --- | --- |
 | 1 | Fix `parseUevent` to split NUL-separated netlink frames (tolerate newlines), switch the hotplug spec frames to the captured wire shape, add the captured frame as a regression case, refresh the fuzz seeds | Critical | S | Bug |
 | 2 | Land and verify the in-flight shutdown hygiene item (`run(sigs)` seam, listener closed, `signal.Stop`, no `signal.Reset` in any spec) | Critical | M | Bug |
-| 3 | Get CI green: read back every job after the next push and fix what is still red | Critical | S | Bug |
-| 4 | Move the toolchain to go1.27.5 (go.mod, nix `go_1_27`, CI) to clear `GO-2026-7037` to `GO-2026-7052`; re-run `govulncheck` | Critical | M | Bug |
+| 3 | Get CI green: read back every job after the next push and fix what is still red **→ routed to TODO_LIST, the "Read back all CI jobs after the next push lands and clear the red set" row** | Critical | S | Bug |
+| ~~4~~ | ~~Move the toolchain to go1.27.5 (go.mod, nix `go_1_27`, CI) to clear `GO-2026-7037` to `GO-2026-7052`; re-run `govulncheck`~~ done (docs-health pass -:v:check-latest: true on all four setup-go steps; nixpkgs remainder tracked at TODO #256) | ~~Critical~~ | ~~M~~ | ~~Bug~~ |
 | 5 | Land and verify the in-flight MJPEG frame-pump spec | High | S | Quality |
 | 6 | Land and verify the in-flight docs-navigation browser spec | High | S | Quality |
 | 7 | Add `.github/workflows/webui.yml`: `pnpm test` in `tests/webui`, then `go test -tags=e2e -run '^TestWebUIE2E$' .` with `REQUIRE_WEBUI_E2E=1` and `playwright install --with-deps chromium` | High | M | CI |

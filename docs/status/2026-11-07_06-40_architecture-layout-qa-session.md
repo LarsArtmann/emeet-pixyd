@@ -101,7 +101,7 @@ Radical honesty. Nothing in the *repo* was broken by this session (no code touch
 | 21 | Confirm `git status` foreign changes are committed/landed before starting the move (never mix others' in-flight work into a refactor commit) | High | S | Coordination |
 | 22 | HARVEST this (f) table into `TODO_LIST.md`/`ROADMAP.md` via docs-health — after the user releases the WAIT | Medium | S | Documentation |
 | 23 | Baseline `golangci-lint run` green on the current tree before any move (clean-cache rule: `rm -rf ~/.cache/golangci-lint`) | Medium | S | Verification |
-| 24 | Standup rule for future sessions: architectural Q&A verdicts get an ADR in the same session by default (see e-2) | Medium | S | Process |
+| 24 | Standup rule for future sessions: architectural Q&A verdicts get an ADR in the same session by default (see e-2) **→ routed to TODO_LIST, the "Make same-session ADRs the default for architectural verdicts" row** | Medium | S | Process |
 
 ## g) Three Questions I Cannot Figure Out Myself
 

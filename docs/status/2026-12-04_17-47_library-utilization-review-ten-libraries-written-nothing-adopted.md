@@ -97,16 +97,16 @@ The review task is DONE and verified at the level of a written review: ten per-l
 12. Fix the "HTTP + HTMX" label at `docs/architecture-understanding/2026-05-03_02-38_current.d2:188`.
 13. `uevent.go:108`: split log level on `errorfamily.IsRetryable`.
 14. `internal/pixy/config.go:203`: `Config.Validate` reports all invalid fields via `errorfamily.Compose`.
-15. Add `httpspec.Run` contract test after httputil lands.
-16. After 7: evaluate `diagnose.NewRunner(&diagnose.FilesystemRule{})` on the state-dir and hidraw startup failures.
+15. ~~Add `httpspec.Run` contract test after httputil lands.~~ **NOT-DO — judged low value once stack_contract_test.go covered the real stack (documented in the 18-28 report §b M11).**
+16. After 7: evaluate `diagnose.NewRunner(&diagnose.FilesystemRule{})` on the state-dir and hidraw startup failures. **→ routed to TODO_LIST, the "Evaluate go-error-family `diagnose.NewRunner(FilesystemRule{})` on state-dir/hidraw startup failures" row**
 17. If step 3 is declined: sha256 pin test for `static/datastar.js`.
 18. `Cache-Control: immutable` for `/static/` on release builds.
 19. Narrow `ROADMAP.md:67` to heartbeat only; scope it to the DataStar implementation in use.
 20. Record go-idempotency and go-business-rules rejections next to the existing won't-do entries in `ROADMAP.md`.
-21. Rewrite library-relative citations with repo prefixes in all ten reports.
+21. ~~Rewrite library-relative citations with repo prefixes in all ten reports.~~ done (docs-health pass -:v:citations rewritten as host-absolute tool-resolvable paths (e.g. /home/lars/projects/go-error-family/diagnose/diagnose.go:268))
 22. Reconcile verdict wording in go-datastar.md and go-sse.md with the index vocabulary.
 23. Add "next go-sse tag" to the go-sse and go-datastar re-review triggers.
-24. Consider moving `docs/review/libs/` to `docs/reviews/libs/` to match the repo convention.
+24. ~~Consider moving `docs/review/libs/` to `docs/reviews/libs/` to match the repo convention.~~ **NOT-DO — deliberate: docs/review/libs/ kept as-is (report §d9 recorded the literal-path decision).**
 25. Decide whether this session's status report items should be harvested by docs-health rather than by hand.
 26. Library feedback, httputil: file `ResponseRecorder` and `compressWriter` missing `Unwrap()`.
 27. Library feedback, httputil: file `text/event-stream` missing from `DefaultIncompressibleTypes()`.
@@ -117,7 +117,7 @@ The review task is DONE and verified at the level of a written review: ten per-l
 32. Once the owner rules on the subagent model: record it in the global AGENTS.md sub-agent section, or revert to `glm-5.3-flash` for review drafting.
 33. Extend `check-report-citations.sh` (crush-config repo) to resolve `repo/path:line` citations against `~/projects`.
 34. Fix the html-report-kit shell style errors at the source (lowercase doctype, self-closing meta) so every spliced report passes `html-validate` unedited.
-35. Run the same ten-library review in the other Go services once the verdicts here are acted on, so fleet-wide adoption decisions are made once.
+35. Run the same ten-library review in the other Go services once the verdicts here are acted on, so fleet-wide adoption decisions are made once. **→ routed to TODO_LIST, the "Run the ten-library utilization review across the other Go services" row**
 36. Add a doc-line to `docs/DOMAIN_LANGUAGE.md` only if "adoption review" becomes a recurring term; otherwise leave it.
 37. After step 5: re-run the website monitoring guide check, since `/api/health` body and status contract must not change under the new chain.
 38. After step 5: confirm `TestLockOrder_*` and the SSE/MJPEG tests pass with `WriteTimeout: 0`.

@@ -74,7 +74,7 @@ Sorted roughly by impact; the first ~12 are the actionable core, the rest are br
 18. Audit remaining docs for build-from-source references that should now mention binaries (`quick-start.mdx`, `Verify Installation` section, README troubleshooting table).
 19. `cli-reference.mdx`: check the `--version` example text — update to show a real-version output shape.
 20. Add the local snapshot command to AGENTS.md **Commands** block (the knowledge currently lives only in the CI paragraph).
-21. Consider a `goreleaser` pin in devShell (flake) so local snapshots use the same version as CI — requires vendorHash-adjacent care in flake.nix; batch with the next flake touch.
+21. Consider a `goreleaser` pin in devShell (flake) so local snapshots use the same version as CI — requires vendorHash-adjacent care in flake.nix; batch with the next flake touch. **→ routed to TODO_LIST, the "Pin goreleaser in the flake devShell to match CI's pipeline" row**
 22. Decide whether `verify` should also run `templ generate` + diff (currently relies on `go build` compile + master CI at the same commit) — cheap to add, marginal value.
 23. Fuzz step on tag pushes? Deliberately excluded (6×60s); reconsider if a release ever ships parser changes (extract/parse fuzz targets) — could gate on changed paths, or just accept.
 24. Release-notes evolution: after first release, evaluate switching the body to the curated CHANGELOG section (pre-release step writes notes file; `gh release create --notes-file` or goreleaser `release.header` adjustment).
