@@ -222,3 +222,5 @@ All completed work lives in `CHANGELOG.md` (`[Unreleased]` carries the post-v0.5
 
 > Historical ranked backlogs (e.g. `docs/status/archive/2026-09-19_14-00_harvest-and-fix-on-sight-sweep.md` §f) are fully harvested into this file + ROADMAP; the reports themselves are annotated and archived.
 | 352 | ◻ OPEN | Consider goreleaser `changelog.groups:` for categorized release notes | LOW | S | `.goreleaser.yaml`; report `2026-11-07_08-31_*.md` row 44 |
+| 353 | ◻ OPEN | Document the `version` command's update-available hint in cli-reference.mdx | LOW | S | website docs; report `2026-11-07_06-37_*.md` §f6 |
+| 354 | ◻ OPEN | Consider `update` as an additive Waybar JSON field (tooltip-only today) | LOW | S | `waybar.go`; report `2026-11-07_06-37_*.md` §f18 |
