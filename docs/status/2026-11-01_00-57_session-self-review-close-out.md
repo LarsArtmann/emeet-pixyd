@@ -118,7 +118,7 @@ Nothing catastrophically broken — HEAD is green everywhere and all content ver
 
 **Blocked/external (not startable):**
 
-34. #154 upstream V4L2/PipeWire confirmation (external) **→ TODO_LIST #154.**
+34. #154 upstream V4L2/PipeWire confirmation (external) **→ routed to TODO_LIST, the "Close issue #6 once @zutto confirms the PIXY 2K on real hardware" row.**
 35. #182 blocked on #166 (is T08's work) **→ TODO_LIST #182.**
 36–50. *(no further real items — the backlog is genuinely down to hardware sessions, Lars decisions, and the P2–P5 list above; padding to 50 would violate honesty)*
 

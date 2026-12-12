@@ -174,6 +174,34 @@
 | 307 | ◻ OPEN | Disposition the odd npm dependabot entry at `directory: /` (no root package.json) | LOW | S | `.github/dependabot.yml`; report `2026-11-07_08-31_*.md` §f29 |
 | 308 | ◻ OPEN | Make same-session ADRs the default for architectural verdicts (standup rule) | LOW | S | `docs/adr/`; report `2026-11-07_06-40_*.md` §f24 |
 | 309 | ◻ OPEN | Pin goreleaser in the flake devShell to match CI's pipeline | LOW | S | `flake.nix`; report `2026-11-07_06-38_*.md` §f21 |
+| 310 | ◻ OPEN | Fix the docs drift `docs-gates freshness --audit-all` names on the next run | MED | M | docs-health ritual; reports `2026-12-06_10-30_*.md` §f28, `2026-11-07_19-29_*.md` §f5 |
+| 311 | ◻ OPEN | Extract vendorHash into one sourced Nix file so `flake.nix` and `package.nix` cannot drift | LOW | S | `flake.nix:98,188`, `package.nix:14`; report `2026-12-06_10-30_*.md` §f30 |
+| 312 | ◻ OPEN | Add lychee and vulnix to the flake devShell so BuildFlow stops running them without project deps | LOW | S | `flake.nix`; report `2026-12-06_10-30_*.md` §f32 |
+| 313 | ◻ OPEN | Raise `datastarTestTimeout` or replace the fixed 3s deadline with a readiness wait for SSE streams | MED | S | `sse_datastartest_test.go:17`; reports `2026-12-06_10-30_*.md` §f35, `2026-12-06_05-10_*.md` §f20 |
+| 314 | ◻ OPEN | Coalesce burst SSE notifications into one trailing re-render in the events handler | MED | M | `handlers.go`; report `2026-12-06_10-30_*.md` §f49 |
+| 315 | ◻ OPEN | Re-run the clone scan at thresholds 4 and 3 and record what sits just under them | LOW | S | art-dupl; report `2026-12-06_00-57_*.md` §f9 |
+| 316 | ◻ OPEN | Split `newFrozenWarnLimiter`/`newSpeedCaptureDaemon` so callers drop the blank identifiers | LOW | S | `ratelimit_test.go:11,49`, `speed_wiring_test.go:99,321`; report `2026-12-06_00-57_*.md` §f7 |
+| 317 | ◻ OPEN | Sweep test files for remaining `d.mu.Lock` state-mutation triples and extract setters | LOW | S | `fake_device_test.go:90`, `pixy_simulator_impl_test.go:702,743`, +3 files; report `2026-12-06_00-57_*.md` §f22 |
+| 318 | ◻ OPEN | Route remaining hand-rolled test HTTP requests through the shared post/get helpers | LOW | S | `motor_cmd_test.go:192`, `sse_test.go:30,375,437`, +3 sites; report `2026-12-06_00-57_*.md` §f23 |
+| 319 | ◻ OPEN | Table-drive the two web preset invalid-name rejection tests | LOW | S | `web_test.go:217,231`; report `2026-12-06_00-57_*.md` §f24 |
+| 320 | ◻ OPEN | Table-drive the simulator circuit-breaker tests (`commitErr` trio) | LOW | S | `pixy_simulator_impl_test.go:695,737,766`; report `2026-12-06_00-57_*.md` §f25 |
+| 321 | ◻ OPEN | Rename `web_audio_test.go` to match its web-status and endpoint-method content | LOW | S | report `2026-12-06_00-57_*.md` §f27 |
+| 322 | ◻ OPEN | Add a test for the litBaseline dark-room retry path, or drop the retry (needs hardware) | LOW | S | `integration_privacy_hardware_test.go:261-272`; report `2026-12-06_00-57_*.md` §f28 |
+| 323 | ◻ OPEN | Recognize the C960 Ultra (`00f1`) once a device owner reports its output (GitHub issue #46) | LOW | S | registry `internal/pixy/model.go`; reports `2026-12-05_14-07_*.md` §f17, `2026-12-04_11-58_*.md` row 13 |
+| 324 | ◻ OPEN | Derive the uevent fuzz seeds' model allowlist from the pixy registry | MED | S | `uevent_fuzz_test.go:16-46`; report `2026-12-05_14-07_*.md` §f25 |
+| 325 | ◻ OPEN | Fold probe_video/probe_hidraw per-model tests into a registry-driven loop | LOW | M | `probe_hidraw_test.go`, `probe_video_test.go`; report `2026-12-05_14-07_*.md` §f26 |
+| 326 | ◻ OPEN | Fix or repo-ify mkdrafts.py so enumeration PRs get distinct commit subjects | LOW | S | `~/.cache/emeet-pixyd/agent/mkdrafts.py`; report `2026-12-05_14-07_*.md` §f31 |
+| 327 | ◻ OPEN | Add the `GOLANGCI_LINT_CACHE=$(mktemp -d)` trustworthiness note to AGENTS.md | LOW | S | report `2026-12-05_14-07_*.md` §f40 |
+| 328 | ◻ OPEN | Run `buildflow --failed-only` once to confirm the templ-drift steps pass (never re-measured) | LOW | S | report `2026-11-07_19-29_*.md` §f1 |
+| 329 | ◻ OPEN | Run nix flake check/vmTest locally once before the next push | LOW | S | report `2026-11-07_19-29_*.md` §f35 |
+| 330 | ◻ OPEN | Set up a recurring job that rebuilds the buildflow binary (freshness advisory recurs) | LOW | M | report `2026-11-07_19-29_*.md` §f37 |
+| 331 | ◻ OPEN | Add a supersession banner to the archived `2026-10-01_05-05` HTML report | LOW | S | `docs/status/archive/2026-10-01_05-05_privacy-trap-race-and-webui-fix-status.html`; report `2026-11-05_21-31_*.md` item 23 |
+| 332 | ◻ OPEN | Write an ADR evaluating Workload Identity Federation to replace the shared Firebase deploy SA key | LOW | M | FIREBASE_DEPLOY_SETUP.md; report `2026-11-05_21-31_*.md` item 45 |
+| 333 | ◻ OPEN | Add `auto` and pan/tilt fields to the Waybar JSON output | LOW | S | `waybar.go:14-22`; report `2026-12-06_21-12_*.md` item 29 |
+| 334 | ◻ OPEN | Consolidate the website radius scale into one token in global.css | LOW | S | `global.css:131,139,162`; report `2026-12-07_02-43_*.md` row 37 |
+| 335 | ◻ OPEN | Add to AGENTS.md that erraudit runs from the system PATH, not `go run` | LOW | S | report `2026-11-07_10-55_*.md` item 33 |
+| 336 | ◻ OPEN | Remove the duplicate camera parameter between `newTestDaemon` and `withCameraState` | LOW | S | `main_test.go:189,260`; report `2026-11-07_10-55_*.md` item 47 |
+| 337 | ◻ OPEN | Decide the Spanish UI question; if yes, render the locale in templ, not in the browser | LOW | L | owner decision pending; report `2026-12-06_20-30_*.md` row 24 |
 ---
 
 All completed work lives in `CHANGELOG.md` (`[Unreleased]` carries the post-v0.5.0 work; `[0.5.0]` carries the release). Design decisions and open questions live in `ROADMAP.md` — #116 (structured command types), #123 (multi-word preset names), the NixOS `extraProductIds` option, and hint surfacing (#173, shipped) have recommendation ADRs (`docs/adr/2026-09-18_*.md`, `docs/adr/2026-09-28_*.md`) awaiting Lars's decision.

@@ -106,35 +106,35 @@ Ordered by impact. Items 1-3 are hygiene for this session; 4-23 are the plan's r
 8. M6 remainder: give the "Recognized" table its Status column back, or record the deviation in the plan.
 9. M18 docs information architecture (#237).
 10. M17 FAQ, requirements line, comparison (#236; gate G4).
-11. M11 hero lens demo (#230; gate G0).
+11. M11 hero lens demo (#230; gate G0). **→ routed to TODO_LIST, the "Website M11: hero demo, an SVG lens tracks the pointer" row**
 12. M14 motion and template tells, delete dead CSS and `comparisons` (#233).
 13. M13 anatomy pass (#232).
-14. M19 mobile pass (#238).
+14. M19 mobile pass (#238). **→ routed to TODO_LIST, the "Website M19: mobile pass" row**
 15. M21 API and Security pages (#240) — confirm the in-progress files, verify facts against `handlers.go`.
 16. M22 debug bundle, camera checker, page feedback (#241; gate G7).
 17. M24 SEO, RSS, `llms.txt` (#243) — `llms.txt.ts` already in the tree.
-18. M25 Lighthouse and axe gates (#244).
+18. M25 Lighthouse and axe gates (#244). **→ routed to TODO_LIST, the "Lighthouse CI and axe on `dist` with budgets" row**
 19. M15 showcase crops (#234).
-20. M16 demo video refresh (#235).
-21. M12 typed terminal (#231).
-22. M20 OG cards, 404 (#239).
+20. M16 demo video refresh (#235). **→ routed to TODO_LIST, the "Website M16: demo video refresh in HyperFrames" row**
+21. ~~M12 typed terminal (#231).~~ done (docs-health pass -:v:TODO #231 done 2026-12-09; TerminalCard.astro + hero-tabs.ts on master)
+22. ~~M20 OG cards, 404 (#239).~~ done (docs-health pass -:v:TODO #239 done: open-graph route + 404.astro shipped, OG font ruling recorded)
 23. M26 docs media and manifest (#245), then M27 close-out (#246).
 24. Decide the file-size policy (#202): refactor the 25 oversized files, raise the threshold, or curate the skip.
 25. `go-structure-linter`: record the flat root layout and missing `/cmd/` as an accepted exception in the BuildFlow config.
 26. `cue-vet`: `release.yml` needs tag-push-only `on.push.branches` removed and permissions that satisfy the fleet schema.
 27. `binary-check`: allow `demo.mp4` or move the video out of git (LFS or release asset).
-28. `docs-gates` audit-all and cadence are red: run both commands and resolve.
+28. ~~`docs-gates` audit-all and cadence are red: run both commands and resolve.~~ done (docs-health pass -:v:resolved 2026-12-12: harvest landed TODO #279-#337, 26 reports archived, docs-gates re-run green)
 29. `gomod-check`: ignore `dist` in `go.mod`.
-30. `nix-checker`: extract `vendorHash` into its own file so `flake.nix` and `package.nix` cannot drift.
+30. `nix-checker`: extract `vendorHash` into its own file so `flake.nix` and `package.nix` cannot drift. **→ routed to TODO_LIST, the "Extract vendorHash into one sourced Nix file" row**
 31. Fix the 3 mypy errors and 3 vulture findings in `tools/`; add at least one pytest so the step is not vacuous.
-32. Add `lychee` and `vulnix` to the devShell.
+32. Add `lychee` and `vulnix` to the devShell. **→ routed to TODO_LIST, the "Add lychee and vulnix to the flake devShell" row**
 33. Rebuild and reinstall BuildFlow; vacuum its state DB; find out why `go mod tidy` takes over 20 s.
 34. CI fuzz step: add `-run '^$'` so each fuzz target stops re-running the whole suite.
-35. Raise `datastarTestTimeout` or replace the fixed deadline with a readiness wait.
+35. Raise `datastarTestTimeout` or replace the fixed deadline with a readiness wait. **→ routed to TODO_LIST, the "Raise `datastarTestTimeout` or replace the fixed 3s deadline" row**
 36. Triage the 36 `branching-flow` struct-size findings (4 god structs: `Daemon` 27 fields, `webStatus` 25) — layout ADR already covers direction.
 37. `library-policy`: decide on `httputil/endpoints` (already recorded as do-not-adopt) and the `promhttp` exception (ROADMAP won't-do).
 38. Annotate the 3 archived status reports that `md-go-validator` flags (`// skip-validate`).
-39. Hardware session #166: closes #138-#141, #150, #129, #219.
+39. Hardware session #166: closes #138-#141, #150, #129, #219. **→ routed to TODO_LIST, the "Hardware-verification bundle — one wired session closes" row**
 40. #210 CSRF on the 19 unauthenticated POST endpoints (owner ruling).
 41. #206 hardware-verify the Piko Dual; #217 drop "Experimental" after a device report.
 42. #216 hardware-verify the four app-classified fixed-lens models.
@@ -144,7 +144,7 @@ Ordered by impact. Items 1-3 are hygiene for this session; 4-23 are the plan's r
 46. #203 vendorHash placeholder check in the auto-commit gate (cross-repo).
 47. #148 send the staged innoextract upstream PR.
 48. #176 confirm the auto-commit build gate is active after the NixOS switch; #183 SystemNix port wiring.
-49. SSE handler: coalesce burst notifications into one trailing re-render.
+49. SSE handler: coalesce burst notifications into one trailing re-render. **→ routed to TODO_LIST, the "Coalesce burst SSE notifications into one trailing re-render" row**
 50. Make `oxlint` a website gate and clean `static/app.js` and `public/js/*.js` to the modern style.
 
 ## g) Questions I cannot answer myself

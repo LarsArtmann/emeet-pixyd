@@ -91,7 +91,7 @@ func TestIntegration_HIDTrackingToggle(t *testing.T) {
 	camera := d.state.Camera
 	d.mu.RUnlock()
 
-	if camera != pixy.StateTracking {
+	if camera != pixy.DesiredTracking {
 		t.Errorf("camera state = %s, want tracking", camera)
 	}
 

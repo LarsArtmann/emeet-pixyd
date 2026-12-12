@@ -109,7 +109,7 @@ Nothing reached HEAD broken; all gates green at rest. Honest process failures, d
 20. Commit the two cross-project lessons to crush-config `references/lessons.md`: (a) 0-based/1-based linespec discipline, (b) spec-count assertion before apply
 21. Website push so the quickshell/presets guide fixes deploy (rides website.yml)
 22. Per-item verdict upgrade for the fleet-trio §f rows (b1) — next time that corpus is touched
-23. Add an HTML supersession banner to the archived 05-05 HTML (d9)
+23. Add an HTML supersession banner to the archived 05-05 HTML (d9) **→ routed to TODO_LIST, the "Add a supersession banner to the archived `2026-10-01_05-05` HTML report" row**
 24. ROADMAP: consider a "docs/status hygiene" line — the archive grew 12→52 status files this sweep; manifests exist, an archive index could help navigation
 25. Verify the pma-swept commits preserved the manifest + routed-verdict content byte-identically (spot diff `c3d201d` vs working intent)
 
@@ -127,24 +127,24 @@ Nothing reached HEAD broken; all gates green at rest. Honest process failures, d
 
 **P5 — ROADMAP-grade offshoots (captured 2026-11-05, unscheduled):**
 
-35. Wire the erraudit STRICT gate into CI
+35. Wire the erraudit STRICT gate into CI **→ routed to TODO_LIST, the "Move the strict `erraudit` gate into CI (or a weekly job)" row**
 36. DOMAIN_LANGUAGE error-code taxonomy section
 37. Per-component health registry (`map[string]func() error`)
 38. Five-layer health model documented in monitoring.mdx (D2 exists)
 39. Breaker trip reason + last-trip timestamp in `/api/health`
 40. Presence-dimension split on `emeet_pixyd_camera_state`
 41. Identity-query TTL cache (power-cache pattern)
-42. "Why this exists" docs page
+42. ~~"Why this exists" docs page~~ done (docs-health pass -:v:why-this-exists.mdx shipped; TODO #236 done 2026-12-09)
 43. OG-card custom font (Space Grotesk) + long-title truncation check
 44. PNG→webp screenshots; demo-video reshoot triggers (audio, 9:16, scenes, honesty line, GIF fallback)
-45. Shared-SA ADR + Workload Identity evaluation (web presence)
+45. Shared-SA ADR + Workload Identity evaluation (web presence) **→ routed to TODO_LIST, the "Write an ADR evaluating Workload Identity Federation" row**
 
 **P6 — hygiene (micro, no rows by convention):**
 
 46. `dryRun` field placement in `presetPullOutcome` (micro refactor)
 47. Preset-push tests still in `power_test.go` (cosmetic move)
-48. Four-segment variant-picker golden assertion (micro)
-49. `global.out.css` track-vs-gitignore decision (micro)
+48. ~~Four-segment variant-picker golden assertion (micro)~~ done (docs-health pass -:v:tests/webui/e2e/panel.spec.ts:149-157 asserts the four-button variant group)
+49. ~~`global.out.css` track-vs-gitignore decision (micro)~~ done (docs-health pass -:v:moot: global.out.css deleted (TODO #233 done))
 50. benchstat command note in `docs/benchmarks/` (micro)
 
 ## g) QUESTIONS (cannot figure out myself)

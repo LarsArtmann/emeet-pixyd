@@ -144,7 +144,7 @@ Not broken, for the record: `power_test.go:295` "declared and not used" is a sta
 | 9 | `ShowcaseSection.astro`: video without traffic lights, the two crops with captions and the honest "no camera attached" note, `playsinline`, poster `fetchpriority="high"` | High | S | Feature |
 | 10 | Dead code removal with `trash`: `animations.js`, `copy-code.js`, `hero-code.ts`, `Card.astro`, `UseCasesSection.astro`, `global.out.css`, `webui-full.png`, `demo-poster.png`; prune `sections.ts` and `types.ts`; drop `ClientRouter` from `LandingLayout.astro` | High | S | Cleanup |
 | 11 | `WhySection.astro`: left-aligned prose, the reverse-engineering facts (162 commands mapped, 108 byte-identical, config and commit handshake), link to the HID protocol page | High | S | Feature |
-| 12 | `CTASection.astro`: closing block with one copyable install per path and the Download button; no arrows | High | S | Feature |
+| ~~12~~ | ~~`CTASection.astro`: closing block with one copyable install per path and the Download button; no arrows~~ done (docs-health pass -:v:CTASection.astro copyable install blocks + Download button shipped; Sections.astro renders it) | ~~High~~ | ~~S~~ | ~~Feature~~ |
 | 13 | `Footer.astro`: remove the `data-animate` attribute | Medium | S | Cleanup |
 | 14 | `FAQPage` JSON-LD matching the visible FAQ (F17.9) | Medium | S | Feature |
 | 15 | Landing JSON-LD: `softwareVersion` from `release.json`, `screenshot`, `featureList`, `sameAs` (F24.2) | Medium | S | Feature |
@@ -169,7 +169,7 @@ Not broken, for the record: `power_test.go:295` "declared and not used" is a sta
 | 34 | Lighthouse: `lighthouserc.json` with budgets and a CI step; decide blocking or report-only for the first weeks (F25.2, F25.3) | Medium | M | Quality |
 | 35 | axe on `dist`: finish or adopt the other session's Playwright setup; fix findings in scope (F25.4, F25.5) | Medium | M | Quality |
 | 36 | Changelog page: strip the imported `# Changelog` heading at build time instead of hiding it (d7) | Low | S | Cleanup |
-| 37 | `global.css`: one radius token and one shadow token; `rounded-xl` and `rounded-lg` still mix (F14.5) | Low | S | Cleanup |
+| 37 | `global.css`: one radius token and one shadow token; `rounded-xl` and `rounded-lg` still mix (F14.5) **→ routed to TODO_LIST, the "Consolidate the website radius scale into one token in global.css" row** | Low | S | Cleanup |
 | 38 | Copy pass on the landing (copywriting skill): H1, subhead, section leads; remove the remaining em dashes in component copy | Medium | S | Documentation |
 | 39 | Check the assumed OG image size in `Head.astro` (1200 by 630) against the real astro-og-canvas output | Low | S | Bug |
 | 40 | `FIREBASE_DEPLOY_SETUP.md`: mention the two smoke steps and the drift guard in the runbook | Low | S | Documentation |

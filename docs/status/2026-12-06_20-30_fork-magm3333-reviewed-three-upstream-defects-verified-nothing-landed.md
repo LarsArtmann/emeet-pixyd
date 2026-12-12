@@ -164,7 +164,7 @@ Twenty-five real items, ranked by impact. Not padded to fifty: everything else I
 | 21 | `checkExternalDeps(commander, autoMode)`: warn about `wpctl` and `notify-send` only when the feature is on | Low | S | Quality |
 | 22 | Document zoom availability per capture mode in the PTZ guide, once verified | Low | S | Documentation |
 | 23 | Authenticated reverse-proxy recipe in the docs for remote access | Low | S | Documentation |
-| 24 | Spanish UI: decide; if yes, render the locale in templ rather than patching it in the browser | Low | L | Feature |
+| 24 | Spanish UI: decide; if yes, render the locale in templ rather than patching it in the browser **→ routed to TODO_LIST, the "Decide the Spanish UI question; if yes, render the locale in templ, not in the browser" row** | Low | L | Feature |
 | 25 | Patrol routes (record, replay, loop): roadmap idea, only if item 8 says yes | Low | L | Feature |
 
 ## g) Questions I can not answer myself

@@ -110,7 +110,7 @@ Ranked, grounded in this session's observations + the repo's documented state. (
 **Docs**
 31. `docs/DOMAIN_LANGUAGE.md` — add DesiredCameraMode/TrackModePref/USBProductID/DegradedReason as domain terms (the glossary should own the new vocabulary).
 32. AGENTS.md gotchas: the "auto-commit daemon may sweep mid-task; commit-then-amend" process note (✦).
-33. AGENTS.md gotchas: erraudit binary is system-installed (`/run/current-system/sw/bin/erraudit`), not a `go run` module (✦).
+33. AGENTS.md gotchas: erraudit binary is system-installed (`/run/current-system/sw/bin/erraudit`), not a `go run` module (✦). **→ routed to TODO_LIST, the "Add to AGENTS.md that erraudit runs from the system PATH, not `go run`" row**
 34. The layout ADR cross-link: review HTML ↔ ADR ↔ plan ↔ TODO_LIST header all reference each other now; one "type-safety sweep" index line in the review doc pointing at the four landed commits would complete the loop.
 35. FEATURES.md "two PARTIALLY_FUNCTIONAL items" prose (§:205) still says v0.5.0 shipped 2026-10-31 — the v0.6.0 release happened since; refresh the prose at the next release.
 
@@ -130,7 +130,7 @@ Ranked, grounded in this session's observations + the repo's documented state. (
 44. `DisplayCameraState` could take the snapshot struct instead of two args if it grows a third input (YAGNI now).
 45. `statusSnapshot.Camera` doc comment references `.CameraState()` projection — the machine-surface projection is currently a bare method call at three sites; a tiny `machineCameraState()` helper would DRY if a fourth appears.
 46. `ExternalDepReason` prefix constant `degradedExternalDepPrefix` is unexported and only used by the constructor — could inline it into the constructor (one less symbol).
-47. The `withCameraState` option name now duplicates `newTestDaemon`'s positional param — one of the two could go.
+47. The `withCameraState` option name now duplicates `newTestDaemon`'s positional param — one of the two could go. **→ routed to TODO_LIST, the "Remove the duplicate camera parameter between `newTestDaemon` and `withCameraState`" row**
 48. `TestDisplayCameraState` loops both online and offline cases — a 4th desired mode added later auto-covers; no action, just noting the table is future-proof.
 49. Keep the templ drift watch: the concurrent-session recurrence happened TWICE in one day; if a third occurs, consider a git hook blocking `_templ.go` commits whose version header ≠ go.mod version (mechanical check, cheap).
 50. After #166 hardware session: revisit `loadState`'s normalize-ANY-invalid-camera semantics (session widened "offline-only" → "any non-intent value"; garbage-string files now survive with privacy + preserved rest — deliberate, but worth a second opinion after the wire format is hardware-pinned).

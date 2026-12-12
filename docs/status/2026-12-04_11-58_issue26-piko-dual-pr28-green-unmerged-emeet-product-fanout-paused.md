@@ -295,8 +295,8 @@ Reported 11 candidate PIDs with quoted snippets; I re-fetched 7 of its citations
 
 | #   | Task                                                                                                             | Impact   | Effort | Category      |
 | --- | ---------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
-| 1   | Merge PR #28 (`gh pr merge 28 --squash` with explicit subject/body)                                              | Critical | S      | Feature       |
-| 2   | Answer (g); resume the fan-out on an allowed provider or after 18:30                                             | Critical | S      | Process       |
+| ~~1~~   | ~~Merge PR #28 (`gh pr merge 28 --squash` with explicit subject/body)~~ done (docs-health pass -:v:squash-merged as 48b1ebb, issue #26 auto-closed) | ~~Critical~~ | ~~S~~ | ~~Feature~~ |
+| ~~2~~   | ~~Answer (g); resume the fan-out on an allowed provider or after 18:30~~ done (docs-health pass -:v:fan-out completed: 11 fixed-lens models + 3 enumeration commits landed) | ~~Critical~~ | ~~S~~ | ~~Process~~ |
 | 3   | Comment on #26 for @eagleusb: link the merge, say "experimental", ask for `emeet-pixyd device`, `sync`, and `/sys/class/hidraw/*/device/uevent` output | High | S | Documentation |
 | 4   | `nextd done LarsArtmann/emeet-pixyd#26` after the merge                                                          | High     | S      | Process       |
 | 5   | Parse the 47 saved pages properly (name, probes, video/HID interfaces) into a results file — local, no network   | High     | S      | Feature       |
@@ -307,7 +307,7 @@ Reported 11 candidate PIDs with quoted snippets; I re-fetched 7 of its citations
 | 10  | Resolve `00af` (Nova 4K vs S600) by reading the saved page                                                      | Medium    | S      | Feature       |
 | 11  | PR: Piko `00c8` as PIXY-family experimental (waits on 8)                                                        | High     | S      | Feature       |
 | 12  | PR: Piko+ `00c7` as PIXY-family experimental (waits on 8)                                                       | High     | S      | Feature       |
-| 13  | PR: recognize C960 Ultra `00f1` (worktree `feat/c960-ultra` exists)                                             | Medium    | S      | Feature       |
+| 13  | PR: recognize C960 Ultra `00f1` (worktree `feat/c960-ultra` exists) **→ routed to TODO_LIST, the "Recognize the C960 Ultra (`00f1`) once a device owner reports its output" row** | Medium    | S      | Feature       |
 | 14  | PR: recognize C960 4K `0093` `00b6` `00ec`                                                                       | Medium    | S      | Feature       |
 | 15  | PR: recognize C960 AF `00a7` `00ed`                                                                              | Medium    | S      | Feature       |
 | 16  | PR: recognize C950 4K `00b4`                                                                                     | Medium    | S      | Feature       |
@@ -323,19 +323,19 @@ Reported 11 candidate PIDs with quoted snippets; I re-fetched 7 of its citations
 | 26  | PR: C950 gains `002c` `00ba`; C960 2K gains `00a3`                                                               | Medium    | S      | Feature       |
 | 27  | Test: registry ↔ udev alternation anti-drift (E5)                                                                | High     | S      | Quality       |
 | 28  | Refactor: fuzz allowlist derived from the registry (E6)                                                          | Medium    | S      | Quality       |
-| 29  | Review checklist for product PRs, written into the fan-out prompts (E7)                                          | Medium    | S      | Process       |
+| ~~29~~  | ~~Review checklist for product PRs, written into the fan-out prompts (E7)~~ done (docs-health pass -:v:checklist durably recorded in AGENTS.md product-ID bullet) | ~~Medium~~ | ~~S~~ | ~~Process~~ |
 | 30  | Merge cascade for the stack with tree-hash verification; clean up worktrees at the end                           | High     | S      | Process       |
 | 31  | Handle PID-less products per your answer: PIXY Dual, PIXY Wireless, Nova 4K Dual, C63E 4K Dual                   | Medium    | S      | Documentation |
 | 32  | ROADMAP: replace "PIXY Wireless — no USB product ID is publicly known yet" with today's findings; add Piko family | Low      | S      | Documentation |
 | 33  | #206 checklist: add `HID_NAME` capture and the `isPixyName` gate (E12)                                            | Medium    | S      | Documentation |
-| 34  | AGENTS.md memory updates (E9)                                                                                     | High     | S      | Documentation |
+| ~~34~~  | ~~AGENTS.md memory updates (E9)~~ done (docs-health pass -:v:AGENTS.md PIXY-family + multi-device classification bullets landed) | ~~High~~ | ~~S~~ | ~~Documentation~~ |
 | 35  | HARVEST this section into `TODO_LIST.md` / `ROADMAP.md` (docs-health HARVEST)                                     | Medium    | S      | Documentation |
 | 36  | Log wording "found PIXY-family device" (E11)                                                                      | Low      | S      | Cleanup       |
 | 37  | Verify the live website (`supported-devices`) after the master deploy                                              | Medium    | S      | Documentation |
 | 38  | Release `v0.7.0` after the PIXY-family PRs land (your call)                                                       | High     | M      | Feature       |
 | 39  | CI lint pin `v2.14.0` vs host `v2.15.0`: align, and fix the AGENTS.md sentence about the devShell version        | Low      | S      | Cleanup       |
 | 40  | Fix or dismiss the `golangci_lint_ls` pane error / `.crushrc` pins (E14)                                          | Low      | S      | Cleanup       |
-| 41  | Trash `/tmp/emeet.text.dis`, `/tmp/emeet.exe`, `/tmp/devpages` when done (E13)                                   | Low      | S      | Cleanup       |
+| ~~41~~  | ~~Trash `/tmp/emeet.text.dis`, `/tmp/emeet.exe`, `/tmp/devpages` when done (E13)~~ done (docs-health pass -:v:/tmp/emeet.text.dis, /tmp/emeet.exe, /tmp/devpages all absent) | ~~Low~~ | ~~S~~ | ~~Cleanup~~ |
 | 42  | Dependabot PR #23 red `Nix` build (vendorHash?) — not from this session, flagging only                            | Low      | M      | Bug           |
 
 ---

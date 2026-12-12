@@ -82,14 +82,14 @@ Final PR ledger: merged = #28, #29. Closed-after-landing = #31, #32 (these two w
 7. Soften README and `supported-devices.mdx` rows for Nova, Nova 4K, C60E 4K, C980 Pro.
 8. Sort the PIDs inside the C960 row (`003f`, `2013`, `006d`... is not ascending).
 9. Move `emeet-pids.md` and `studio-device-classes.md` into `docs/research/` and link them from TODO #216.
-10. Check and update `website/src/data/features.ts` for the new models.
+10. ~~Check and update `website/src/data/features.ts` for the new models.~~ **Superseded — superseded by TODO #242 (registry-generated tables + drift test, done 2026-12-09).**
 11. Check `docs/hid-protocol.md` and `docs/emeet-studio-official-app-comparison.md` section 2.2 against the registry.
 12. Check website `troubleshooting.mdx`, `changelog.mdx`, `CONTRIBUTING.md`, `PRODUCT.md` for stale device lists.
 13. Extend `TestDeviceRegistry_DocsListEveryModel` to whichever of those files keep a device list.
 14. ROADMAP.md: PIXY Wireless, Piko family, motorized-vs-fixed question, Nova 4K Dual / C63E 4K Dual (app PIDs `0x00FD`, `0x00E1`, no linux-hardware page).
 15. TODO #216: decode the Qt resource QML (`PtzDeviceOptVM`, `isPixy`) or follow the `0x1760` switch at `/tmp` disassembly lines 1490215 and 1323069 (the disassembly is trashed; regenerate with `objdump -d -M intel -j .text` from the specimen).
 16. TODO #217 / issue #45: Piko and Piko+ registration once a device owner reports output.
-17. Issue #46: C960 Ultra classification.
+17. Issue #46: C960 Ultra classification. **→ routed to TODO_LIST, the "Recognize the C960 Ultra (`00f1`) once a device owner reports its output" row**
 18. Check on @eagleusb's `status`/`battery` output for Piko Dual (#206) and drop "Experimental" when confirmed.
 19. `0034` C970L and `0x2015`/`0x1912` enumerations: confirm against a second source (linux-hardware only).
 20. Non-webcam EMEET PIDs (`004c`, `007b`, `008f`, `1800`, `1930`, `2001`, `2005`): make `UnsupportedDeviceHint` name them (speaker, adapter) instead of "unknown EMEET device".
@@ -97,14 +97,14 @@ Final PR ledger: merged = #28, #29. Closed-after-landing = #31, #32 (these two w
 22. Dependabot #23 and #30: review and merge.
 23. Generate `modules/nixos.nix` udev alternation from the registry instead of pinning it by a test.
 24. Same for the `flake.nix` vmTest assertion string.
-25. `uevent_fuzz_test.go` model allowlist is still hand-maintained: derive it from the registry.
-26. Fold `probe_video_test.go` / `probe_hidraw_test.go` per-model tests into a registry-driven loop like `TestResolveProductID_FixedUVCRegistry`.
-27. Split `TestResolveProductID` further if it grows (maintainability index 19 at the limit before the refactor).
+25. `uevent_fuzz_test.go` model allowlist is still hand-maintained: derive it from the registry. **→ routed to TODO_LIST, the "Derive the uevent fuzz seeds' model allowlist from the pixy registry" row**
+26. Fold `probe_video_test.go` / `probe_hidraw_test.go` per-model tests into a registry-driven loop like `TestResolveProductID_FixedUVCRegistry`. **→ routed to TODO_LIST, the "Fold probe_video/probe_hidraw per-model tests into a registry-driven loop" row**
+27. ~~Split `TestResolveProductID` further if it grows (maintainability index 19 at the limit before the refactor).~~ **NOT-DO — standing AGENTS.md policy: new fixed-UVC IDs use the registry-driven TestResolveProductID_FixedUVCRegistry, never named cases.**
 28. Add `Model...` constants for the remaining repeated model strings (Nova, Nova 4K, C960 4K, C960 AF, S600 enumerations use literals twice each).
 29. Make `addmodel.py` a repo tool (`tools/addmodel/`) with the spec format documented, instead of a scratch script.
 30. Record the "PIXY-family device add" checklist as a second spec kind (udev, flake, vmTest, ADR) once Piko lands.
-31. Fix `mkdrafts.py` so enumeration PRs get their own commit subject.
-32. Write the landing rule (fresh branch per PR, no stacking) into `CONTRIBUTING.md`.
+31. Fix `mkdrafts.py` so enumeration PRs get their own commit subject. **→ routed to TODO_LIST, the "Fix or repo-ify mkdrafts.py so enumeration PRs get distinct commit subjects" row**
+32. ~~Write the landing rule (fresh branch per PR, no stacking) into `CONTRIBUTING.md`.~~ done (docs-health pass -:v:landing rule recorded in AGENTS.md (fresh branch per product PR, no stacking))
 33. Add a CI job or test that fails when README/MDX tables are mis-padded.
 34. `EMEET_PIXYD_EXTRA_PRODUCT_IDS` docs: mention it is only for PIXY-family variants.
 35. Update `docs/DOMAIN_LANGUAGE.md` Anti-Language with "unknown EMEET device (for a registered model)".
@@ -112,13 +112,13 @@ Final PR ledger: merged = #28, #29. Closed-after-landing = #31, #32 (these two w
 37. Shared Go build cache was trimmed mid-lint twice (`cache entry not found: bad checksum`): check what trims `/mnt/buildcache/go-build`.
 38. Pre-commit hook failed spuriously on that cache corruption about ten times: add a retry or a cache-health check to `scripts/pre-commit`.
 39. Archive this report per docs-health (HARVEST mode) once items are triaged.
-40. Record in AGENTS.md that `GOLANGCI_LINT_CACHE=$(mktemp -d)` gives trustworthy verdicts.
+40. Record in AGENTS.md that `GOLANGCI_LINT_CACHE=$(mktemp -d)` gives trustworthy verdicts. **→ routed to TODO_LIST, the "Add the `GOLANGCI_LINT_CACHE=$(mktemp -d)` trustworthiness note to AGENTS.md" row**
 41. Trash `~/.cache/emeet-pixyd/agent/drafts/` and the helper scripts once the release is out, or keep them as tools.
 42. Check the vmTest still asserts the right alternation after `00c8`/`00c7` ever land.
 43. Confirm `website/src/content/docs/getting-started/installation.mdx` still matches the udev rule list.
 44. Ask a Piko Dual owner (via #26) whether `preset push` works, since slot count is assumed.
 45. Review the other session's uncommitted `go.mod`/`go.sum`/`model_test.go` changes in the main checkout before anyone else commits there.
-46. Re-check `docs/status/` for the previous report (`2026-12-04_11-58_...`) and mark it superseded by this one.
+46. ~~Re-check `docs/status/` for the previous report (`2026-12-04_11-58_...`) and mark it superseded by this one.~~ **Superseded — superseded 2026-12-12: the 11-58 report carries a Live remainder banner and sits in docs/status/archive/.**
 47. Close #45/#46 or convert to PRs once evidence arrives.
 48. After the tag: confirm the update checker offers `v0.7.0` from a `v0.6.0` install.
 49. Add the four product-line-classified models to the troubleshooting page with a "tell us if it has a motor" note.

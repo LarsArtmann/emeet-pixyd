@@ -131,23 +131,23 @@ Behavior changes worth knowing, all in tests:
 
 Ordered by value for this session's scope; the later ones are ROADMAP fuel, not commitments.
 
-1. Fix `integration_hardware_test.go:94` (`DesiredCameraMode` vs `StateTracking`).
+1. ~~Fix `integration_hardware_test.go:94` (`DesiredCameraMode` vs `StateTracking`).~~ done (docs-health pass -:v:fixed 2026-12-12: integration_hardware_test.go:94 now compares pixy.DesiredTracking; go vet -tags=integration clean)
 2. Run the integration suite on real hardware after this refactor.
 3. Add `art-dupl baseline` + `check` to CI with the 5 accepted groups.
 4. Collapse the two remaining SSE preamble groups into one shared helper.
 5. Merge `assertHTTPStatusOK` into `assertStatusCode` (one fails, one errors: pick one).
 6. Move the remaining HTTP helpers from `integration_test.go` into `test_fixtures_test.go`.
-7. Split `newFrozenWarnLimiter` and `newSpeedCaptureDaemon` to remove the `_` returns.
+7. Split `newFrozenWarnLimiter` and `newSpeedCaptureDaemon` to remove the `_` returns. **→ routed to TODO_LIST, the "Split `newFrozenWarnLimiter`/`newSpeedCaptureDaemon` so callers drop the blank identifiers" row**
 8. Add a short AGENTS.md note under Testing naming the fixture file and the
    "simulator option first" ordering rule.
-9. Re-scan at `-t 4` and `-t 3` once, to see what sits just under the threshold.
+9. Re-scan at `-t 4` and `-t 3` once, to see what sits just under the threshold. **→ routed to TODO_LIST, the "Re-run the clone scan at thresholds 4 and 3" row**
 10. Re-read the 5 accepted groups and write the one-line acceptance rationale next to each.
 11. Make `createEmptyFile` take a mode, or document why `0o600` is fine.
 12. Check whether the website docs or the quickshell guide reference any renamed test.
 13. Decide the CSRF middleware (TODO_LIST #210), still owner-blocked.
 14. Hardware-verify the assumed HID values (TODO #166).
 15. Take fresh web UI screenshots showing the online state (TODO #129).
-16. Cut the pending release tag noted in the 2026-12-05 14:07 status report.
+16. Cut the pending release tag noted in the 2026-12-05 14:07 status report. **→ routed to TODO_LIST, the "Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified" row**
 17. Bump the CI golangci-lint pin if the devShell lint version moved.
 18. Run the fuzz targets once locally; they were not run here.
 19. Run `nix build` once the tree is quiet, to confirm `vendorHash` is still right.
@@ -155,15 +155,15 @@ Ordered by value for this session's scope; the later ones are ROADMAP fuel, not 
     broken intermediate steps (the build gate holds on `go build` + `go vet`, which should
     have caught them).
 21. Sweep `*_test.go` for remaining `webSrv := &webServer{daemon: d}` hand-rolled servers.
-22. Sweep `*_test.go` for remaining `d.mu.Lock(); d.state.X = ...; d.mu.Unlock()` triples.
-23. Sweep `*_test.go` for remaining `http.NewRequestWithContext` + `Client().Do` pairs.
-24. Turn `TestWeb_PresetSaveRejectsInvalidName` and `TestWeb_PresetActionRejectsInvalidName`
+22. Sweep `*_test.go` for remaining `d.mu.Lock(); d.state.X = ...; d.mu.Unlock()` triples. **→ routed to TODO_LIST, the "Sweep test files for remaining `d.mu.Lock` state-mutation triples" row**
+23. Sweep `*_test.go` for remaining `http.NewRequestWithContext` + `Client().Do` pairs. **→ routed to TODO_LIST, the "Route remaining hand-rolled test HTTP requests through the shared post/get helpers" row**
+24. Turn `TestWeb_PresetSaveRejectsInvalidName` and `TestWeb_PresetActionRejectsInvalidName` **→ routed to TODO_LIST, the "Table-drive the two web preset invalid-name rejection tests" row**
     into one table.
-25. Turn the `TestSimulator_CircuitBreaker_*` pair that sets `sim.commitErr` into a table.
+25. Turn the `TestSimulator_CircuitBreaker_*` pair that sets `sim.commitErr` into a table. **→ routed to TODO_LIST, the "Table-drive the simulator circuit-breaker tests" row**
 26. Table-drive the three `TestWeb_WebStatusAll*` tests in `web_audio_test.go` (camera,
     audio, one shape).
-27. Rename `web_audio_test.go`: it holds web status and endpoint-method tests too.
-28. Add a test for the `litBaseline` retry path, or drop the retry again if it is unwanted.
+27. Rename `web_audio_test.go`: it holds web status and endpoint-method tests too. **→ routed to TODO_LIST, the "Rename `web_audio_test.go` to match its web-status and endpoint-method content" row**
+28. Add a test for the `litBaseline` retry path, or drop the retry again if it is unwanted. **→ routed to TODO_LIST, the "Add a test for the litBaseline dark-room retry path, or drop the retry" row**
 29. Record the 5 accepted clone groups in the report under `docs/reviews/` for the next audit.
 30. Check that the auto-committed intermediate states did not break `git bisect`.
 

@@ -125,7 +125,7 @@ Hygiene from this session:
 5. Run the documented DankMaterialShell widget on a real shell: daemon down shows `off`, camera unplugged shows `offline`, tracking shows the mode. High, S, Quality, needs a graphical session.
 6. Remove `ROADMAP.md:111`, which says the unsupported-hint surfacing awaits a decision; TODO #173 shipped in 0.6.0 per the CHANGELOG. Medium, S, Documentation.
 7. `controllable_contract_test.go:23-25`: the comment claims the pins keep a doc row honest and names a path that no longer holds the table. Reword it to what the tests do. Medium, S, Cleanup.
-8. Restore the `ChargeSta` 1-versus-2 wording in `ROADMAP.md:73`. Low, S, Documentation.
+8. ~~Restore the `ChargeSta` 1-versus-2 wording in `ROADMAP.md:73`. Low, S, Documentation.~~ **Superseded — superseded: ROADMAP device-research lines rewritten; ChargeSta fact lives in AGENTS.md (ChargeStatus typed) + TODO #166.**
 
 NixOS module:
 
@@ -152,7 +152,7 @@ Widgets:
 26. Verify that `XMLHttpRequest` works under Quickshell. If it does, replace the widget's `curl` subprocess and drop that PATH dependency. Medium, S, Feature.
 27. Let the example widget use `inCall`, `batteryPercent`, `batteryCharging`, `controllable` and `update`. Medium, S, Feature.
 28. Waybar guide: add the Nix form (`programs.waybar.settings.mainBar."custom/emeet-pixyd"`) and a `waybarStyle` snippet. Medium, S, Documentation.
-29. Waybar JSON: add the `auto` and pan/tilt fields (`ROADMAP.md:73`). Low, S, Feature.
+29. Waybar JSON: add the `auto` and pan/tilt fields (`ROADMAP.md:73`). Low, S, Feature. **→ routed to TODO_LIST, the "Add `auto` and pan/tilt fields to the Waybar JSON output" row**
 30. README and `FEATURES.md`: say plainly that the bar widgets are configured outside this flake, and that the DankMaterialShell plugin is copy-paste from the docs, not a package. Medium, S, Documentation.
 31. `related-tools.mdx:50-52`: the Home Manager entry should say that no Home Manager module exists and link to the Installation page. Low, S, Documentation.
 32. `AGENTS.md` "Shell-widget status API" bullet: add `degraded`, `reasons` and `unsupportedHint`; once M21 has landed, point at `reference/http-api.mdx` instead of restating fields. Low, S, Documentation.
