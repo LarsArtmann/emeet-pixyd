@@ -2,6 +2,8 @@ module github.com/LarsArtmann/emeet-pixyd
 
 go 1.27
 
+ignore ./dist
+
 require (
 	github.com/a-h/templ v0.3.1100
 	github.com/coreos/go-systemd/v22 v22.7.0
