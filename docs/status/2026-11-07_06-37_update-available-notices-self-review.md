@@ -73,7 +73,7 @@
 3. Migrate `EMEET_PIXYD_DEBUG` parsing to `pixy.ParseBool` (kill the bool-env split brain)
 4. Test: broadcast fires exactly on verdict transition (SSE morph-in pin)
 5. OTel: `emeet_pixyd_update_available` gauge + `update_last_check` timestamp (observe the checker like everything else)
-6. `cli-reference.mdx`: document the `version` update hint
+6. `cli-reference.mdx`: document the `version` update hint **→ routed to TODO_LIST Open, the "Document the `version` command's update-available hint in cli-reference.mdx" row**
 7. Open + update `waybar.mdx` (tooltip line) and check `monitoring.mdx` for status-field duplication
 8. Check `SECURITY.md` for a privacy/supply-chain note on the new outbound GitHub call
 9. Persist last-check timestamp/verdict in the state dir; skip/retry-early on rapid restarts (rate-limit dampening)
@@ -85,7 +85,7 @@
 15. Set an explicit `User-Agent: emeet-pixyd/<version>` on update fetches (default Go UA leaks toolchain version)
 16. Harvest this report's (f) into `TODO_LIST.md`/`ROADMAP.md` (docs-health HARVEST)
 17. ~~Clean the /tmp e2e litter (`tmp.TRxZolZq55/`, `/tmp/eptest.pid`)~~ done (docs-health pass -:v:/tmp/tmp.TRxZolZq55 and /tmp/eptest.pid absent 2026-12-12)
-18. Consider `update` as an additive Waybar JSON field (tooltip-only today)
+18. Consider `update` as an additive Waybar JSON field (tooltip-only today) **→ routed to TODO_LIST Open, the "Consider `update` as an additive Waybar JSON field (tooltip-only today)" row**
 19. Panel: shorten the flake SHA version display in the footer (`e8013c9a…` instead of 40+ chars) — noticed ugliness, pre-existing
 20. Decide + document: should `--version` (flag path) ever show the hint? (currently socket `version` only)
 21. Dismissibility/collapse for the footer notice after first sight (Crush shows it persistently; ours does too — confirm wanted)
