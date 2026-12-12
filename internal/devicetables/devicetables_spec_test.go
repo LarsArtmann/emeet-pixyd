@@ -50,11 +50,16 @@ var (
 	markdownEnd   = devicetables.EndMarker(specSection)
 	mdxStart      = mdxMarker(markdownStart)
 	mdxEnd        = mdxMarker(markdownEnd)
+	// specStartToken and specEndToken are the bare marker tokens the section
+	// functions match marker lines against, whatever comment syntax surrounds
+	// them; the trailing space pins the suffix to the token end.
+	specStartToken = strings.TrimPrefix(devicetables.MarkerPrefix, htmlCommentOpen) + specSection + ":start "
+	specEndToken   = strings.TrimPrefix(devicetables.MarkerPrefix, htmlCommentOpen) + specSection + ":end "
 	// unpairedMarkersMessage is the distinctive part of the error both section
 	// functions reject a document without one start followed by one end marker
-	// with. It names the missing tokens, so a stale document shows which
-	// markers it needs.
-	unpairedMarkersMessage = "needs one " + markdownStart + " line followed by one " + markdownEnd + " line"
+	// with. It names the bare tokens, so a stale document shows which markers
+	// it needs.
+	unpairedMarkersMessage = "needs one " + specStartToken + " line followed by one " + specEndToken + " line"
 	// duplicatedMarkerMessage is the distinctive part of the error a document
 	// with a repeated marker is rejected with.
 	duplicatedMarkerMessage = "appears more than once"

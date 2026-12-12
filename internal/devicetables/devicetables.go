@@ -2,7 +2,7 @@
 // the USB product ID registry and manages the markers that surround them.
 package devicetables
 
-//go:generate go run ../../device_tables_gen.go -readme ../../README.md -docs ../../website/src/content/docs/getting-started/supported-devices.mdx
+//go:generate go run ../../device_tables_gen.go -readme ../../README.md -docs ../../website/src/content/docs/getting-started/supported-devices.mdx -ids ../../../website/public/js/device-ids.js
 
 import (
 	"fmt"
