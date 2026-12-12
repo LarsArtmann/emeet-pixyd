@@ -1,8 +1,5 @@
 # Status report: f-list executed end to end — ffmpeg race fixed race-clean, CI toolchain un-frozen, docs trio root-caused in a real browser, whole-module gates green — master push stalled 22h
 > **Live remainder:** none — superseded by 2026-12-12_19-46_flist-executed-push-stall-found-self-review.md; its forward-looking items live in TODO_LIST rows #247–#278 and the 19:46 report.
-{{unwrap}}
-> **Live remainder:** none — superseded by 2026-12-12_19-46_flist-executed-push-stall-found-self-review.md; its forward-looking items live in TODO_LIST rows #247–#278 and the 19:46 report.
-{{/unwrap}}
 
 **Created:** 2026-12-12 17:43 UTC (session ran 2026-12-12 ~02:15–17:43 UTC, continuing `docs/status/2026-12-12_02-33_*.md` under the standing execute-and-verify instruction)
 **Scope:** execution and verification of items 1–6 of the 02:33 report's f-list plus the docs wave (f16–f18): the `cleanupFFmpeg` double-Wait fix, `check-latest` on all setup-go steps, a live-browser root-cause of the three red `docs-navigation.spec.ts` checks, lifecycle + whole-module gates, CHANGELOG/AGENTS/FEATURES and the HARVEST of both 2026-12-11/12 reports into TODO_LIST rows #247–#278. No hardware was touched; the g questions 1–2 of the 02:33 report are resolved by implementation.
