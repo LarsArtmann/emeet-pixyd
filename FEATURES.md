@@ -203,6 +203,14 @@
 | ----------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | WCAG 2.1 AA | 🟡 `PARTIALLY_FUNCTIONAL` | Code-level audit + fixes shipped (aria-labels, `aria-live` toasts, `aria-current` cards, focus-visible, contrast) — see `docs/accessibility-audit.md`. **Manual screen-reader (NVDA/VoiceOver/Orca) and real mobile-device checklists are documented but never executed.** |
 
+## Test Infrastructure
+
+| Feature                  | Status                | Notes                                                                                                                                                                                                                                                                                  |
+| ------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ginkgo BDD Suites        | 🟢 `FULLY_FUNCTIONAL` | Three Ginkgo/Gomega suites (`*_spec_test.go`): root `TestMainSuite` (271 specs: daemon lifecycle, hotplug uevent frames on the captured kernel wire shape, MJPEG frame pump, ffmpeg-shutdown matrix incl. SIGTERM-ignoring processes under `-race`), `internal/pixy` `TestPixySuite` (375), `internal/devicetables` `TestDevicetablesSuite` (81). Verified 2026-12-12. |
+| Website Browser Checks   | 🟢 `FULLY_FUNCTIONAL` | 36 Playwright checks over the built site (`website/tests/e2e/`: landing behaviour, docs navigation incl. tabs/search/copy, axe WCAG 2.1 A/AA at 1440/390 in both themes), run in the `website.yml` build job and locally with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` at a system Chromium. Verified 36/36 on 2026-12-12. |
+| Panel Browser Suite      | 🟢 `FULLY_FUNCTIONAL` | `tests/webui/` Playwright suite over the real daemon panel (89 checks, green 2026-12-12); the Go-side browser runner (`webui_e2e_test.go`, `-tags=e2e`, `REQUIRE_WEBUI_E2E=1`) exists but has no CI workflow yet (TODO_LIST #245).                                                              |
+
 ## Summary
 
 - **Total features:** 89
