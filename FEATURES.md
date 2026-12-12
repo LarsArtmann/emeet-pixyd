@@ -209,12 +209,12 @@
 | ------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ginkgo BDD Suites        | 🟢 `FULLY_FUNCTIONAL` | Three Ginkgo/Gomega suites (`*_spec_test.go`): root `TestMainSuite` (271 specs: daemon lifecycle, hotplug uevent frames on the captured kernel wire shape, MJPEG frame pump, ffmpeg-shutdown matrix incl. SIGTERM-ignoring processes under `-race`), `internal/pixy` `TestPixySuite` (375), `internal/devicetables` `TestDevicetablesSuite` (81). Verified 2026-12-12. |
 | Website Browser Checks   | 🟢 `FULLY_FUNCTIONAL` | 36 Playwright checks over the built site (`website/tests/e2e/`: landing behaviour, docs navigation incl. tabs/search/copy, axe WCAG 2.1 A/AA at 1440/390 in both themes), run in the `website.yml` build job and locally with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` at a system Chromium. Verified 36/36 on 2026-12-12. |
-| Panel Browser Suite      | 🟢 `FULLY_FUNCTIONAL` | `tests/webui/` Playwright suite over the real daemon panel (89 checks, green 2026-12-12); the Go-side browser runner (`webui_e2e_test.go`, `-tags=e2e`, `REQUIRE_WEBUI_E2E=1`) exists but has no CI workflow yet (TODO_LIST #245).                                                              |
+| Panel Browser Suite      | 🟢 `FULLY_FUNCTIONAL` | `tests/webui/` Playwright suite over the real daemon panel (89 checks, green 2026-12-12); the Go-side browser runner (`webui_e2e_test.go`, `-tags=e2e`, `REQUIRE_WEBUI_E2E=1`) exists but has no CI workflow yet (TODO_LIST #249).                                                              |
 
 ## Summary
 
-- **Total features:** 89
-- 🟢 Fully functional: 86
+- **Total features:** 92
+- 🟢 Fully functional: 89
 - 🟡 Partially functional: 2 (Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
