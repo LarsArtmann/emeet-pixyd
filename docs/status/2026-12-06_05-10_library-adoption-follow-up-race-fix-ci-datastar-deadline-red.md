@@ -58,7 +58,7 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 ## f) Next (ranked)
 
 1. ~~Fix the red Go-tests run: make `datastarTestTimeout` load-tolerant (10s) or poll until the event arrives; re-run the fuzz job.~~ done (docs-health pass -:v:root-caused as the SSE connect race, fixed in 2d0a7f1; pinned by TestSSEEndpoint_SubscribesBeforeInitialPatch)
-2. Owner ruling on #210, then implement or record. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated POST /api/* actions" row**
+2. Owner ruling on #210, then implement or record. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated `POST /api/*` actions: `httputil.CSRFMiddleware` + token header on every DataStar request, or accept the loopback exposure and record it as a known limit (plan M10)" row**
 3. Add `withFakeFFmpeg` note to AGENTS.md Testing section. **→ routed to TODO_LIST, the "Document the `withFakeFFmpeg`/`withNoFFmpeg` stream-test pattern in AGENTS.md" row**
 4. ~~Add an MJPEG test through `d.newHTTPServer()`.~~ done (docs-health pass -:v:stack_contract_test.go runs stream/snapshot through d.newHTTPServer() with the real middleware stack)
 5. Slow-tag 31s SSE test. **→ routed to TODO_LIST, the "Add a slow-tagged 31s SSE stream test proving writes outlive proxies" row**
@@ -85,7 +85,7 @@ Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-exe
 26. CHANGELOG: decide whether test-only changes belong there (two of my entries are test-only).
 27. FEATURES.md: add rows for immutable static caching and the download CTA if not present. **→ routed to TODO_LIST, the "Add FEATURES.md rows for immutable static caching and the download CTA" row**
 28. ~~Website: check the hero on mobile after the CTA change.~~ done (docs-health pass -:v:landing.spec.ts 390-px specs green (36/36 browser suite 2026-12-12))
-29. ROADMAP: record the datastartest "no timeout" gap as an upstream item (#214 list).
+29. ROADMAP: record the datastartest "no timeout" gap as an upstream item (#214 list) **→ routed to TODO_LIST Open, the "File the seven upstream library feedback items after re-verification (httputil `Unwrap()` + `text/event-stream`, go-datastar `broadcast` deadline, go-htmx missing tag, go-business-rules sub-module tags/version drift, go-etag Range) and link them from the index (plan M22)" row**
 30. `golangci-lint` "unknown linter erraudit" warning: drop the inert directives or configure the linter name.
 31. Pre-commit gate runs whole-module lint; fine, but document the single-file false `undefined` in AGENTS.md (already there; verify).
 32. ~~Delete the `landing` worktree if it is stale.~~ done (docs-health pass -:v:landing worktree removed 2026-12-12 (branch merged into master))

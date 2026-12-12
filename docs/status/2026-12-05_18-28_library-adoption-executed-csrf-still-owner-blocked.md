@@ -74,7 +74,7 @@ Extra, outside the plan: `TestProductIDs` was red on master because another sess
 
 ## f) Up to 50 next tasks (ranked)
 
-1. Owner ruling on CSRF (TODO #210); if yes: `httputil.CSRFMiddleware` in `newHTTPMiddlewareStack`, token header on all DataStar requests, 403/200 tests, website note. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated POST /api/* actions" row**
+1. Owner ruling on CSRF (TODO #210); if yes: `httputil.CSRFMiddleware` in `newHTTPMiddlewareStack`, token header on all DataStar requests, 403/200 tests, website note. **→ routed to TODO_LIST, the "CSRF protection on the 19 unauthenticated `POST /api/*` actions: `httputil.CSRFMiddleware` + token header on every DataStar request, or accept the loopback exposure and record it as a known limit (plan M10)" row**
 2. If CSRF is declined: record "loopback exposure accepted" in ROADMAP, AGENTS.md and the website security page.
 3. M14: migrate `errorfamily_test.go` assertions to `errorfamilytest`.
 4. M14: migrate `failfast_test.go`.
