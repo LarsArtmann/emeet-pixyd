@@ -143,6 +143,37 @@
 | 276 | ◻ OPEN | Docs/process fleet items: add "spec", "journey spec", "browser runner" to `docs/DOMAIN_LANGUAGE.md`; document "one worker builds `website/dist` at a time" in AGENTS.md; trash the throwaway `/tmp` probes (`ueventprobe`, `uevent-scratch-repo`, `pixyd-lifecycle`, `emeet-website-ci-sim`, `root-race-1212.log` once harvested); record the setup-go cache trap + erraudit panic-anchor + verify-wire-formats-live lessons in crush-config `lessons.md` (cross-repo, needs a commit there) | LOW | S | `docs/DOMAIN_LANGUAGE.md`; AGENTS.md; `/tmp`; crush-config repo; reports `docs/status/2026-12-11_06-14_*.md` §f41-f42, `docs/status/2026-12-12_02-33_*.md` §f20-f21, f36-f37, f43 |
 | 277 | ◻ OPEN | Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified (#247) — owner call, per RELEASING.md | HIGH | S | `RELEASING.md`; CHANGELOG `[Unreleased]` |
 | 278 | ◻ OPEN | Line-by-line review of `uevent_spec_test.go` written by the concurrent session (this session verified it green 20/20 under `-race` but did not re-author-review it) | MED | S | `uevent_spec_test.go`; report `docs/status/2026-12-11_06-14_*.md` §f50 |
+| 279 | ◻ OPEN | Read back all CI jobs after the next push lands and clear the red set (master `Go tests` run 49013576184 failed on the devicetables marker-message specs; the fix is among the unpushed commits) | HIGH | S | `gh run list --branch master`; report `docs/status/2026-12-11_06-14_*.md` §f3 |
+| 280 | ◻ OPEN | Disposition stash@{0} (`WIP on feat/c980-pro`, Nova webcam recognition): apply, rebase, or drop | MED | S | owner decision; `git stash list` |
+| 281 | ◻ OPEN | Add a subagent git-safety block to AGENTS.md workflow notes (no stash/reset/checkout by delegated agents; three incidents recorded in report §d) | MED | S | AGENTS.md; report `2026-12-05_18-28_*.md` §f38 |
+| 282 | ◻ OPEN | Write the ADR for the default-on update check (phone-home privacy tradeoff, opt-out env) | MED | S | `docs/adr/`; report `2026-11-07_06-37_*.md` §c4 |
+| 283 | ◻ OPEN | Add update-check metrics: `emeet_pixyd_update_available` gauge + last-check timestamp | MED | S | `update.go`, `metrics.go`; report `2026-11-07_06-37_*.md` §c1 |
+| 284 | ◻ OPEN | Persist update-check last-check/verdict in the state dir to dampen crash-loop GitHub hits | MED | S | `update.go`; report `2026-11-07_06-37_*.md` §c2 |
+| 285 | ◻ OPEN | Honor `Retry-After` on 403/429 and add jitter to the update-check ticker | LOW | S | `update.go`; report `2026-11-07_06-37_*.md` §c3 |
+| 286 | ◻ OPEN | Pin transition-only update broadcast with a test (`broadcastStateChanged` unpinned) | LOW | S | `update.go:329`; report `2026-11-07_06-37_*.md` §c5 |
+| 287 | ◻ OPEN | Make update-check delay/interval injectable and test the loop cadence (replaces weak `TestUpdateFetchTimeoutIsBounded`) | LOW | S | `update.go:38-39`; report `2026-11-07_06-37_*.md` §c6 |
+| 288 | ◻ OPEN | Document the `withFakeFFmpeg`/`withNoFFmpeg` stream-test pattern in AGENTS.md Testing section | LOW | S | `stream_test.go`; report `2026-12-06_05-10_*.md` §f3 |
+| 289 | ◻ OPEN | Add a slow-tagged 31s SSE stream test proving writes outlive proxies (F4.5; never written) | LOW | M | `-tags=slow`; reports `2026-12-06_05-10_*.md` §f5, `2026-12-05_18-28_*.md` §f8 |
+| 290 | ◻ OPEN | Refresh `docs/review/libs/index.html` with the post-adoption verdicts (still shows pre-adoption ADOPT badges) | LOW | S | FEATURES.md:194 has the truth; report `2026-12-06_05-10_*.md` §f6 |
+| 291 | ◻ OPEN | Add `-shuffle` to the local go-test gate command in AGENTS.md | LOW | S | AGENTS.md Commands; report `2026-12-06_05-10_*.md` §f12 |
+| 292 | ◻ OPEN | Record the 3s datastartest-deadline flaky class in AGENTS.md | LOW | S | `sse_datastartest_test.go:17`; report `2026-12-06_05-10_*.md` §f20 |
+| 293 | ◻ OPEN | Add FEATURES.md rows for immutable static caching and the download CTA (shipped, unrecorded) | LOW | S | CHANGELOG `[Unreleased]`; report `2026-12-06_05-10_*.md` §f27 |
+| 294 | ◻ OPEN | Move the Library Utilization Review FEATURES row out of "Website & Docs" | LOW | S | FEATURES.md §Website & Docs; report `2026-12-05_18-28_*.md` §f14 |
+| 295 | ◻ OPEN | Align `docs/review/libs/go-sse.md` body with its covered-by-datastartest verdict | LOW | S | report `2026-12-05_18-28_*.md` §f24 |
+| 296 | ◻ OPEN | Rewrite libs reports' current-usage sections to post-adoption state (go-datastar.md still describes removed deadline clears) | LOW | M | `handlers.go`; report `2026-12-05_18-28_*.md` §f25 |
+| 297 | ◻ OPEN | Evaluate go-error-family `diagnose.NewRunner(FilesystemRule{})` on state-dir/hidraw startup failures | LOW | S | `errorfamily.go`; report `2026-12-04_17-47_*.md` §f16 |
+| 298 | ◻ OPEN | Run the ten-library utilization review across the other Go services | LOW | L | fleet; report `2026-12-04_17-47_*.md` §f35 |
+| 299 | ◻ OPEN | File the nix-hash-fix placeholder-repair gap upstream at buildflow (verify-before-filing first) | LOW | S | `~/projects/buildflow`; report `2026-11-06_00-12_*.md` §f3 |
+| 300 | ◻ OPEN | Pin the treefmt-excludes/golangci generated-file contract with a test | LOW | S | `flake.nix`, `*.templ`; report `2026-11-06_00-12_*.md` §f7 |
+| 301 | ◻ OPEN | Vendor dprint remote-plugin wasm files into the devShell (prefetch warning) | LOW | S | `flake.nix:314`; report `2026-11-06_00-12_*.md` §f33 |
+| 302 | ◻ OPEN | Add `gh attestation verify` to RELEASING.md §4 and the release footer | LOW | S | RELEASING.md §4; report `2026-11-07_08-31_*.md` §f1 |
+| 303 | ◻ OPEN | Cosign-verify the downloaded bundle in the release smoke job (owner Q3: OIDC-elevated smoke) | LOW | S | `release.yml` smoke; report `2026-11-07_08-31_*.md` §f2 |
+| 304 | ◻ OPEN | Run `gh attestation verify` in the release smoke job (owner Q3) | LOW | S | `release.yml` smoke; report `2026-11-07_08-31_*.md` §f3 |
+| 305 | ◻ OPEN | Smoke-execute the arm64 tarball (checksum-verify + run under qemu/binfmt) | LOW | M | `release.yml` smoke; report `2026-11-07_08-31_*.md` §f4 |
+| 306 | ◻ OPEN | Link the release header CHANGELOG at the tag blob, not master | LOW | S | `.goreleaser.yaml:46`; report `2026-11-07_08-31_*.md` §f5 |
+| 307 | ◻ OPEN | Disposition the odd npm dependabot entry at `directory: /` (no root package.json) | LOW | S | `.github/dependabot.yml`; report `2026-11-07_08-31_*.md` §f29 |
+| 308 | ◻ OPEN | Make same-session ADRs the default for architectural verdicts (standup rule) | LOW | S | `docs/adr/`; report `2026-11-07_06-40_*.md` §f24 |
+| 309 | ◻ OPEN | Pin goreleaser in the flake devShell to match CI's pipeline | LOW | S | `flake.nix`; report `2026-11-07_06-38_*.md` §f21 |
 ---
 
 All completed work lives in `CHANGELOG.md` (`[Unreleased]` carries the post-v0.5.0 work; `[0.5.0]` carries the release). Design decisions and open questions live in `ROADMAP.md` — #116 (structured command types), #123 (multi-word preset names), the NixOS `extraProductIds` option, and hint surfacing (#173, shipped) have recommendation ADRs (`docs/adr/2026-09-18_*.md`, `docs/adr/2026-09-28_*.md`) awaiting Lars's decision.
