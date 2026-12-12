@@ -109,7 +109,7 @@ Ordered by impact. Items 1-3 are hygiene for this session; 4-23 are the plan's r
 11. M11 hero lens demo (#230; gate G0). **→ routed to TODO_LIST, the "Website M11: hero demo, an SVG lens tracks the pointer" row**
 12. M14 motion and template tells, delete dead CSS and `comparisons` (#233).
 13. M13 anatomy pass (#232).
-14. M19 mobile pass (#238). **→ routed to TODO_LIST, the "Website M19: mobile pass" row**
+14. M19 mobile pass (#238). **→ routed to TODO_LIST Open, the "Website M19: mobile pass (two-column tiles, vertical timeline, stacked comparison, hero stacking); height under 7,500 CSS px from 10,418" row**
 15. M21 API and Security pages (#240) — confirm the in-progress files, verify facts against `handlers.go`.
 16. M22 debug bundle, camera checker, page feedback (#241; gate G7).
 17. M24 SEO, RSS, `llms.txt` (#243) — `llms.txt.ts` already in the tree.
