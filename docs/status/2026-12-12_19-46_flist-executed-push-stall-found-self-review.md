@@ -127,7 +127,7 @@
 | 36 | #276 docs/process fleet: DOMAIN_LANGUAGE terms, "one worker builds dist" AGENTS rule, trash `/tmp` probes (mine included), crush-config `lessons.md` commits | Low | S |
 | 37 | #278 line-by-line review of `uevent_spec_test.go` (authored by the concurrent session) | Low | S |
 | 38 | ★ Consider a Pagefind-titles contract test (the search spec depends on pagefrontmatter titles staying in lockstep with result names) | Low | S |
-| 39 | ★ Second local race run of the root suite when the machine quiets (finish the f2 bar) | Low | S |
+| ~~39~~ | ~~★ Second local race run of the root suite when the machine quiets (finish the f2 bar)~~ done (docs-health pass -:v:second full -race run of the root suite 2026-12-12 exit 0 (271 specs, 14.3s, quiet machine; first run also clean)) | ~~Low~~ | ~~S~~ |
 | 40 | ★ Wire the two-command pre-flight ritual into the next session's first steps (and lessons.md) | Medium | S |
 
 (Items 41–50 would be re-derivations of rows already listed; the honest count of NEW actionable items from this session is 40.)
