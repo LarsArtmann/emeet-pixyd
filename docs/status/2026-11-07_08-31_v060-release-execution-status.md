@@ -164,7 +164,7 @@
 | 41 | Add the smoke job to the architecture table in AGENTS.md | The table lists daemon files, not workflows — judgment call |
 | 42 | `GORELEASER_CURRENT_TAG` single-tag note — verify it survived into RELEASING.md §7 | Written, not re-read post-edit |
 | 43 | Release notes: check whether `plan:`-prefixed planning docs should be `docs:` instead | Filter is a symptom; the prefix convention is the cause |
-| 44 | Consider changelog `groups:` (goreleaser) for categorized notes | Filters tuned; grouping unexplored |
+| 44 | Consider changelog `groups:` (goreleaser) for categorized notes **→ routed to TODO_LIST Open, the "Consider goreleaser `changelog.groups:` for categorized release notes" row** | Filters tuned; grouping unexplored |
 | 45 | Decide whether the smoke job should pin its curl/gh tool versions | Supply-chain consistency with the SHA-pinned actions |
 | 46 | README Download section: add the arm64 URL alongside amd64 | amd64 only shown today |
 | 47 | `gh release view` output shows `author: github-actions[bot]` — document that releases are bot-authored by design | One-line runbook note |

@@ -93,10 +93,10 @@ The review task is DONE and verified at the level of a written review: ten per-l
 8. go-error-family: migrate 34 assertions to `errorfamilytest` helpers.
 9. Adopt `go-datastar/datastartest` (or `ssetest`) and rewrite `sse_test.go`.
 10. Harvest these recommendations into `TODO_LIST.md`.
-11. Update `AGENTS.md` lines 127 and 184 (DataStar patterns, external libraries) after 3, 5 and 9 land.
+11. ~~Update `AGENTS.md` lines 127 and 184 (DataStar patterns, external libraries) after 3, 5 and 9 land.~~ done (docs-health pass -:v:AGENTS.md External-libraries bullet carries the ADOPTED/NOT-ADOPTED verdicts (reviewed 2026-12-04))
 12. Fix the "HTTP + HTMX" label at `docs/architecture-understanding/2026-05-03_02-38_current.d2:188`.
 13. `uevent.go:108`: split log level on `errorfamily.IsRetryable`.
-14. `internal/pixy/config.go:203`: `Config.Validate` reports all invalid fields via `errorfamily.Compose`.
+14. ~~`internal/pixy/config.go:203`: `Config.Validate` reports all invalid fields via `errorfamily.Compose`.~~ done (docs-health pass -:v:not needed)
 15. ~~Add `httpspec.Run` contract test after httputil lands.~~ **NOT-DO — judged low value once stack_contract_test.go covered the real stack (documented in the 18-28 report §b M11).**
 16. After 7: evaluate `diagnose.NewRunner(&diagnose.FilesystemRule{})` on the state-dir and hidraw startup failures. **→ routed to TODO_LIST, the "Evaluate go-error-family `diagnose.NewRunner(FilesystemRule{})` on state-dir/hidraw startup failures" row**
 17. If step 3 is declined: sha256 pin test for `static/datastar.js`.
