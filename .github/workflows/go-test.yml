@@ -52,8 +52,8 @@ jobs:
           # Pinned to the nix devShell version — dev/CI drift on a
           # config-sensitive v2 linter silently changes the signal.
           # v2.13.2 broke on go1.27.2 (export data v5 > supported v4);
-          # v2.14.0 verified green against go1.27.2 locally.
-          version: v2.14.0
+          # v2.16.0 (the devShell version) reported 0 issues locally.
+          version: v2.16.0
           args: --timeout 2m
 
       - name: Vulnerability check
@@ -65,11 +65,12 @@ jobs:
         run: |
           go test -race -count=1 -coverprofile=coverage.out ./...
           go tool cover -func=coverage.out | tail -1
-          # Enforce minimum coverage (70% root package threshold)
+          # Enforce minimum coverage (module total; 83.6% measured 2026-12-13)
+          MIN_COVERAGE=80
           COVERAGE=$(go tool cover -func=coverage.out | tail -1 | awk '{print $NF}' | tr -d '%')
           echo "Total coverage: ${COVERAGE}%"
-          if [ "$(echo "$COVERAGE < 70" | bc)" -eq 1 ]; then
-            echo "ERROR: Coverage ${COVERAGE}% is below 70% threshold"
+          if [ "$(echo "${COVERAGE} < ${MIN_COVERAGE}" | bc)" -eq 1 ]; then
+            echo "ERROR: Coverage ${COVERAGE}% is below the ${MIN_COVERAGE}% threshold"
             exit 1
           fi
 
@@ -94,9 +95,11 @@ jobs:
 
       - name: Fuzz
         run: |
+          # -run '^$': go test runs the matched tests before fuzzing, and
+          # without it every target re-ran the whole suite first.
           for target in FuzzExtractJPEGFrame FuzzParseHIDResponse FuzzParsePTZValue FuzzReadSignals FuzzHandleConfigAndCommit FuzzParseUevent; do
             echo "Fuzzing $target for 60s ..."
-            go test -fuzz=$target -fuzztime=60s .
+            go test -run '^$' -fuzz=$target -fuzztime=60s .
           done
 
   # Deliberately unconditional (no path filters): ~1 min of CI minutes buys a
