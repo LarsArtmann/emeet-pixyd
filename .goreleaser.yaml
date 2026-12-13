@@ -26,24 +26,15 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
-changelog:
-  use: git
-  sort: asc
-  filters:
-    exclude:
-      # Scope-less prefixes: v0.6.0's real output showed chore(config):,
-      # chore(deps):, docs(todo):, and docs+tests: slipping past exact "^chore:"
-      # matches; "^plan" from planning-doc commits joins on the same evidence.
-      - "^chore"
-      - "^docs"
-      - "^test"
-      - "^plan"
-      - "^Merge "
-
+# No changelog block on purpose: the release body is the tag's CHANGELOG.md
+# section, extracted by scripts/release-notes.sh and passed as
+# --release-notes by release.yml. Commit-derived notes were retired because
+# the history is bot-authored (every commit is "chore: auto-commit ..."),
+# which left the generated list empty or uncurated.
 release:
   prerelease: auto
   header: |
-    **emeet-pixyd {{ .Tag }}** — the curated summary lives in [CHANGELOG.md](https://github.com/LarsArtmann/emeet-pixyd/blob/master/CHANGELOG.md).
+    **emeet-pixyd {{ .Tag }}** — the notes below come from [CHANGELOG.md](https://github.com/LarsArtmann/emeet-pixyd/blob/{{ .Tag }}/CHANGELOG.md) at this tag, the single source for release history.
   footer: |
     ## Verify
 
@@ -60,7 +51,11 @@ release:
       --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
     ```
 
-    Build provenance is attested (SLSA) via `actions/attest-build-provenance` on this release.
+    Build provenance is attested (SLSA) via `actions/attest-build-provenance`; the attested subjects are the two tarballs listed in the checksums file:
+
+    ```shell
+    gh attestation verify emeet-pixyd_linux_amd64.tar.gz --repo LarsArtmann/emeet-pixyd
+    ```
 
 signs:
   - cmd: cosign
