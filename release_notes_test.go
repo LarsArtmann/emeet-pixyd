@@ -13,7 +13,7 @@ const (
 	bashBinary         = "bash"
 	versionHeading     = "## ["
 	subsectionPrefix   = "### "
-	datedHeadingRest   = "] - "
+	datedHeadingRest   = " - " // what follows the version bracket on a dated heading
 	prereleaseSuffix   = "-rc.1"
 	unknownVersion     = "999.999.999"
 	noSectionMessage   = "no section"
