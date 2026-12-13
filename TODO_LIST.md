@@ -224,3 +224,4 @@ All completed work lives in `CHANGELOG.md` (`[Unreleased]` carries the post-v0.5
 | 352 | ◻ OPEN | Consider goreleaser `changelog.groups:` for categorized release notes | LOW | S | `.goreleaser.yaml`; report `2026-11-07_08-31_*.md` row 44 |
 | 353 | ◻ OPEN | Document the `version` command's update-available hint in cli-reference.mdx | LOW | S | website docs; report `2026-11-07_06-37_*.md` §f6 |
 | 354 | ◻ OPEN | Consider `update` as an additive Waybar JSON field (tooltip-only today) | LOW | S | `waybar.go`; report `2026-11-07_06-37_*.md` §f18 |
+| 355 | ◻ OPEN | ROADMAP sweep: re-read the won't-do rows (kardianos, templ-components, CSRF-by-default, …) once #210 rules — half of them cite that decision; prune or re-confirm each | LOW | S | `ROADMAP.md`; report `2026-12-13_05-01_buildflow-findings-gate-closed-baseline-adopted-gates-green.md` §f23 |
