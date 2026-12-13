@@ -85,6 +85,30 @@ func TestReleaseNotesScript_UnknownVersionFails(t *testing.T) {
 	}
 }
 
+// TestChangelog_ReleaseHeadingsAreDateOrdered pins the order the release feed
+// (website/src/pages/release-notes.xml.ts) relies on: it takes file order, so
+// dated releases must be listed newest first for its first item and
+// lastBuildDate to be the newest release.
+func TestChangelog_ReleaseHeadingsAreDateOrdered(t *testing.T) {
+	t.Parallel()
+
+	previous := ""
+
+	for line := range strings.SplitSeq(readRegistryFile(t, changelogPath), "\n") {
+		release, dated := datedVersionHeading(line)
+		if !dated {
+			continue
+		}
+
+		if previous != "" && release.date > previous {
+			t.Fatalf("%s lists %s (%s) below an older release (%s); the feed takes its first item as the newest",
+				changelogPath, release.version, release.date, previous)
+		}
+
+		previous = release.date
+	}
+}
+
 // runReleaseNotesScript runs the script for one version and returns its
 // release notes.
 func runReleaseNotesScript(t *testing.T, version string) string {
@@ -106,8 +130,8 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 	t.Helper()
 
 	for line := range strings.SplitSeq(changelog, "\n") {
-		if version, dated := datedVersionHeading(line); dated {
-			return version
+		if release, dated := datedVersionHeading(line); dated {
+			return release.version
 		}
 	}
 
@@ -116,20 +140,27 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 	return ""
 }
 
-// datedVersionHeading reports the version of a stable dated heading such as
-// "## [0.7.0] - 2026-12-13".
-func datedVersionHeading(line string) (string, bool) {
+// changelogRelease is one stable, dated version heading of a Keep a Changelog
+// file, such as "## [0.7.0] - 2026-12-13".
+type changelogRelease struct {
+	version string
+	date     string
+}
+
+// datedVersionHeading reports the version and date of a stable dated heading;
+// an undated section ([Unreleased]) and a prerelease are not one.
+func datedVersionHeading(line string) (changelogRelease, bool) {
 	heading, found := strings.CutPrefix(line, versionHeading)
 	if !found {
-		return "", false
+		return changelogRelease{}, false
 	}
 
 	version, rest, found := strings.Cut(heading, "]")
 	if !found || !strings.HasPrefix(rest, datedHeadingRest) || strings.Contains(version, "-") {
-		return "", false
+		return changelogRelease{}, false
 	}
 
-	return version, true
+	return changelogRelease{version: version, date: strings.TrimPrefix(rest, datedHeadingRest)}, true
 }
 
 // changelogSection returns the body of one version's section as the file
