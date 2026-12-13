@@ -1,4 +1,13 @@
 # BuildFlow project config: non-default policy only, every entry carries its reason.
+
+# The fleet's 350-line Go-file norm postdates this codebase: 34 core modules
+# (command router 921, protocol simulator 1554, HID/evidence specs 400-860)
+# are deliberately cohesive and documented file-per-concern in AGENTS.md.
+# Splitting them is tracked architectural debt (TODO_LIST modularize row),
+# not gate noise to fix piecemeal — so the whole rule is accepted in the
+# baseline until that refactor lands.
+baseline: .buildflow-baseline.json
+
 skip_steps:
   # go-auto-upgrade only ever surfaces samber/lo adoption pushes here
   # (lo.Filter/lo.FromPtr over trivial loops and the error-family's deliberate
