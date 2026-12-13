@@ -12,6 +12,12 @@ on:
       - website/**
       - .github/workflows/website.yml
   workflow_dispatch:
+  # A finished release changes what the site shows (download version and
+  # sizes, the changelog page, the release feed), so the site rebuilds from
+  # master after every successful Release run.
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
 
 # One run per ref at a time: a newer push cancels a stale build instead of
 # queueing behind it. An interrupted deploy cannot activate a partial site —
@@ -23,6 +29,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -107,6 +114,7 @@ jobs:
   # Lints the workflow files themselves (all of .github/workflows, not just
   # this one). Pinned tool + checksum so the lint gate is supply-chain safe.
   lint-workflows:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,11 +137,12 @@ jobs:
           pip install --disable-pip-version-check yamllint==1.38.0
           yamllint -d "{extends: default, rules: {line-length: disable, document-start: disable, truthy: disable, comments: disable}}" .github/workflows/
 
-  # Deploys on master pushes (and manual dispatches) when the
-  # FIREBASE_SERVICE_ACCOUNT secret is present. The secret is set, so the job
-  # deploys for real — see FIREBASE_DEPLOY_SETUP.md for setup and rotation.
+  # Deploys on master pushes, manual dispatches and after a successful
+  # release, when the FIREBASE_SERVICE_ACCOUNT secret is present. The secret
+  # is set, so the job deploys for real — see FIREBASE_DEPLOY_SETUP.md for
+  # setup and rotation.
   deploy:
-    if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')) }}
     needs: build
     runs-on: ubuntu-latest
     defaults:
@@ -163,6 +172,16 @@ jobs:
       - name: Install dependencies
         if: steps.secret.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
+
+      # This job builds its own checkout, so the release facts must be
+      # refreshed here as well: without this step the deployed landing page
+      # carried the committed release.json, the previous release's version and
+      # tarball sizes.
+      - name: Refresh release info
+        if: steps.secret.outputs.present == 'true'
+        run: node scripts/release-info.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Build (astro + CSP hash patch)
         if: steps.secret.outputs.present == 'true'
