@@ -73,6 +73,7 @@ func TestReleaseNotesScript_UnknownVersionFails(t *testing.T) {
 	}
 
 	script := exec.CommandContext(t.Context(), bashBinary, releaseNotesScript, changelogPath, unknownVersion)
+
 	output, err := script.CombinedOutput()
 	if err == nil {
 		t.Fatalf("release notes script succeeded for the unknown version %s: %s", unknownVersion, output)
@@ -138,6 +139,7 @@ func changelogSection(t *testing.T, changelog, version string) string {
 	t.Helper()
 
 	lines := strings.Split(changelog, "\n")
+
 	start := slices.IndexFunc(lines, func(line string) bool {
 		return strings.HasPrefix(line, versionHeading+version+"]")
 	})
@@ -146,6 +148,7 @@ func changelogSection(t *testing.T, changelog, version string) string {
 	}
 
 	body := lines[start+1:]
+
 	end := slices.IndexFunc(body, func(line string) bool { return strings.HasPrefix(line, versionHeading) })
 	if end >= 0 {
 		body = body[:end]
