@@ -21,3 +21,5 @@ reports/** linguist-generated
 *.webp binary
 # Binary files should not be diffed or merged
 *.gz binary
+# Binary files should not be diffed or merged
+*.ttf binary

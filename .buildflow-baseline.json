@@ -1,6 +1,9 @@
 {
   "rule_accepts": [
-    "file-size-check:go-file-too-large"
+    "file-size-check:go-file-too-large",
+    "go-structure-linter:cmd-directory",
+    "go-structure-linter:root-main-go",
+    "go-structure-linter:root-package-files"
   ],
   "schema_version": 1
 }
