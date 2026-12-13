@@ -101,6 +101,8 @@ venv/
 cython_debug/
 .coverage
 htmlcov/
+# docs-gates land-parity ledger (local editor state, never shared)
+.docs-gates-preflight.json
 # <<< buildflow-managed (.gitignore) <<<
 
 .githooks/
