@@ -118,7 +118,7 @@ func featuresSummaryCounts(t *testing.T, features string) map[string]int {
 			continue
 		}
 
-		digits, _, _ := strings.Cut(strings.TrimLeft(value, " "), " ")
+		digits, _, _ := strings.Cut(strings.Trim(value, " *"), " ")
 		count, err := strconv.Atoi(digits)
 		if err != nil {
 			t.Fatalf("%s Summary bullet %q carries no count: %v", featuresPath, line, err)
