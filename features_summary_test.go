@@ -85,7 +85,8 @@ func featureStatuses(t *testing.T, features string) map[string]int {
 		}
 
 		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
-		if cells[0] == featuresTableHead || strings.Trim(cells[0], "-: ") == "" {
+		first := strings.TrimSpace(cells[0])
+		if first == featuresTableHead || strings.Trim(first, "-: ") == "" {
 			continue
 		}
 
