@@ -67,6 +67,21 @@ func TestFeaturesSummary_MatchesRows(t *testing.T) {
 	}
 }
 
+// isTableFrame reports whether a first cell belongs to a table's head or
+// separator row rather than to a feature.
+func isTableFrame(first string) bool {
+	trimmed := strings.TrimSpace(first)
+
+	return trimmed == featuresTableHead || strings.Trim(trimmed, "-: ") == ""
+}
+
+// leadingDigits returns the integer that opens a Summary bullet's value.
+func leadingDigits(value string) string {
+	digits, _, _ := strings.Cut(strings.Trim(value, " *"), " ")
+
+	return digits
+}
+
 // featureStatuses counts the data rows of every FEATURES.md table per status
 // emoji; the legend table is not a feature table.
 func featureStatuses(t *testing.T, features string) map[string]int {
@@ -85,9 +100,12 @@ func featureStatuses(t *testing.T, features string) map[string]int {
 		}
 
 		cells := strings.Split(strings.Trim(strings.TrimSpace(line), "|"), "|")
-		first := strings.TrimSpace(cells[0])
-		if first == featuresTableHead || strings.Trim(first, "-: ") == "" {
+		if isTableFrame(cells[0]) {
 			continue
+		}
+
+		if len(cells) <= featuresStatusColumn {
+			t.Fatalf("%s row %q has %d cells, want more than %d", featuresPath, line, len(cells), featuresStatusColumn)
 		}
 
 		emoji, _, _ := strings.Cut(strings.TrimSpace(cells[featuresStatusColumn]), " ")
@@ -119,8 +137,7 @@ func featuresSummaryCounts(t *testing.T, features string) map[string]int {
 			continue
 		}
 
-		digits, _, _ := strings.Cut(strings.Trim(value, " *"), " ")
-		count, err := strconv.Atoi(digits)
+		count, err := strconv.Atoi(leadingDigits(value))
 		if err != nil {
 			t.Fatalf("%s Summary bullet %q carries no count: %v", featuresPath, line, err)
 		}
