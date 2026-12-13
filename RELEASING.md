@@ -3,20 +3,22 @@
 How to cut a release of emeet-pixyd. The human act is exactly one step: **cut the
 annotated tag** (auto-tagging is deliberately deleted). Everything mechanical
 after the tag push is automated by `.github/workflows/release.yml` and
-`.goreleaser.yaml`.
+`.goreleaser.yaml`, and the website rebuilds itself once the release is out.
 
 The pipeline was adopted 2026-11-07 (first release through it: v0.6.0). Source
 plan: `docs/planning/2026-11-07_06-48_SUPERB-release-pipeline-hardening.md`.
+The notes mechanism changed 2026-12-13 (first release through it: v0.7.0): the
+GitHub Release body is the tag's `CHANGELOG.md` section.
 
 ---
 
 ## 1. Version scheme — three shapes, one contract
 
-| Build source          | `--version` renders                    | Set by                                                        |
-| --------------------- | -------------------------------------- | ------------------------------------------------------------- |
-| GoReleaser release    | `v0.6.0` (the tag)                     | `-X main.buildVersion=v{{ .Version }}` in `.goreleaser.yaml`  |
-| `nix build` / NixOS   | git commit SHA (`<rev>`, `-dirty` aware) | `flake.nix` `version = self.rev or self.dirtyRev or "dev"`  |
-| `go build` / `go run` | `dev`                                  | `main.go` `var buildVersion = "dev"` default                  |
+| Build source          | `--version` renders                      | Set by                                                        |
+| --------------------- | ---------------------------------------- | ------------------------------------------------------------- |
+| GoReleaser release    | `v0.6.0` (the tag)                       | `-X main.buildVersion=v{{ .Version }}` in `.goreleaser.yaml`  |
+| `nix build` / NixOS   | git commit SHA (`<rev>`, `-dirty` aware) | `flake.nix` `version = self.rev or self.dirtyRev or "dev"`    |
+| `go build` / `go run` | `dev`                                    | `main.go` `var buildVersion = "dev"` default                  |
 
 **The update checker's contract** (`update.go`, doc comment at the top):
 
@@ -37,30 +39,45 @@ tooltip, web panel footer.
 ## 2. Pre-tag checklist (all must be green)
 
 1. **CHANGELOG curated** — `[Unreleased]` content moved into
-   `[X.Y.Z] - YYYY-MM-DD`, empty `[Unreleased]` placeholder left behind, compare
-   link refs at the bottom flipped.
-2. **CI green at HEAD on master** — `gh run list --branch master --limit 5`;
+   `[X.Y.Z] - YYYY-MM-DD`, the `[Unreleased]` placeholder (three `Nothing yet.`
+   categories) left behind, headline items first in each subsection. The
+   heading date is written on tag day: a dated section is announced at once by
+   the website's changelog page and `/release-notes.xml`, so never date a
+   section you are not about to tag (a `[0.7.0]` heading dated 2026-12-04 was
+   announcing a release that did not exist on the live feed by 2026-12-13). If
+   the tag is cut later than the curation, move the date first.
+2. **Read the notes the release page will show** —
+   `scripts/release-notes.sh CHANGELOG.md X.Y.Z` prints exactly what
+   `release.yml` hands to GoReleaser as `--release-notes`. A tag without a
+   section fails the release job before anything is published.
+3. **CI green at HEAD on master** — `gh run list --branch master --limit 5`;
    Go tests (incl. the GoReleaser `validate` job), Nix, and Website build
-   (incl. `lint-workflows`) all green. Red master forbids tagging.
-3. **Local snapshot build passes**:
+   (incl. `lint-workflows`) all green. Red master forbids tagging. CI also
+   proves what a local run cannot: the pinned linter under the runner's Go
+   patch release, govulncheck against a fresh database, the fuzz loop.
+4. **Local snapshot build passes**, with the real notes:
    ```bash
-   GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign
+   scripts/release-notes.sh CHANGELOG.md 0.7.0 > "${TMPDIR:-/tmp}/release-notes.md"
+   GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign \
+     --release-notes="${TMPDIR:-/tmp}/release-notes.md"
    ```
    Gotcha: `--snapshot --skip=publish` does **NOT** skip signing (cosign runs
    locally only when installed; in CI the validate job must pass `--skip=sign`
    explicitly because cosign is only installed in the release job).
-4. **`GOWORK=off goreleaser check`** — config lint.
-5. Optional but recommended: `GOWORK=off go test -race -count=1 ./...` locally
+5. **`GOWORK=off goreleaser check`** — config lint.
+6. Optional but recommended: `GOWORK=off go test -race -count=1 ./...` locally
    (CI's `verify` job re-runs it at the tag).
 
 ## 3. Cut the release
 
 ```bash
-# 1. Commit the CHANGELOG curation
-git add CHANGELOG.md && git commit -m "docs: cut v0.6.0 changelog"
+VERSION=0.7.0   # the version whose CHANGELOG.md section is curated
+
+# 1. The curation is committed and the tree is clean
+git status --short
 
 # 2. Annotated tag — headline features, not every commit
-git tag -a v0.6.0 -m "Release v0.6.0 — <tagline>
+git tag -a "v${VERSION}" -m "Release v${VERSION} — <tagline>
 
 Key changes:
 - <headline 1>
@@ -69,11 +86,11 @@ Key changes:
 
 # 3. Verify the tag points where you think
 git tag --points-at HEAD
-git show v0.6.0:go.mod | head -3
+git show "v${VERSION}:go.mod" | head -3
 
 # 4. Push master first, then the tag
 git push origin master
-git push origin v0.6.0
+git push origin "v${VERSION}"
 ```
 
 Tag message convention (matches v0.4.0/v0.5.0): first line
@@ -83,38 +100,58 @@ of user-facing bullets.
 A tag push triggers, in order:
 
 1. **`verify`** — `go vet` + `go test -race -count=1` at the tagged commit.
-2. **`release`** — GoReleaser builds linux amd64+arm64, archives (`README` +
-   `LICENSE`), `checksums.txt`, keyless cosign bundle, creates the GitHub
-   Release with commit-derived notes; then `attest-build-provenance` attests
-   `dist/checksums.txt`.
+2. **`release`** — `scripts/release-notes.sh` extracts the tag's `CHANGELOG.md`
+   section (a missing section fails here, with nothing published); GoReleaser
+   builds linux amd64+arm64, archives (`README` + `LICENSE`), `checksums.txt`,
+   a keyless cosign bundle, and creates the GitHub Release with that section as
+   its body (header linked to the changelog at the tag, verify instructions in
+   the footer); then `attest-build-provenance` attests the two tarballs.
 3. **`smoke`** — downloads the just-published amd64 tarball, `sha256sum -c`
    verifies it, runs `--version`, asserts it equals the tag. (A smoke failure is
    a red X *after* a completed publish — benign, fix-forward.)
 4. **`Nix`** — nix.yml also triggers on `v*` tags, proving the flake builds at
    the exact release commit.
+5. **`Website build`** — `website.yml` runs again when the `Release` run
+   succeeds (`workflow_run`): it refreshes the release facts (version, tarball
+   sizes) and deploys, so the download button, the changelog page and the
+   release feed show the new version without a manual deploy.
 
 ## 4. Post-tag verification
 
 ```bash
 gh run watch <release-run-id>   # or gh run list --workflow release.yml
-gh release view v0.6.0          # assets: 2 tarballs, checksums.txt, .bundle.json, provenance
+gh release view v0.7.0          # assets: 2 tarballs, checksums.txt, .bundle.json; body = the CHANGELOG section
 ```
 
-End-to-end proof (the `smoke` job automates the first half; do the cosign part
-once per release until the smoke step also covers it):
+End-to-end proof (the `smoke` job automates the first half; do the signature
+and attestation parts once per release until the smoke job covers them):
 
 ```bash
 cd "$(mktemp -d)"
-base="https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.6.0"
+base="https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.7.0"
 curl -fsSL -O "${base}/checksums.txt" -O "${base}/emeet-pixyd_linux_amd64.tar.gz"
 sha256sum -c checksums.txt --ignore-missing
-tar -xzf emeet-pixyd_linux_amd64.tar.gz && ./emeet-pixyd --version   # want: emeet-pixyd v0.6.0
+tar -xzf emeet-pixyd_linux_amd64.tar.gz && ./emeet-pixyd --version   # want: emeet-pixyd v0.7.0
 
+# Signature of the checksums file (cosign, keyless via GitHub OIDC)
 nix shell nixpkgs#cosign -c cosign verify-blob checksums.txt \
   --bundle checksums.txt.bundle.json \
   --certificate-identity-regexp '^https://github\.com/LarsArtmann/emeet-pixyd/\.github/workflows/release\.yml@refs/tags/' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+
+# Build provenance (SLSA): the subject is a TARBALL, never checksums.txt
+gh attestation verify emeet-pixyd_linux_amd64.tar.gz --repo LarsArtmann/emeet-pixyd \
+  --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
+  --source-ref refs/tags/v0.7.0
+gh attestation verify emeet-pixyd_linux_arm64.tar.gz --repo LarsArtmann/emeet-pixyd \
+  --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
+  --source-ref refs/tags/v0.7.0
 ```
+
+`gh attestation verify checksums.txt` answers 404 by design: the checksums file
+is signed, not attested. The strict form (`--signer-workflow`, `--source-ref`)
+was proven against the published v0.6.0 attestation (the same command with
+`refs/tags/v0.5.0` fails).
 
 Archives are version-less (`emeet-pixyd_linux_amd64.tar.gz`), so stable
 `/releases/latest/download/…` URLs always work.
@@ -135,9 +172,12 @@ suffix (`v0.7.0-rc.1`, `-beta.2`) is automatically marked **pre-release** on
 GitHub and is excluded from the "Latest" designation — update checker and
 `/releases/latest` URLs keep pointing at the last stable.
 
-rc cut process: same as §3 but tag `vX.Y.Z-rc.N`. Verify the release page shows
-the pre-release badge. When the rc is blessed, cut the final `vX.Y.Z` tag (rc
-tags are never mutated into finals).
+rc cut process: same as §3 but tag `vX.Y.Z-rc.N`. The notes are those of the
+`X.Y.Z` section (`release-notes.sh` falls back to the base version), so cut an
+rc only after that section is curated. An rc is the cheap way to prove a
+changed release pipeline (notes path, `prerelease: auto`) with nothing at
+stake. Verify the release page shows the pre-release badge. When the rc is
+blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
 
 ## 7. Gotchas (each one bit a real session)
 
@@ -155,8 +195,15 @@ tags are never mutated into finals).
 - **`GOWORK` env is set at the workflow level** in release.yml; don't remove it
   to "simplify" — CI would inherit the runner's (absent) workspace state.
 - **Auto-commit daemon** may sweep intermediate states into `chore:` commits
-  while you work; the release build gate (go build + vet) holds broken trees,
-  but nix/website breakage only surfaces at their own gates.
+  while you work; its gate (go build + vet) holds broken builds, not a failing
+  test or a lint finding, and nix/website breakage only surfaces at their own
+  gates. Run a new test in the same step that writes it.
+- **The notes come from the changelog, not from commits** — the history is
+  mostly `chore: auto-commit` sweeps, so commit-derived notes were uncurated;
+  there is no `changelog:` block in `.goreleaser.yaml` to tune any more.
+- **A dated heading is a public announcement** — the website renders every
+  dated `CHANGELOG.md` section (changelog page and feed) on its next deploy;
+  date a section only in the commit that immediately precedes its tag.
 
 ## 8. Supply-chain posture
 
@@ -164,22 +211,29 @@ tags are never mutated into finals).
   lands as `checksums.txt.bundle.json` next to it. Verify per §4 — the identity
   regexp is pinned to THIS workflow path at tag refs.
 - **Provenance**: `actions/attest-build-provenance` with
-  `subject-checksums: ./dist/checksums.txt` — the attestation covers
-  checksums.txt, which transitively covers every tarball (each archive's sha256
-  is a line in the attested file). No per-artifact attestations needed.
-- **GoReleaser version: floating `~> v2` (deliberate).** The `validate` job on
-  every master push/PR continuously proves the config against the latest v2
-  release (drift guard), while dependabot's github-actions ecosystem does NOT
-  cover the `version:` input — an exact pin would rot silently until a
-  tag-time failure. Re-decide only if the validate job ever proves insufficient.
+  `subject-checksums: ./dist/checksums.txt` — the attestation's subjects are
+  the files that file lists (the two tarballs), which is why
+  `gh attestation verify <tarball>` works and
+  `gh attestation verify checksums.txt` answers 404 (the checksums file is
+  cosign-signed, not attested). Verify per §4.
+- **GoReleaser version: floating `~> v2` (deliberate).** The `validate` job in
+  `go-test.yml` runs on every master push and PR and continuously proves the
+  config against the latest v2 release (drift guard), while dependabot's
+  github-actions ecosystem does NOT cover the `version:` input — an exact pin
+  would rot silently until a tag-time failure. Re-decide only if the validate
+  job ever proves insufficient.
 - SBOM: deliberately deferred (trigger + rationale in ROADMAP).
 
 ## 9. After the release
 
-- Read the auto-generated release notes; if `ci:`/`build:` noise slipped through,
-  tune `changelog.filters` in `.goreleaser.yaml` (fix-forward, affects the next
-  release only).
+- Read the published release body once (`gh release view vX.Y.Z`): it is the
+  tag's `CHANGELOG.md` section, so a wording fix belongs in the changelog of
+  the next release, or as an edit of the Release notes (the Release object is
+  mutable, §5).
+- Wait for the `Website build` run that follows the `Release` run, then check
+  that the landing page's download button, `/changelog/` and
+  `/release-notes.xml` show the new version.
 - Re-read `.goreleaser.yaml` against the real output once — prune anything the
   first three real releases prove unused (calendar note: after v0.8.0).
 - The `smoke` job green is the consumability proof — no manual download needed
-  unless you want the cosign check of §4.
+  unless you want the signature and attestation checks of §4.
