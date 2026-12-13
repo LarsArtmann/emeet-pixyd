@@ -43,8 +43,9 @@ var _ = Describe("Subprocess runner", func() {
 			runErr := runner.Run(GinkgoT().Context(), "false")
 			Expect(runErr).To(HaveOccurred())
 
-			var exitErr *exec.ExitError
-			Expect(errors.As(runErr, &exitErr)).To(BeTrue())
+			exitErr, ok := errors.AsType[*exec.ExitError](runErr)
+			Expect(ok).To(BeTrue())
+			Expect(exitErr.ExitCode()).To(Equal(1))
 		})
 	})
 
@@ -108,8 +109,9 @@ var _ = Describe("Subprocess runner", func() {
 
 			_, outputErr := runner.Output(GinkgoT().Context(), "false")
 
-			var exitErr *exec.ExitError
-			Expect(errors.As(outputErr, &exitErr)).To(BeTrue())
+			exitErr, ok := errors.AsType[*exec.ExitError](outputErr)
+			Expect(ok).To(BeTrue())
+			Expect(exitErr.ExitCode()).To(Equal(1))
 		})
 
 		It("returns a lookup error instead of a panic for a binary that does not exist", func() {

@@ -1,4 +1,5 @@
 # Status Report — Architecture & Layout Q&A Session
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Date:** 2026-11-07 06:40 CET
 **Session type:** Q&A only — zero code authored, zero files modified by this session.
@@ -76,6 +77,7 @@ Radical honesty. Nothing in the *repo* was broken by this session (no code touch
 
 *The user asked for "up to 50".* This session produced no code, so padding to 50 would mean fabricating work items — the honest list from this session's findings is **24 items**. Per the status-report skill: extra items are brainstorm/ROADMAP fuel, and (f) feeds `docs-health` HARVEST (deferred — user said WAIT).
 
+<!-- check-rows:ledger -->
 | # | Task | Impact | Effort | Category |
 |---|------|--------|--------|----------|
 | 1 | Decide: cosmetic `cmd/`+`internal/daemon/` move vs. status quo (blocking decision for #2–#12) | High | S | Decision |

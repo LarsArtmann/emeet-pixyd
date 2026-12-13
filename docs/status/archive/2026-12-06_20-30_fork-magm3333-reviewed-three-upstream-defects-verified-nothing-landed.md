@@ -1,4 +1,5 @@
 # Status report: fork magm3333/emeet-pixyd reviewed, three upstream defects verified, nothing landed
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Created:** 2026-12-06 20:30 CET
 **Session:** "What can we learn from https://github.com/magm3333/emeet-pixyd?" (2026-12-06). The analysis pass ran earlier that day (a scratch-test log carries 11:47 CET); re-verification for this report ran at 20:30 to 20:45 CET.

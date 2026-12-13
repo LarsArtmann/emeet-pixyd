@@ -1,4 +1,5 @@
 # Status report: website plan execution, two tracks, landing redesign mid-flight
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Created:** 2026-12-07 02:43 CET
 **Scope:** execution of `docs/planning/2026-12-06_05-36_SUPERB-website-funnel-proof-and-docs-plan.md` (27 medium tasks, 184 fine tasks, 1,830 minutes) after the owner's "get this all done" of 2026-12-06, run as a subagent manager (Z.ai `glm-5.3-flash` and `glm-5.4`, one file per prompt, at most four in flight).
@@ -131,6 +132,7 @@ Not broken, for the record: `power_test.go:295` "declared and not used" is a sta
 
 ## f) Next things to get done (50, ranked by impact)
 
+<!-- check-rows:ledger -->
 | # | Task | Impact | Effort | Category |
 | --- | --- | --- | --- | --- |
 | 1 | Fix or coordinate `website/vitest.config.ts` so `pnpm exec tsc -p . --noEmit` passes again; until then every push fails the website job | Critical | S | Bug |

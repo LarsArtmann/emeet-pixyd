@@ -1,4 +1,5 @@
 # Status: Session Self-Review — Plan Execution Session 3 Close-Out
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Date:** 2026-11-01 00:57 CET
 **Session scope:** Continued Pareto-plan execution from `2026-10-31_20-58_plan-execution-resumed-session-status.md` under the standing "finish everything unblocked" order. This report covers ONLY this session's run (T11 close-out → T25 → final sweep) and what I noticed during it. Brutal-self-review format per requester.

@@ -1,4 +1,5 @@
 # Release process assessed: the wizard is not the lever, three small candidates wait for a pick
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 Written 2026-12-06 05:43 against `emeet-pixyd` at `git rev-parse --short HEAD` = `427272a`
 (master). The auto-commit daemon commits this tree continuously, so HEAD moves without

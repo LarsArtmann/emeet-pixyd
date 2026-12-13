@@ -1,4 +1,5 @@
 # Status Report: Update-Available Notices (session self-review + work inventory)
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Date:** 2026-11-07 06:37 CET
 **Scope:** This session only — the Crush-style "update available" feature (checker, surfaces, config, module, docs) and everything I noticed along the way. No new codebase-wide research.

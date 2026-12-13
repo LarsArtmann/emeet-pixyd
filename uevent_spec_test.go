@@ -45,7 +45,7 @@ const capturedKernelUeventFrame = "add@/devices/virtual/mem/null\x00ACTION=add\x
 // as retryable, the way a socket that is gone for good reports itself. It
 // carries its family at construction, so its log level never depends on which
 // stdlib sentinels the test binary registered so far.
-var errUeventSocketGone = errorfamily.NewInfrastructure("spec.uevent_read", "uevent socket gone")
+var errUeventSocketGone error = errorfamily.NewInfrastructure("spec.uevent_read", "uevent socket gone")
 
 // ueventSource is the kernel side of a spec's pipe. When firstReadErr is set
 // its very first read fails with it, the way a real socket reports an error

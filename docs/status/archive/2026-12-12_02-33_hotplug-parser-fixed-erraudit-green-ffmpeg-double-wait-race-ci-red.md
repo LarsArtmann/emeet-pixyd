@@ -1,4 +1,5 @@
 # Status report: netlink parser fixed on the captured wire shape, erraudit gate green again, ffmpeg double-Wait race root-caused, master red on my lint line and docs-navigation
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Created:** 2026-12-12 02:33 CET (`date` run at 02:33:03; session ran 2026-12-11 ~16:41 to 2026-12-12 02:33)
 **Scope:** the continuation of the BDD/frontend task, run hands-on by this session (no subagents dispatched for code). It covers: the hotplug parser fix (f1 of the 2026-12-11 06:14 report), the erraudit gate repair (f9), the go1.27.5 CI investigation (f4), and the verification runs of the in-flight worker files from the previous session. It reports this session's work and what it noticed. Nothing else in the project was audited.

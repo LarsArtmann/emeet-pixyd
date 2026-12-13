@@ -1,4 +1,5 @@
 # Status: test-code deduplication, 41 clone groups down to 5
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 Written 2026-12-06 00:57 against `emeet-pixyd` at `git rev-parse --short HEAD` = `edec4da`
 (master). The auto-commit daemon commits this tree continuously, so HEAD moves

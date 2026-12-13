@@ -1,4 +1,5 @@
 # Status Report — Pareto Type-Safety Plan Execution (Full Sweep)
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Written:** 2026-11-07 10:55 CET
 **Scope:** execution of `docs/planning/2026-11-07_07-16_pareto-type-safety-and-layout-plan.md` (T1–T7) in this session, plus honest self-review of how it went. No research beyond this session's run.

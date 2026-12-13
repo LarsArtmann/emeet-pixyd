@@ -1,4 +1,5 @@
 # Status: Docs-Health FULL AUDIT Sweep — All 2026-* Reports Annotated, Gated, Archived
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Date:** 2026-11-05 21:31 CET
 **Session scope:** The standing docs-health AUDIT ("view ALL 2026-0* files, execute docs-health SUPERBLY, make the six living docs superb, archive fully-done files"). This report covers ONLY this session's run. Brutal-self-review format per requester.

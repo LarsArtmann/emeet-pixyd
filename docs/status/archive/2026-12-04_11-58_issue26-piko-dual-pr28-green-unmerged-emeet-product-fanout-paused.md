@@ -1,4 +1,5 @@
 # Status 2026-12-04 11:58 — issue #26 Piko Dual (PR #28 green, NOT merged) + EMEET product fan-out (paused)
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Session:** 2026-12-04 05:29 → 11:58 CET. Manager session for "add issue #26 in a PR and merge it, then one PR per other EMEET product", driving `zai/glm-5.3-flash` and `zai/glm-5.4` subagents with targeted prompts.
 
@@ -293,6 +294,7 @@ Reported 11 candidate PIDs with quoted snippets; I re-fetched 7 of its citations
 
 ## f) Up to 50 things to get done next (ranked; a large N is a brainstorm, not a commitment list)
 
+<!-- check-rows:ledger -->
 | #   | Task                                                                                                             | Impact   | Effort | Category      |
 | --- | ---------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
 | ~~1~~   | ~~Merge PR #28 (`gh pr merge 28 --squash` with explicit subject/body)~~ done (docs-health pass -:v:squash-merged as 48b1ebb, issue #26 auto-closed) | ~~Critical~~ | ~~S~~ | ~~Feature~~ |

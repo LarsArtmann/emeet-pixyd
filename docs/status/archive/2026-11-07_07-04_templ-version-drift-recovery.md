@@ -1,4 +1,5 @@
 # Status: templ version-drift recovery session (2026-11-07 07:04 CET)
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Scope — verified here** (fresh command output, this session):
 

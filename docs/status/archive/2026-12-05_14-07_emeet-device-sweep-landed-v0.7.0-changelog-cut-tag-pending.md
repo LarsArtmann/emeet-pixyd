@@ -1,4 +1,5 @@
 # Status report: EMEET device sweep landed, v0.7.0 changelog cut, tag NOT cut
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Written:** 2026-12-05 14:07 CET
 **Session span:** 2026-12-04 ~12:00 CET to 2026-12-05 14:07 CET

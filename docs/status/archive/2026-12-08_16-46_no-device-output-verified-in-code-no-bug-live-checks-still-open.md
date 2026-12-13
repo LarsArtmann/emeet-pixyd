@@ -1,4 +1,5 @@
 # Status report: no-device output on Waybar and Quickshell verified in code, no bug, live checks still open
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 - **Date:** 2026-12-08 16:46 CET
 - **HEAD at report time:** `7ed7198`

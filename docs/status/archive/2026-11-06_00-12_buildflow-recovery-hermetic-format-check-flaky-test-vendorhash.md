@@ -1,4 +1,5 @@
 # Status Report + Brutal Self-Review — buildflow Recovery Session
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Date:** 2026-11-06 00:12 (Friday) · **Session scope:** fix the failed `buildflow` run (pasted output: nix-build format check + test-coverage failures) · **Reporter:** Crush session, 2026-11-05 22:40 → 2026-11-06 00:12
 

@@ -1,4 +1,5 @@
 # Status Report — TODO Sweep Session: Six Rows Executed, Two Re-Statused
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Timestamp:** 2026-11-05 22:29 CET
 **Scope:** the TODO-execution session ordered with "GET SHIT DONE! The WHOLE TODO LIST!" (continuation of the 2026-11-05 docs-health AUDIT sweep session that ended waiting-for-instructions). This report covers ONLY that execution run — what was executed, what it revealed, and what it left open. It does NOT re-audit the docs tree (the 21:31 report owns that).

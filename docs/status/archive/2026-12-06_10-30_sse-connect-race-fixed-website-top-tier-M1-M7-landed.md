@@ -1,4 +1,5 @@
 # Status report: SSE connect race fixed, website top tier (M1-M7) landed
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Created:** 2026-12-06 10:30 CET
 **Session:** "make this repo superb" (2026-12-06, ~07:30 to 10:30)

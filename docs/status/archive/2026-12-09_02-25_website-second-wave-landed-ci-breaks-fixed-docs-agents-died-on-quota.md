@@ -1,4 +1,5 @@
 # Status report: website second wave landed, three CI breaks fixed, docs agents died on quota
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Created:** 2026-12-09 02:25 CET
 **Scope:** execution of the "Next things" list of `docs/status/2026-12-07_02-43_website-plan-two-tracks-landing-redesign-mid-flight.md` (50 items), one session, 2026-12-08 12:00 to 2026-12-09 02:25. Go code untouched except two test files of another session (see d3).

@@ -1,4 +1,5 @@
 # Status Report — PR Triage Session: templ bump, cache-busting PR, hash-revert PR, Actions outage
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **2026-11-07 04:20 CET** · branch `master` @ `b65c143` (+ uncommitted: CHANGELOG entries for #19/#12, a stale treefmt-comment fix in flake.nix, this report — the auto-commit daemon sweeps them) · scope: THIS SESSION ONLY (PR triage mandate). No project-wide inventory was attempted; TODO_LIST remains the authority for pre-existing open work.
 

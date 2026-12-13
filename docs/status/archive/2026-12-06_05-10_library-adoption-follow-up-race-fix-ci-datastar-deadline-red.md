@@ -1,4 +1,5 @@
 # Status 2026-12-06 05:10: library adoption follow-up executed, race failure fixed, CSRF still owner-blocked
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 Scope: this session only (continuation of `2026-12-05_18-28_library-adoption-executed-csrf-still-owner-blocked.md`). No research beyond what the session touched.
 

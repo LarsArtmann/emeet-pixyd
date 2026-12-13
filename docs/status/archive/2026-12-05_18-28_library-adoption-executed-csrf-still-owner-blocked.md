@@ -1,4 +1,5 @@
 # Status report: library adoption executed, CSRF still owner-blocked
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Written:** 2026-12-05 18:28 CET
 **Session span:** 2026-12-04 ~19:30 CET to 2026-12-05 18:28 CET (two Z.ai rate-limit windows in between)

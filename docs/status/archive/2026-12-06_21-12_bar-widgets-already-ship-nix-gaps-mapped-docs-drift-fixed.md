@@ -1,4 +1,5 @@
 # Status report: bar widgets already ship, Nix gaps mapped, docs drift fixed, one cross-session mess named
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Created:** 2026-12-06 21:12 CET
 **Session:** two questions from Lars ("Should we add Quickshell and/or Waybar support?", then "Is this all superbly configurable via Nix? Is this documented?"), answered at about 10:20 and 11:10, plus this report

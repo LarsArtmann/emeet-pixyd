@@ -1,4 +1,5 @@
 # Status: first-party library utilization review (10 libraries, 34 modules)
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 - **Date:** 2026-12-04 17:47
 - **Session start commit:** `fa6807a`

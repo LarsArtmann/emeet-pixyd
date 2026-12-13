@@ -1,4 +1,5 @@
 # v0.6.0 Release Execution — Status Report
+> **Live remainder:** none — every item verified resolved, rejected (NOT-DO/won-t-do), or routed to TODO_LIST rows #279–#354 during the 2026-12-12 buildflow-failures session (see archive/MANIFEST.md).
 
 **Date:** 2026-11-07 08:31 CET · **Session scope:** execution of `docs/planning/2026-11-07_06-48_SUPERB-release-pipeline-hardening.md` (tasks T01–T16) — master-green restoration, the first real release through the GoReleaser pipeline, post-release docs/records, and the long-tail decision work. Single session, one agent, tree shared with the auto-commit daemon (which interleaved three sweeps).
 
@@ -151,6 +152,7 @@
 
 **Housekeeping (low):**
 
+<!-- check-rows:ledger -->
 | # | Thing | Why |
 | --- | --- | --- |
 | 33 | Push crush-config lessons d96af68 | Deploy = push; blocked on Lars (Q1) |

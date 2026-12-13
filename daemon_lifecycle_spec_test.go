@@ -503,9 +503,9 @@ func lifecycleExitHelper(family errorfamily.Family) (int, string) {
 
 	runErr := cmd.Run()
 
-	var exitErr *exec.ExitError
+	exitErr, ok := errors.AsType[*exec.ExitError](runErr)
 
-	Expect(errors.As(runErr, &exitErr)).To(BeTrue(), "the exit helper must exit by itself, got: %v", runErr)
+	Expect(ok).To(BeTrue(), "the exit helper must exit by itself, got: %v", runErr)
 
 	return exitErr.ExitCode(), stderr.String()
 }
