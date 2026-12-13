@@ -1,9 +1,41 @@
 {
+  "findings": [
+    {
+      "id": "binary-check:BC001:39c1d060035b8909",
+      "rule": "BC001",
+      "toolName": "binary-check",
+      "message": "accepted noise for rule \"BC001\" (added via buildflow baseline add)",
+      "severity": "warning",
+      "position": {
+        "file": "",
+        "line": 0,
+        "column": 0,
+        "offset": -1
+      },
+      "fixStrategy": "none",
+      "confidence": 0
+    }
+  ],
+  "summary": {
+    "total": 1,
+    "bySeverity": {
+      "warning": 1
+    },
+    "byFixStrategy": {
+      "none": 1
+    },
+    "filesAffected": 0,
+    "filesScanned": 0,
+    "suppressed": 0
+  },
   "rule_accepts": [
     "file-size-check:go-file-too-large",
     "go-structure-linter:cmd-directory",
     "go-structure-linter:root-main-go",
     "go-structure-linter:root-package-files"
   ],
-  "schema_version": 1
+  "schema_version": 1,
+  "tool": {
+    "name": ""
+  }
 }
