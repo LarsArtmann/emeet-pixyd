@@ -31,7 +31,8 @@ func TestReleaseNotesScript_PrintsReleasedSection(t *testing.T) {
 	got := runReleaseNotesScript(t, version)
 
 	if got != want {
-		t.Fatalf("release notes for %s differ from its %s section\n got: %d bytes, starts %.120q\nwant: %d bytes, starts %.120q",
+		t.Fatalf("release notes for %s differ from its %s section\n"+
+			" got (%d bytes): %.120q\nwant (%d bytes): %.120q",
 			version, changelogPath, len(got), got, len(want), want)
 	}
 
@@ -73,7 +74,6 @@ func TestReleaseNotesScript_UnknownVersionFails(t *testing.T) {
 
 	script := exec.CommandContext(t.Context(), bashBinary, releaseNotesScript, changelogPath, unknownVersion)
 	output, err := script.CombinedOutput()
-
 	if err == nil {
 		t.Fatalf("release notes script succeeded for the unknown version %s: %s", unknownVersion, output)
 	}
@@ -90,6 +90,7 @@ func runReleaseNotesScript(t *testing.T, version string) string {
 	t.Helper()
 
 	script := exec.CommandContext(t.Context(), bashBinary, releaseNotesScript, changelogPath, version)
+
 	output, err := script.CombinedOutput()
 	if err != nil {
 		t.Fatalf("release notes script failed for %s: %v\noutput: %s", version, err, output)
@@ -123,8 +124,7 @@ func datedVersionHeading(line string) (string, bool) {
 	}
 
 	version, rest, found := strings.Cut(heading, "]")
-	dated := strings.HasPrefix(rest, datedHeadingRest)
-	if !found || !dated || strings.Contains(version, "-") {
+	if !found || !strings.HasPrefix(rest, datedHeadingRest) || strings.Contains(version, "-") {
 		return "", false
 	}
 
@@ -138,15 +138,16 @@ func changelogSection(t *testing.T, changelog, version string) string {
 	t.Helper()
 
 	lines := strings.Split(changelog, "\n")
-	isHeading := func(line string) bool { return strings.HasPrefix(line, versionHeading+version+"]") }
-	start := slices.IndexFunc(lines, isHeading)
+	start := slices.IndexFunc(lines, func(line string) bool {
+		return strings.HasPrefix(line, versionHeading+version+"]")
+	})
 	if start < 0 {
 		t.Fatalf("%s has no section for %s", changelogPath, version)
 	}
 
 	body := lines[start+1:]
-	endsWithHeading := func(line string) bool { return strings.HasPrefix(line, versionHeading) }
-	if end := slices.IndexFunc(body, endsWithHeading); end >= 0 {
+	end := slices.IndexFunc(body, func(line string) bool { return strings.HasPrefix(line, versionHeading) })
+	if end >= 0 {
 		body = body[:end]
 	}
 
