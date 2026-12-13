@@ -19,6 +19,12 @@ const (
 	noSectionMessage   = "no section"
 )
 
+// changelogRelease names a stable, dated version heading of CHANGELOG.md.
+type changelogRelease struct {
+	version string
+	date    string
+}
+
 // TestReleaseNotesScript_PrintsReleasedSection pins the script release.yml
 // runs at a tag push: its stdout becomes the GitHub Release body, so it must
 // equal the newest released CHANGELOG.md section (the body, no heading line).
@@ -27,15 +33,18 @@ func TestReleaseNotesScript_PrintsReleasedSection(t *testing.T) {
 
 	changelog := readRegistryFile(t, changelogPath)
 	version := newestReleasedVersion(t, changelog)
-
+	want := changelogSection(t, changelog, version)
 	got := runReleaseNotesScript(t, version)
-	if want := changelogSection(t, changelog, version); got != want {
+
+	if got != want {
 		t.Fatalf("release notes for %s differ from its %s section\n got: %d bytes, starts %.120q\nwant: %d bytes, starts %.120q",
 			version, changelogPath, len(got), got, len(want), want)
 	}
+
 	if strings.Contains(got, versionHeading) {
 		t.Fatalf("release notes for %s leak a version heading: %.120q", version, got)
 	}
+
 	if !strings.Contains(got, subsectionPrefix) || !strings.Contains(got, "\n- ") {
 		t.Fatalf("release notes for %s carry no subsection or no bullet: %.120q", version, got)
 	}
@@ -49,8 +58,9 @@ func TestReleaseNotesScript_PrereleaseFallsBackToBaseSection(t *testing.T) {
 	changelog := readRegistryFile(t, changelogPath)
 	version := newestReleasedVersion(t, changelog)
 	base := runReleaseNotesScript(t, version)
+	prerelease := runReleaseNotesScript(t, version+prereleaseSuffix)
 
-	if got := runReleaseNotesScript(t, version+prereleaseSuffix); got != base {
+	if prerelease != base {
 		t.Fatalf("release notes for %s%s differ from the %s section", version, prereleaseSuffix, version)
 	}
 }
@@ -61,16 +71,22 @@ func TestReleaseNotesScript_PrereleaseFallsBackToBaseSection(t *testing.T) {
 func TestReleaseNotesScript_UnknownVersionFails(t *testing.T) {
 	t.Parallel()
 
-	if strings.Contains(readRegistryFile(t, changelogPath), versionHeading+unknownVersion+"]") {
+	changelog := readRegistryFile(t, changelogPath)
+
+	if strings.Contains(changelog, versionHeading+unknownVersion+"]") {
 		t.Fatalf("%s unexpectedly has a %s section", changelogPath, unknownVersion)
 	}
 
-	output, err := exec.Command(bashBinary, releaseNotesScript, changelogPath, unknownVersion).CombinedOutput()
+	script := exec.CommandContext(t.Context(), bashBinary, releaseNotesScript, changelogPath, unknownVersion)
+	output, err := script.CombinedOutput()
+
 	if err == nil {
 		t.Fatalf("release notes script succeeded for the unknown version %s: %s", unknownVersion, output)
 	}
+
 	if !strings.Contains(string(output), noSectionMessage) {
-		t.Fatalf("release notes script for %s failed without naming the missing section: %q", unknownVersion, output)
+		t.Fatalf("release notes script for %s failed without naming the missing section: %q",
+			unknownVersion, output)
 	}
 }
 
@@ -81,16 +97,19 @@ func TestChangelog_ReleaseHeadingsAreDateOrdered(t *testing.T) {
 	t.Parallel()
 
 	previous := ""
+
 	for line := range strings.SplitSeq(readRegistryFile(t, changelogPath), "\n") {
-		version, date, dated := datedVersionHeading(line)
+		release, dated := datedVersionHeading(line)
 		if !dated {
 			continue
 		}
-		if previous != "" && date > previous {
+
+		if previous != "" && release.date > previous {
 			t.Fatalf("%s lists %s (%s) below an older release (%s); the feed takes its first item as the newest",
-				changelogPath, version, date, previous)
+				changelogPath, release.version, release.date, previous)
 		}
-		previous = date
+
+		previous = release.date
 	}
 }
 
@@ -99,7 +118,8 @@ func TestChangelog_ReleaseHeadingsAreDateOrdered(t *testing.T) {
 func runReleaseNotesScript(t *testing.T, version string) string {
 	t.Helper()
 
-	output, err := exec.Command(bashBinary, releaseNotesScript, changelogPath, version).CombinedOutput()
+	script := exec.CommandContext(t.Context(), bashBinary, releaseNotesScript, changelogPath, version)
+	output, err := script.CombinedOutput()
 	if err != nil {
 		t.Fatalf("release notes script failed for %s: %v\noutput: %s", version, err, output)
 	}
@@ -113,8 +133,8 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 	t.Helper()
 
 	for line := range strings.SplitSeq(changelog, "\n") {
-		if version, _, dated := datedVersionHeading(line); dated {
-			return version
+		if release, dated := datedVersionHeading(line); dated {
+			return release.version
 		}
 	}
 
@@ -123,21 +143,21 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 	return ""
 }
 
-// datedVersionHeading reports the version and date of a stable dated heading
+// datedVersionHeading reports the release named by a stable dated heading
 // such as "## [0.7.0] - 2026-12-13".
-func datedVersionHeading(line string) (string, string, bool) {
+func datedVersionHeading(line string) (changelogRelease, bool) {
 	heading, found := strings.CutPrefix(line, versionHeading)
 	if !found {
-		return "", "", false
+		return changelogRelease{}, false
 	}
 
 	version, rest, found := strings.Cut(heading, "]")
 	date, dated := strings.CutPrefix(rest, datedHeadingRest)
 	if !found || !dated || strings.Contains(version, "-") {
-		return "", "", false
+		return changelogRelease{}, false
 	}
 
-	return version, date, true
+	return changelogRelease{version: version, date: date}, true
 }
 
 // changelogSection returns the body of one version's section as the file
@@ -154,7 +174,8 @@ func changelogSection(t *testing.T, changelog, version string) string {
 	}
 
 	body := lines[start+1:]
-	if end := slices.IndexFunc(body, func(line string) bool { return strings.HasPrefix(line, versionHeading) }); end >= 0 {
+	endsWithHeading := func(line string) bool { return strings.HasPrefix(line, versionHeading) }
+	if end := slices.IndexFunc(body, endsWithHeading); end >= 0 {
 		body = body[:end]
 	}
 
