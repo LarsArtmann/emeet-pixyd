@@ -42,3 +42,13 @@
 1. **Push**: the pma pusher stalled again (10+ commits: all fixes above). Push on command, or wait for the daemon?
 2. **v0.7.0**: cut after master goes green (the tag row #277 wants hardware hotplug #247 first — still owner call)?
 3. **css-what acceptance**: I accepted the 3 moderate advisories as build-time-only with a recorded rationale — confirm, or would you rather carry the override plus the broken satteri build until upstream moves?
+
+## h) Continuation (2026-12-13, findings-gate closure)
+
+The findings-gate trip that closed §"Strategy" (42 errors) is fully dispositioned; full `buildflow` exit 0, `findings gate green ... suppressed=38`:
+
+- **erraudit (4)**: three `legacy_as` sites migrated to `errors.AsType[*exec.ExitError]` (`commander_spec_test.go` ×2 — now also assert the exit code, `daemon_lifecycle_spec_test.go`), the fourth finding (uevent spec sentinel) widened to the `error` interface per the AGENTS.md sentinel convention. Root suite green under `-race`; strict erraudit green via the buildflow step.
+- **file-size-check (34)**: not binaries — the fleet 350-line Go-file norm flagging the whole codebase (358–1554 lines). Baseline `rule_accepts` + rationale in `.buildflow.yml`; the underlying decision stays with Lars in TODO_LIST row 202 (updated with the interim-policy note).
+- **go-structure-linter (3)**: exactly the documented flat single-binary layout (`cmd-directory`, `root-main-go`, `root-package-files` on `ratelimit.go`) — baseline rule_accepts; `ratelimit.go` got its missing AGENTS.md architecture row. Real fixes on the side: `*.ttf binary` in `.gitattributes`; README "Quick Start" (install section) and the 4 `testdata-directory` infos recorded as heuristic misfires (moving Go test sources into `testdata/` would un-compile them).
+- **"+1 tool" = binary-check**: `BC001` error on the deliberately committed `website/public/demo.mp4`; path excludes cannot reach it (scans git-tracked state), so the single finding is pinned in the baseline while new tracked binaries still fail.
+- **Docs wave**: CHANGELOG `[Unreleased]` (4 Fixed, 3 Changed), AGENTS.md (ratelimit row; hermetic-fonts `unicodeRange`-is-an-array, css-what@8 breakage + accepted audit risk, BuildFlow baseline mechanics, pma watched-repo sed-race lesson), `docs-gates run .` all 10 gates PASS after the edits.
