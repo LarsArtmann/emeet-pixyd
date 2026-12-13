@@ -48,10 +48,10 @@
 
 ## f) Next (ranked; items 1–10 are actions, 11+ are the ranked older stack — brainstorm, ROADMAP fuel)
 
-1. **Push the 33 commits and read back CI** (#279): master's devicetables red must flip green; then check go-test, nix, website, release-validate, actionlint jobs. Owner says when.
+1. ~~**Push the 33 commits and read back CI** (#279): master's devicetables red must flip green; then check go-test, nix, website, release-validate, actionlint jobs. Owner says when.~~ done at `480a480`
 2. **Ruling on the 350-line debt** (#202): refactor slices vs raised `max_file_size` vs keep the permanent rule_accept. Baseline stays until Lars decides.
 3. **Confirm the css-what accepted risk** (g3): keep 3 moderate build-only advisories + green build, or reinstate the override and accept the broken satteri build until css-select moves.
-4. **v0.7.0 tag** (#277) after 1 lands: pre-tag gates per RELEASING.md; still wants #247 hardware hotplug verification first.
+4. **v0.7.0 tag** (#277) after 1 lands: pre-tag gates per RELEASING.md; still wants #247 hardware hotplug verification first. **→ routed to TODO_LIST.md, the "Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified (#247)" row**
 5. **File the buildflow upstream nits found this session** (verify-before-filing gate applies): `baseline add` stale "not configured" note despite a wired key; bare `erraudit` scanning `website/.astro` build artifacts with no repo-level ignore.
 6. **Probe the baseline finding-ID stability** (§c): re-render `demo.mp4` (or touch the file) → does `binary-check:BC001:<hash>` change? Pin the answer in AGENTS.md.
 7. **Commit the docs-health skill feedback** to the SKILLS repo (archive-dir wording, full-title routes, sed-race rule) — three small SKILL.md edits, one commit.
@@ -72,7 +72,7 @@
 22. Consider `buildflow diff` in the pre-push routine (findings introduced by the 33 commits vs baseline) — cheap extra assurance before the tag.
 23. ROADMAP sweep: the won't-do rows (kardianos, templ-components, CSRF-by-default…) deserve a re-read once #210 rules — half of them cite it.
 24. Fleet census rerun trigger: this repo adopted BuildFlow baselines this session — if other repos hit the same 42-error findings-gate trip, the disposition taxonomy (§e) is the fleet answer; share it.
-25. CHANGELOG `[Unreleased]` is getting release-shaped: when the tag cuts, the section header moves — no drift between it and RELEASING.md's pre-tag gates.
+25. ~~CHANGELOG `[Unreleased]` is getting release-shaped: when the tag cuts, the section header moves — no drift between it and RELEASING.md's pre-tag gates.~~ done at `815eaf4`
 26. `vulture` 3 findings (buildflow ⚠ line): never drilled, presumably Python-side (tools/) — 10-minute triage whenever someone is in there anyway.
 27. Website `minimumReleaseAge` policy: 24h default means fresh releases land a day late; fine today, revisit only if a security release ever needs same-day adoption.
 28. The 00-28 report's live status: it and this report overlap deliberately (continuation pattern); when the push lands, both get annotated DONE in one docs-health pass, not two.

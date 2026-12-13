@@ -74,46 +74,46 @@
 
 | # | Task | Impact | Effort | Category |
 | --- | --- | --- | --- | --- |
-| 1 | Repair `flake.nix` `templPinned` hashes (restore both from `b54b3bb`, or let the in-flight author finish) and verify `nix develop -c go version` | Critical | S | Bug |
-| 2 | Answer the version question (§g), then run `curate-changelog.py` with the tag-day date and the corrected fourth bullet | Critical | S | Documentation |
-| 3 | Push master (13 commits unpushed, this report included) and read back every CI job: `Go tests` (lint v2.16.0, 80 % floor, fuzz flag), `Nix`, `Website build`, `lint-workflows` | Critical | S | Delivery |
-| 4 | Hardware session: plug/unplug the PIXY for the hotplug end-to-end proof (#247) — the stated precondition of #277 | Critical | S | Verification |
-| 5 | Cut `v0.7.0-rc.1` first: proves the new notes path and `prerelease: auto` with nothing at stake (#344) | High | S | Release |
-| 6 | Cut the final annotated tag per `RELEASING.md` §3 (owner) | Critical | S | Release |
-| 7 | Update `RELEASING.md`: notes mechanism (§3, §9), `gh attestation verify <tarball>` strict form (§4), §8 correction, date-on-tag-day rule, examples | High | S | Documentation |
-| 8 | Website battery on the final tree: `pnpm audit`, frozen install, `tsc --noEmit`, build, `html-validate`, `check:drift`, vitest, Playwright 36 | High | M | Quality |
-| 9 | `tests/webui` (89 checks) and `go test -tags=e2e -run '^TestWebUIE2E$' .` with `REQUIRE_WEBUI_E2E=1` | High | M | Quality |
+| ~~1~~ | ~~Repair `flake.nix` `templPinned` hashes (restore both from `b54b3bb`, or let the in-flight author finish) and verify `nix develop -c go version`~~ done at `480a480` | ~~Critical~~ | ~~S~~ | ~~Bug~~ |
+| ~~2~~ | ~~Answer the version question (§g), then run `curate-changelog.py` with the tag-day date and the corrected fourth bullet~~ done at `815eaf4` | ~~Critical~~ | ~~S~~ | ~~Documentation~~ |
+| 3 | Push master (13 commits unpushed, this report included) and read back every CI job: `Go tests` (lint v2.16.0, 80 % floor, fuzz flag), `Nix`, `Website build`, `lint-workflows` **→ routed to TODO_LIST.md, the "Read back all CI jobs after the next push lands and clear the red set" row** | Critical | S | Delivery |
+| 4 | Hardware session: plug/unplug the PIXY for the hotplug end-to-end proof (#247) — the stated precondition of #277 **→ routed to TODO_LIST.md, the "Hotplug end-to-end: plug/unplug the PIXY and confirm the `uevent` debug line fires from the netlink frame" row** | Critical | S | Verification |
+| 5 | Cut `v0.7.0-rc.1` first: proves the new notes path and `prerelease: auto` with nothing at stake (#344) **→ routed to TODO_LIST.md, the "Cut v0.7.0-rc.1 once to exercise `prerelease: auto` end to end" row** | High | S | Release |
+| 6 | Cut the final annotated tag per `RELEASING.md` §3 (owner) **→ routed to TODO_LIST.md, the "Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified (#247)" row** | Critical | S | Release |
+| ~~7~~ | ~~Update `RELEASING.md`: notes mechanism (§3, §9), `gh attestation verify <tarball>` strict form (§4), §8 correction, date-on-tag-day rule, examples~~ done — RELEASING.md rewritten 2026-12-13: notes mechanism in section 2 and 3, the strict `gh attestation verify` form in section 4, the provenance and validate-job corrections in section 8, the date-on-tag-day rule | ~~High~~ | ~~S~~ | ~~Documentation~~ |
+| ~~8~~ | ~~Website battery on the final tree: `pnpm audit`, frozen install, `tsc --noEmit`, build, `html-validate`, `check:drift`, vitest, Playwright 36~~ done — green on the final tree 2026-12-13: audit (the 3 accepted moderate advisories), frozen install, strict tsc, build of 26 pages, html-validate, drift guards (156 sources, 896 links), vitest 182, Playwright 36 | ~~High~~ | ~~M~~ | ~~Quality~~ |
+| ~~9~~ | ~~`tests/webui` (89 checks) and `go test -tags=e2e -run '^TestWebUIE2E$' .` with `REQUIRE_WEBUI_E2E=1`~~ done — green 2026-12-13: `tests/webui` vitest 89 and the Go browser runner with its 12 Playwright checks | ~~High~~ | ~~M~~ | ~~Quality~~ |
 | 10 | `buildflow` full mode on the final tree | High | M | Quality |
-| 11 | Execute the new fuzz form once locally (`go test -run '^$' -fuzz=FuzzParseUevent -fuzztime=10s .`) | Medium | S | Quality |
-| 12 | Move the 0.2.0 CHANGELOG block above 0.3.0 and re-add `TestChangelog_ReleaseHeadingsAreDateOrdered` in the same commit (#269), or drop both | Medium | S | Quality |
-| 13 | Rebuild the website after the curation and replay the deploy step's grep (`grep -m1 -o '^## \[[^]]*\]' CHANGELOG.md` must appear in `dist/changelog/index.html`) and the feed's first item | High | S | Quality |
+| ~~11~~ | ~~Execute the new fuzz form once locally (`go test -run '^$' -fuzz=FuzzParseUevent -fuzztime=10s .`)~~ done — CI ran the new fuzz form green at `480a480` on 2026-12-13 (`Fuzz` step of run 49157701755) | ~~Medium~~ | ~~S~~ | ~~Quality~~ |
+| ~~12~~ | ~~Move the 0.2.0 CHANGELOG block above 0.3.0 and re-add `TestChangelog_ReleaseHeadingsAreDateOrdered` in the same commit (#269), or drop both~~ done at `815eaf4`, `46476d5` | ~~Medium~~ | ~~S~~ | ~~Quality~~ |
+| ~~13~~ | ~~Rebuild the website after the curation and replay the deploy step's grep (`grep -m1 -o '^## \[[^]]*\]' CHANGELOG.md` must appear in `dist/changelog/index.html`) and the feed's first item~~ done — local rebuild 2026-12-13: the changelog page carries `## [Unreleased]`, `[0.7.0]` and the curated bullets, and the feed lists 0.7.0 first, dated 2026-12-13; the live site follows the master push because `website.yml` now triggers on `CHANGELOG.md` too | ~~High~~ | ~~S~~ | ~~Quality~~ |
 | 14 | Post-release proof: `gh release view`, `cosign verify-blob`, `gh attestation verify` both tarballs with `--source-ref refs/tags/<tag>`, smoke job green | High | S | Release |
-| 15 | Make the release smoke job verify the attestation with the tarball as subject (#303, #304) | Medium | S | Release |
-| 16 | Extend the auto-commit gate with tests and lint for changed Go files (cross-repo, SystemNix) together with the placeholder-hash check (#203) | High | M | Process |
-| 17 | `TODO_LIST.md` sync: mark #279 done (CI green at `d9b1167`), update #248, #274, #302, #306, #351, refresh the "Updated" line, correct the lint-pin number | Medium | S | Documentation |
-| 18 | `AGENTS.md`: release-notes mechanism, lint pin 2.16.0, store-path fallback when `nix develop` is broken | Medium | S | Documentation |
-| 19 | `FEATURES.md`: rows for immutable static caching and the download CTA (#293); move the library-review row (#294) | Low | S | Documentation |
-| 20 | Harvest this report's §f into `TODO_LIST.md` / `ROADMAP.md` (docs-health HARVEST) | Medium | S | Documentation |
-| 21 | Dependabot order (#255): merge #51 and #30 before or after the tag — both mergeable, both validate-green | Medium | S | Dependencies |
-| 22 | Phantom 0.7.0 on the live site: resolved by item 2 plus a website deploy; verify the feed afterwards | High | S | Bug |
-| 23 | Root `package.json` stub: delete it or fill it honestly (MIT); keep or drop the `/` dependabot entry (#307) | Low | S | Cleanup |
-| 24 | `scripts/pre-tag-check.sh` wrapping `RELEASING.md` §2 as one verdict matrix | Medium | S | Process |
+| 15 | Make the release smoke job verify the attestation with the tarball as subject (#303, #304) **→ routed to TODO_LIST.md, the "Cosign-verify the downloaded bundle in the release smoke job" row** | Medium | S | Release |
+| 16 | Extend the auto-commit gate with tests and lint for changed Go files (cross-repo, SystemNix) together with the placeholder-hash check (#203) **→ routed to TODO_LIST.md, the "(repo: SystemNix, pma) Extend the auto-commit gate beyond `go build` + `go vet`" row** | High | M | Process |
+| ~~17~~ | ~~`TODO_LIST.md` sync: mark #279 done (CI green at `d9b1167`), update #248, #274, #302, #306, #351, refresh the "Updated" line, correct the lint-pin number~~ done — TODO_LIST.md synced 2026-12-13: DONE rows pruned to `CHANGELOG.md` `[0.7.0]`, #248, #269, #274, #293, #294, #302, #306 and #351 closed, the Updated line refreshed | ~~Medium~~ | ~~S~~ | ~~Documentation~~ |
+| ~~18~~ | ~~`AGENTS.md`: release-notes mechanism, lint pin 2.16.0, store-path fallback when `nix develop` is broken~~ done — AGENTS.md synced 2026-12-13: release-notes mechanism, lint pin wording, the several-hashes gotcha with the store-path fallback | ~~Medium~~ | ~~S~~ | ~~Documentation~~ |
+| ~~19~~ | ~~`FEATURES.md`: rows for immutable static caching and the download CTA (#293); move the library-review row (#294)~~ done — FEATURES.md synced 2026-12-13: Static Asset Caching, Download & Release Facts and the Release & Engineering section; `TestFeaturesSummary_MatchesRows` keeps the counts honest | ~~Low~~ | ~~S~~ | ~~Documentation~~ |
+| ~~20~~ | ~~Harvest this report's §f into `TODO_LIST.md` / `ROADMAP.md` (docs-health HARVEST)~~ done — harvested 2026-12-13 as TODO #356-#358; every other open item already had its row | ~~Medium~~ | ~~S~~ | ~~Documentation~~ |
+| 21 | Dependabot order (#255): merge #51 and #30 before or after the tag — both mergeable, both validate-green **→ routed to TODO_LIST.md, the "Dependabot dispositions: go_modules minor-and-patch group" row** | Medium | S | Dependencies |
+| 22 | Phantom 0.7.0 on the live site: resolved by item 2 plus a website deploy; verify the feed afterwards **→ routed to TODO_LIST.md, the "Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified (#247)" row (the dated heading announces the release; it becomes true when the tag exists)** | High | S | Bug |
+| 23 | Root `package.json` stub: delete it or fill it honestly (MIT); keep or drop the `/` dependabot entry (#307) **→ routed to TODO_LIST.md, the "Disposition the root `package.json`" row** | Low | S | Cleanup |
+| 24 | `scripts/pre-tag-check.sh` wrapping `RELEASING.md` §2 as one verdict matrix **→ routed to TODO_LIST.md, the "One-command pre-tag check: wrap `RELEASING.md` §2" row** | Medium | S | Process |
 | 25 | Annotate the 2026-12-13_05-01 report (its push item is resolved by `origin/master` = `d9b1167`, CI green) | Low | S | Documentation |
-| 26 | Stash disposition (#280) | Low | S | Cleanup |
-| 27 | Ginkgo suites with `-count=3` in CI (#266) together with an injectable `ffmpegShutdownTimeout` (#252) | Medium | S | Quality |
-| 28 | `erraudit` strict as a CI or weekly job (#251) | Medium | S | Quality |
-| 29 | `.github/workflows/webui.yml` for the panel suite and the browser runner (#249), plus the `e2e` build tag for lint (#250) | Medium | M | Quality |
-| 30 | Release feed: order by date independently of file order, with a unit test (robust half of #269) | Low | S | Quality |
-| 31 | arm64 smoke under qemu (#305) | Low | M | Release |
-| 32 | `nix develop` robustness: document the store-path fallback; consider a flake check that refuses `sha256-AAA…` values | Medium | S | Process |
-| 33 | `ROADMAP.md` sweep after the release: rows this release closes (SBOM deferral, notes mechanism) | Low | S | Documentation |
-| 34 | CSRF ruling (#210) — the highest-severity open security question | High | M | Decision |
-| 35 | Ruling on the 350-line file debt (#202) | Medium | M | Decision |
+| 26 | Stash disposition (#280) **→ routed to TODO_LIST.md, the "Disposition stash@{0}" row** | Low | S | Cleanup |
+| 27 | Ginkgo suites with `-count=3` in CI (#266) together with an injectable `ffmpegShutdownTimeout` (#252) **→ routed to TODO_LIST.md, the "Run the Ginkgo suites with `-count=3` in CI" row** | Medium | S | Quality |
+| 28 | `erraudit` strict as a CI or weekly job (#251) **→ routed to TODO_LIST.md, the "Move the strict `erraudit` gate into CI" row** | Medium | S | Quality |
+| 29 | `.github/workflows/webui.yml` for the panel suite and the browser runner (#249), plus the `e2e` build tag for lint (#250) **→ routed to TODO_LIST.md, the "Add `.github/workflows/webui.yml`" row** | Medium | M | Quality |
+| ~~30~~ | ~~Release feed: order by date independently of file order, with a unit test (robust half of #269)~~ **NOT-DO — the order is pinned instead, `TestChangelog_ReleaseHeadingsAreDateOrdered` fails on a changelog that is not newest-first and the feed's unit test asserts the first item has the newest date.** | ~~Low~~ | ~~S~~ | ~~Quality~~ |
+| 31 | arm64 smoke under qemu (#305) **→ routed to TODO_LIST.md, the "Smoke-execute the arm64 tarball" row** | Low | M | Release |
+| 32 | `nix develop` robustness: document the store-path fallback; consider a flake check that refuses `sha256-AAA…` values **→ routed to TODO_LIST.md, the "Extend the projects-management-automation build gate with a nix vendorHash placeholder check" row for the commit-time gate; the documentation and the test-time guard landed 2026-12-13 (`TestNixFiles_CarryNoPlaceholderHash`, the several-hashes gotcha in AGENTS.md)** | Medium | S | Process |
+| 33 | `ROADMAP.md` sweep after the release: rows this release closes (SBOM deferral, notes mechanism) **→ routed to TODO_LIST.md, the "ROADMAP sweep after v0.7.0" row** | Low | S | Documentation |
+| 34 | CSRF ruling (#210) — the highest-severity open security question **→ routed to TODO_LIST.md, the "CSRF protection on the 19 unauthenticated `POST /api/*` actions" row** | High | M | Decision |
+| 35 | Ruling on the 350-line file debt (#202) **→ routed to TODO_LIST.md, the "buildflow findings-gate debt" row** | Medium | M | Decision |
 | 36 | Confirm the accepted css-what advisories (3 moderate, build-time only) | Low | S | Decision |
-| 37 | Add `-shuffle` to the local gate command in `AGENTS.md` (#291) | Low | S | Documentation |
-| 38 | Website screenshots against a live daemon (#129) — needs the hardware session | Low | S | Documentation |
-| 39 | Watch CI after the lint-pin bump: if `Lint` goes red under go1.27.5, revert to v2.14.0 in one line | Medium | S | Quality |
-| 40 | Watch nixpkgs for `go_1_27` 1.27.5 (#256) — the nix-built binary is the remaining 1.27.4 surface | Medium | S | Dependencies |
+| 37 | Add `-shuffle` to the local gate command in `AGENTS.md` (#291) **→ routed to TODO_LIST.md, the "Add `-shuffle` to the local go-test gate command in AGENTS.md" row** | Low | S | Documentation |
+| 38 | Website screenshots against a live daemon (#129) — needs the hardware session **→ routed to TODO_LIST.md, the "Retake online web UI screenshots" row** | Low | S | Documentation |
+| ~~39~~ | ~~Watch CI after the lint-pin bump: if `Lint` goes red under go1.27.5, revert to v2.14.0 in one line~~ done — CI `Lint` was green at `480a480` on 2026-12-13 with the v2.16.0 pin under go1.27.5 (run 49157701755) | ~~Medium~~ | ~~S~~ | ~~Quality~~ |
+| 40 | Watch nixpkgs for `go_1_27` 1.27.5 (#256) — the nix-built binary is the remaining 1.27.4 surface **→ routed to TODO_LIST.md, the "Watch nixpkgs for `go_1_27` 1.27.5" row** | Medium | S | Dependencies |
 
 ## g) Questions I cannot answer myself
 
