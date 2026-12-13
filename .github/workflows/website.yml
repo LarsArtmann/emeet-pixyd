@@ -6,11 +6,13 @@ on:
     paths:
       - website/**
       - .github/workflows/website.yml
+      - CHANGELOG.md
   pull_request:
     branches: [master]
     paths:
       - website/**
       - .github/workflows/website.yml
+      - CHANGELOG.md
   workflow_dispatch:
   # A finished release changes what the site shows (download version and
   # sizes, the changelog page, the release feed), so the site rebuilds from
