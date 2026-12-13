@@ -144,7 +144,7 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 // file, such as "## [0.7.0] - 2026-12-13".
 type changelogRelease struct {
 	version string
-	date     string
+	date    string
 }
 
 // datedVersionHeading reports the version and date of a stable dated heading;
