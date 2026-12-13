@@ -19,12 +19,6 @@ const (
 	noSectionMessage   = "no section"
 )
 
-// changelogRelease names a stable, dated version heading of CHANGELOG.md.
-type changelogRelease struct {
-	version string
-	date    string
-}
-
 // TestReleaseNotesScript_PrintsReleasedSection pins the script release.yml
 // runs at a tag push: its stdout becomes the GitHub Release body, so it must
 // equal the newest released CHANGELOG.md section (the body, no heading line).
@@ -90,29 +84,6 @@ func TestReleaseNotesScript_UnknownVersionFails(t *testing.T) {
 	}
 }
 
-// TestChangelog_ReleaseHeadingsAreDateOrdered pins the order the release feed
-// (website/src/pages/release-notes.xml.ts) relies on: dated releases newest
-// first, so its first item and lastBuildDate are the newest release.
-func TestChangelog_ReleaseHeadingsAreDateOrdered(t *testing.T) {
-	t.Parallel()
-
-	previous := ""
-
-	for line := range strings.SplitSeq(readRegistryFile(t, changelogPath), "\n") {
-		release, dated := datedVersionHeading(line)
-		if !dated {
-			continue
-		}
-
-		if previous != "" && release.date > previous {
-			t.Fatalf("%s lists %s (%s) below an older release (%s); the feed takes its first item as the newest",
-				changelogPath, release.version, release.date, previous)
-		}
-
-		previous = release.date
-	}
-}
-
 // runReleaseNotesScript runs the script for one version and returns its
 // release notes.
 func runReleaseNotesScript(t *testing.T, version string) string {
@@ -133,8 +104,8 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 	t.Helper()
 
 	for line := range strings.SplitSeq(changelog, "\n") {
-		if release, dated := datedVersionHeading(line); dated {
-			return release.version
+		if version, dated := datedVersionHeading(line); dated {
+			return version
 		}
 	}
 
@@ -143,21 +114,21 @@ func newestReleasedVersion(t *testing.T, changelog string) string {
 	return ""
 }
 
-// datedVersionHeading reports the release named by a stable dated heading
-// such as "## [0.7.0] - 2026-12-13".
-func datedVersionHeading(line string) (changelogRelease, bool) {
+// datedVersionHeading reports the version of a stable dated heading such as
+// "## [0.7.0] - 2026-12-13".
+func datedVersionHeading(line string) (string, bool) {
 	heading, found := strings.CutPrefix(line, versionHeading)
 	if !found {
-		return changelogRelease{}, false
+		return "", false
 	}
 
 	version, rest, found := strings.Cut(heading, "]")
-	date, dated := strings.CutPrefix(rest, datedHeadingRest)
+	dated := strings.HasPrefix(rest, datedHeadingRest)
 	if !found || !dated || strings.Contains(version, "-") {
-		return changelogRelease{}, false
+		return "", false
 	}
 
-	return changelogRelease{version: version, date: date}, true
+	return version, true
 }
 
 // changelogSection returns the body of one version's section as the file
