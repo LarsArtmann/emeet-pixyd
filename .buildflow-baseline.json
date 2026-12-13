@@ -1,0 +1,6 @@
+{
+  "rule_accepts": [
+    "file-size-check:go-file-too-large"
+  ],
+  "schema_version": 1
+}
