@@ -16,7 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Nothing yet.
+- **The `internal/pixy` tests no longer race on the process environment**: `TestPixySuite` ran in parallel with the plain `ConfigFromEnv` tests while its specs set `EMEET_PIXYD_*` variables, so `TestConfigFromEnv_DefaultsWhenUnset` could read a value that a spec was setting and fail. This failed the first `verify` run of the v0.7.0 tag on 2026-12-14 (the re-run of the failed job published the release). The suite runs serially now and its `withEnv` helper is `GinkgoT().Setenv`.
+- **Nothing yet** for anything else.
 
 ## [0.7.0] - 2026-12-14
 

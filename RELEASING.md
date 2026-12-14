@@ -204,6 +204,15 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
 - **A dated heading is a public announcement** — the website renders every
   dated `CHANGELOG.md` section (changelog page and feed) on its next deploy;
   date a section only in the commit that immediately precedes its tag.
+- **A `verify` failure at the tag can be a test flake** — the tag is immutable
+  (section 5) but the workflow run is not: `gh run rerun <run-id> --failed`
+  re-runs `verify`, and when it passes `release` and `smoke` continue from the
+  same tag. Read the log first (`gh run view --job <job-id> --log`): a rerun
+  is justified only by a test-isolation flake (the suite green overall, one
+  test red on shared process state). A real failure is a fix-forward
+  (`vX.Y.Z+1`). The first `verify` of v0.7.0 failed this way: a parallel
+  Ginkgo suite and the plain `ConfigFromEnv` tests shared the process
+  environment (the suite is serial since).
 
 ## 8. Supply-chain posture
 
