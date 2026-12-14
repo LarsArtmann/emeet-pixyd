@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Nothing yet.
+- **Deduplication sweep 3 (art-dupl `-t 1`, 28 groups shown)**: the one Go-code group with a real maintenance burden is consolidated — the EMEET vendor match inside the two uevent scanners (`pixyModelFromUevent`, `unsupportedEMEETFromUevent`) now has one definition (`emeetUeventProduct` in `probe.go`), so a vendor-rule change touches one place. The remaining 27 groups were judged intentional similarity: templ markup and SVG icon paths (each occurrence a distinct element), idiomatic Go control flow (`case <-ctx.Done(): return`, enum-validity switches, select defaults), and sites already accepted by earlier sweeps with in-code rationale (the commit-failure breaker strike in `device.go`, the V4L2 lock-routing wrappers, the `/proc` ENOENT race guards, the `queryAudio`+`queryGesture` pairs, the `axisFromRequest` guard pair).
 
 ### Fixed
 
