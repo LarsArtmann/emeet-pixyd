@@ -51,7 +51,7 @@
 1. ~~**Push the 33 commits and read back CI** (#279): master's devicetables red must flip green; then check go-test, nix, website, release-validate, actionlint jobs. Owner says when.~~ done at `480a480`
 2. **Ruling on the 350-line debt** (#202): refactor slices vs raised `max_file_size` vs keep the permanent rule_accept. Baseline stays until Lars decides.
 3. **Confirm the css-what accepted risk** (g3): keep 3 moderate build-only advisories + green build, or reinstate the override and accept the broken satteri build until css-select moves.
-4. **v0.7.0 tag** (#277) after 1 lands: pre-tag gates per RELEASING.md; still wants #247 hardware hotplug verification first. **→ routed to TODO_LIST.md, the "Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified (#247)" row**
+4. ~~**v0.7.0 tag** (#277) after 1 lands: pre-tag gates per RELEASING.md; still wants #247 hardware hotplug verification first.~~ done — tag `v0.7.0` cut at `c7a5bae` and the release published on 2026-12-14 on the owner's order, before the #247 hardware pass (that row stays open)
 5. **File the buildflow upstream nits found this session** (verify-before-filing gate applies): `baseline add` stale "not configured" note despite a wired key; bare `erraudit` scanning `website/.astro` build artifacts with no repo-level ignore.
 6. **Probe the baseline finding-ID stability** (§c): re-render `demo.mp4` (or touch the file) → does `binary-check:BC001:<hash>` change? Pin the answer in AGENTS.md.
 7. **Commit the docs-health skill feedback** to the SKILLS repo (archive-dir wording, full-title routes, sed-race rule) — three small SKILL.md edits, one commit.
