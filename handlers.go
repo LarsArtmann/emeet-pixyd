@@ -254,21 +254,24 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 	// still ends the handler via sse.Context().Done().
 	sse := datastar.NewSSE(responseWriter, request)
 
-	// Subscribe BEFORE the initial patch: a state change landing between the
-	// two would otherwise never reach this client (the broadcaster is
-	// level-triggered, not replayed). A notification that arrived meanwhile is
-	// drained, since the initial patch already carries that state.
+	// Subscribe BEFORE reading the state for the initial patch: the broadcaster
+	// is level-triggered, not replayed, so a change landing between that read
+	// and the subscription would never reach this client. Notifications that
+	// arrived up to here are drained because the patch below carries that
+	// state; every later one stays queued and gets its own patch. The drain
+	// must run BEFORE the state read: done after the patch it swallowed a
+	// change that the patch does not carry yet.
 	ch := s.daemon.broadcaster.Subscribe()
 	defer s.daemon.broadcaster.Unsubscribe(ch)
-
-	status := s.getWebStatusWithPTZ(request.Context())
-	if err := sse.PatchElementTempl(statusPanel(status)); err != nil { //nolint:contextcheck
-		return
-	}
 
 	select {
 	case <-ch:
 	default:
+	}
+
+	status := s.getWebStatusWithPTZ(request.Context())
+	if err := sse.PatchElementTempl(statusPanel(status)); err != nil { //nolint:contextcheck
+		return
 	}
 
 	for {
