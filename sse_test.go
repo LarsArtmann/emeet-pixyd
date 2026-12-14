@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -145,7 +146,7 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 
 		datastartest.RequireEventCount(t, broadcastEvents, 1)
 		datastartest.RequireEventType(t, broadcastEvents[0], "datastar-patch-elements")
-	case <-time.After(datastarTestTimeout):
+	case <-time.After(2 * time.Second):
 		t.Fatal("timeout waiting for broadcast patch event")
 	}
 }
@@ -189,6 +190,69 @@ func TestSSEEndpoint_SubscribesBeforeInitialPatch(t *testing.T) {
 
 	if got := d.broadcaster.SubscriberCount(); got != 1 {
 		t.Fatalf("broadcaster subscribers after initial patch = %d, want 1", got)
+	}
+}
+
+// TestSSEEndpoint_ChangeBetweenSnapshotAndLoopIsDelivered pins the second
+// half of the lossless-connect contract: a state change that lands after the
+// initial panel read the daemon state, but before the handler waits for
+// notifications, must still reach the client. Draining notifications after
+// the initial patch swallowed exactly that change, so the client kept the
+// stale panel until the next one.
+func TestSSEEndpoint_ChangeBetweenSnapshotAndLoopIsDelivered(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(
+		t,
+		pixy.DesiredTracking,
+		"/dev/video0",
+		"/dev/hidraw7",
+		withNoopV4L2(),
+		func(daemon *Daemon) {
+			changeState := sync.OnceFunc(func() {
+				daemon.mu.Lock()
+				daemon.state.Camera = pixy.DesiredPrivacy
+				daemon.mu.Unlock()
+
+				daemon.broadcastStateChanged()
+			})
+
+			// getWebStatusWithPTZ reads the daemon state first and asks for
+			// the PTZ position only afterwards, so the change above lands
+			// between that state snapshot and the handler's wait loop.
+			daemon.deps.parsePTZ = func(context.Context, string) pixy.PTZValues {
+				changeState()
+
+				return pixy.PTZValues{Zoom: pixy.ZoomDefault}
+			}
+		},
+	)
+	server := newTestWebServer(t, d)
+
+	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events", nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatalf("GET /api/events: %v", err)
+	}
+
+	defer func() { _ = resp.Body.Close() }()
+
+	initial := datastartest.MustReadNEvents(t, resp.Body, 1)
+	datastartest.RequireEventCount(t, initial, 1)
+
+	patch := datastartest.MustReadNEvents(t, resp.Body, 1)
+	datastartest.RequireEventCount(t, patch, 1)
+	datastartest.RequireEventType(t, patch[0], "datastar-patch-elements")
+
+	if patch[0].Elements() == initial[0].Elements() {
+		t.Error("the patch after the change repeats the initial panel; the client would keep the stale state")
 	}
 }
 
