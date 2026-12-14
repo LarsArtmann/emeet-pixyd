@@ -126,6 +126,7 @@ main() → NewDaemon() → Run()
 - Hardware tests need `v4l2-ctl` on PATH — devShell carries `v4l-utils`; the running daemon gets it from the NixOS module service PATH. Breaker-accounting tests must tolerate a real device replacing the simulator via the send-failure re-probe (`TestHandleSpeedCommand_SetMotorSpeedFailureCountsTowardBreaker`).
 - Fuzz targets: `FuzzExtractJPEGFrame`, `FuzzParseHIDResponse`, `FuzzParsePTZValue`, `FuzzReadSignals`, `FuzzHandleConfigAndCommit`, `FuzzParseUevent` — CI asserts the list matches `go test -list '^Fuzz'`, so a stale entry fails the build.
 - `t.Parallel()` everywhere except tests of global mutable metrics state (`TestUpdateMetrics` runs serially).
+- SSE test deadlines are upper bounds, not timings: `datastarTestTimeout` (`sse_datastartest_test.go`, 10s) bounds every SSE request the tests open and the broadcast wait reuses it. A 3s budget turned `TestDatastarTest_PanelPatchTargetsStatusPanel` and `TestSSEEndpoint_BroadcastsPatchOnStateChange` red on a host at load 50+ (2026-12-13) although both finish in milliseconds; keep such budgets generous and never let a test depend on reaching them.
 - Benchmarks (9): extract-JPEG, format-last-synced, parse-HID, waybar, handle-command ×2, web-status, broadcaster, simulator round-trip.
 
 ## DataStar UI patterns
