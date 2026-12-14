@@ -62,6 +62,19 @@ func parseUeventLine(line, prefix, sep string, vendorIdx, productIdx int) (int64
 	return vendor, pixy.USBProductID(product), true
 }
 
+// emeetUeventProduct parses one "prefix=..." line and reports its product ID
+// only when the vendor is EMEET (0x328f). Every other line — different
+// prefix, unparseable, or foreign vendor — reports not-ok, so the uevent
+// scanners keep scanning instead of treating the line as a mismatch.
+func emeetUeventProduct(line, prefix, sep string, vendorIdx, productIdx int) (pixy.USBProductID, bool) {
+	vendor, product, ok := parseUeventLine(line, prefix, sep, vendorIdx, productIdx)
+	if !ok || vendor != int64(pixyVendorIDInt) {
+		return 0, false
+	}
+
+	return product, true
+}
+
 // pixyModelFromUevent reports which PIXY-family model a "prefix=v/p/..."
 // line (separated by sep) in ueventData identifies, where vendor and product
 // sit at the given indices. It scans all lines with that prefix; a match
@@ -74,8 +87,8 @@ func pixyModelFromUevent(
 	extraProductIDs []pixy.USBProductID,
 ) (pixy.Model, bool) {
 	for line := range strings.SplitSeq(string(ueventData), "\n") {
-		vendor, product, ok := parseUeventLine(line, prefix, sep, vendorIdx, productIdx)
-		if !ok || vendor != int64(pixyVendorIDInt) {
+		product, ok := emeetUeventProduct(line, prefix, sep, vendorIdx, productIdx)
+		if !ok {
 			continue
 		}
 
@@ -100,8 +113,8 @@ func unsupportedEMEETFromUevent(
 	devicePath string,
 ) string {
 	for line := range strings.SplitSeq(string(ueventData), "\n") {
-		vendor, product, ok := parseUeventLine(line, prefix, sep, vendorIdx, productIdx)
-		if !ok || vendor != int64(pixyVendorIDInt) {
+		product, ok := emeetUeventProduct(line, prefix, sep, vendorIdx, productIdx)
+		if !ok {
 			continue
 		}
 
