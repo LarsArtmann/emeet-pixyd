@@ -1,7 +1,6 @@
 package pixy_test
 
 import (
-	"os"
 	"time"
 
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -45,22 +44,11 @@ var envNames = []string{
 	envUpdateCheck,
 }
 
-// withEnv sets one environment variable and restores its previous state when
-// the spec ends, because GinkgoT().Setenv would panic under the suite's parallel run.
+// withEnv sets one environment variable for the rest of the spec and restores
+// the previous value when the spec ends. It relies on the serial suite: Go's
+// Setenv panics in a test that called t.Parallel.
 func withEnv(name, value string) {
-	previous, wasSet := os.LookupEnv(name)
-
-	os.Setenv(name, value)
-
-	DeferCleanup(func() {
-		if wasSet {
-			os.Setenv(name, previous)
-
-			return
-		}
-
-		os.Unsetenv(name)
-	})
+	GinkgoT().Setenv(name, value)
 }
 
 // configWith returns the default configuration with exactly one field overridden.
