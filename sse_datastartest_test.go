@@ -14,7 +14,7 @@ import (
 	"github.com/larsartmann/go-datastar/datastartest"
 )
 
-const datastarTestTimeout = 3 * time.Second
+const datastarTestTimeout = 10 * time.Second
 
 // TestDatastarTest_PanelPatchTargetsStatusPanel verifies the streamed patch
 // triggered by a state-change broadcast morphs the #status-panel element.

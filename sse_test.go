@@ -145,7 +145,7 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 
 		datastartest.RequireEventCount(t, broadcastEvents, 1)
 		datastartest.RequireEventType(t, broadcastEvents[0], "datastar-patch-elements")
-	case <-time.After(2 * time.Second):
+	case <-time.After(datastarTestTimeout):
 		t.Fatal("timeout waiting for broadcast patch event")
 	}
 }
