@@ -56,7 +56,7 @@
     "@fontsource/space-grotesk": "^5.3.1",
     "@playwright/test": "^1.66.0",
     "happy-dom": "^21.0.4",
-    "html-validate": "^11.28.0",
+    "html-validate": "^11.29.0",
     "typescript": "~7.0.2",
     "vitest": "^5.1.2"
   },
