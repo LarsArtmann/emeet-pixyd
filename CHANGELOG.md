@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Nothing yet.
 
-## [0.7.0] - 2026-12-13
+## [0.7.0] - 2026-12-14
 
 **Highlights:** the EMEET Piko Dual joins the controllable PIXY family (experimental until hardware-verified) and fourteen more fixed-lens EMEET webcams are recognized by name; hotplug events are recognized from the kernel's real netlink frame instead of leaning on the poll loop (proven on a captured frame, a hardware plug/unplug pass is still owed); a panicking web handler now answers 500 instead of dropping the connection; MJPEG shutdown no longer races its process reaper; and the website is rebuilt around the install path, with browser and accessibility checks gating every build.
 
