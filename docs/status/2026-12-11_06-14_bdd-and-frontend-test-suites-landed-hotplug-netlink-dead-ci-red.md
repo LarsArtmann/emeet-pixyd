@@ -174,7 +174,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | --- | --- | --- | --- | --- |
 | 1 | Fix `parseUevent` to split NUL-separated netlink frames (tolerate newlines), switch the hotplug spec frames to the captured wire shape, add the captured frame as a regression case, refresh the fuzz seeds | Critical | S | Bug |
 | 2 | Land and verify the in-flight shutdown hygiene item (`run(sigs)` seam, listener closed, `signal.Stop`, no `signal.Reset` in any spec) | Critical | M | Bug |
-| 3 | Get CI green: read back every job after the next push and fix what is still red **→ routed to TODO_LIST, the "Read back all CI jobs after the next push lands and clear the red set" row** | Critical | S | Bug |
+| ~~3~~ | ~~Get CI green: read back every job after the next push and fix what is still red~~ | ~~Critical~~ | ~~S~~ | ~~Bug~~ done — CI green at `480a480` and `8bba23e` on 2026-12-13 with every job read back (`Go tests`, `Nix`, `Website build`); the TODO row this pointed at is closed |
 | ~~4~~ | ~~Move the toolchain to go1.27.5 (go.mod, nix `go_1_27`, CI) to clear `GO-2026-7037` to `GO-2026-7052`; re-run `govulncheck`~~ done (docs-health pass -:v:check-latest: true on all four setup-go steps; nixpkgs remainder tracked at TODO #256) | ~~Critical~~ | ~~M~~ | ~~Bug~~ |
 | 5 | Land and verify the in-flight MJPEG frame-pump spec | High | S | Quality |
 | 6 | Land and verify the in-flight docs-navigation browser spec | High | S | Quality |

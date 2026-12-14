@@ -34,7 +34,7 @@
 ## f) Up to 50 next tasks (ranked)
 
 1. Push when the owner says so; read back every CI job (TODO #279).
-2. Fix CI red only after 1 lands — the devicetables fix is among the unpushed commits.
+2. ~~Fix CI red only after 1 lands — the devicetables fix is among the unpushed commits.~~ done — the devicetables fix landed and CI is green at `480a480` and `8bba23e` (2026-12-13)
 3. Everything else is ranked in TODO_LIST #280–#352 (each row carries its source report §-cite). **→ routed to TODO_LIST Open, the "Read back all CI jobs after the next push lands and clear the red set (master `Go tests` run 49013576184 failed on the devicetables marker-message specs; the fix is among the unpushed commits)" row + the "Cut the annotated `v0.7.0` tag once master is green AND the hotplug fix is hardware-verified (#247) — owner call, per RELEASING.md" row.**
 
 ## g) QUESTIONS (cannot figure out myself)
