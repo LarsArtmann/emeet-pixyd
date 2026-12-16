@@ -24,7 +24,7 @@ minimumReleaseAgeExclude:
   - "@astrojs/runtime@0.1.4"
   - "@astrojs/vite-plugin-astro@0.1.5 || 0.1.6"
   - "@playwright/test@1.66.0"
-  - astro@7.5.0 || 7.5.1
+  - astro@7.5.0 || 7.5.1 || 7.5.2
   - playwright-core@1.66.0
   - playwright@1.66.0
   - "@astrojs/sitemap@3.7.8"
