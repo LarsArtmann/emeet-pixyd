@@ -212,6 +212,7 @@ test.describe("Web control panel", () => {
 
   test("shows the Snapshot unavailable toast when the camera has no frame to save", async ({ page }) => {
     await page.goto("/");
+    await chooseMode(page, "Track");
 
     const snapshot = page.waitForResponse(
       (response) => new URL(response.url()).pathname === "/api/snapshot",
@@ -264,6 +265,18 @@ test.describe("Web control panel", () => {
     const gesture = page.getByRole("switch", { exact: true, name: "Gesture Control" });
     await expect(gesture).toBeEnabled();
     await expect(page.getByRole("switch", { name: /^Auto Mode/u })).toBeEnabled();
+  });
+
+  test("swaps the live preview for a privacy placeholder while privacy is active", async ({ page }) => {
+    await page.goto("/");
+
+    await chooseMode(page, "Privacy");
+    await expect(page.locator("#preview")).toContainText("Privacy mode: lens covered");
+    await expect(page.locator("#preview-img")).toHaveCount(0);
+    await expect(page.locator("#snapshot-btn")).toHaveCount(0);
+
+    await chooseMode(page, "Track");
+    await expect(page.locator("#preview-img")).toHaveCount(1);
   });
 
   test("shows the offline banner when live updates cannot reach the daemon", async ({ page }) => {
