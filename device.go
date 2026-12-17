@@ -264,6 +264,11 @@ func (d *Daemon) snapshot() statusSnapshot {
 	}
 }
 
+// queryTracking reads the V1 mode query. It is kept for the hardware
+// diagnostic snapshots and future #166 decode work; runtime camera control
+// never trusts it (see reassertCameraModeLocked).
+//
+//nolint:unused // used by integration_privacy_hardware_test.go (integration tag)
 func (d *Daemon) queryTracking(ctx context.Context) (pixy.CameraState, error) {
 	return queryHIDState(
 		ctx, d.hidDevice(),

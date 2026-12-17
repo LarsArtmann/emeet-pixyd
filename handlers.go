@@ -103,13 +103,22 @@ func (s *webServer) previewKey() previewKey {
 
 // patchDeviceStage morphs the header badge and preview stage by element ID.
 // Used when online/device/privacy changed, so the live view disappears the
-// moment privacy activates instead of waiting for a page reload.
-func patchDeviceStage(sse *datastar.ServerSentEventGenerator, status webStatus) error {
+// moment privacy activates instead of waiting for a page reload. It reports
+// false when the SSE write failed so the caller can end the stream.
+func patchDeviceStage(sse *datastar.ServerSentEventGenerator, status webStatus) bool {
 	if err := sse.PatchElementTempl(deviceBadge(status)); err != nil {
-		return err
+		slog.Debug("device badge patch failed", "err", err)
+
+		return false
 	}
 
-	return sse.PatchElementTempl(previewStage(status))
+	if err := sse.PatchElementTempl(previewStage(status)); err != nil {
+		slog.Debug("preview stage patch failed", "err", err)
+
+		return false
+	}
+
+	return true
 }
 
 func (s *webServer) getWebStatus(ctx context.Context) webStatus {
@@ -331,9 +340,7 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 			}
 
 			if key := previewKeyOfStatus(refreshed); key != lastPreview {
-				if err := patchDeviceStage(sse, refreshed); err != nil { //nolint:contextcheck
-					slog.Debug("device stage patch failed", "err", err)
-
+				if !patchDeviceStage(sse, refreshed) { //nolint:contextcheck
 					return
 				}
 
@@ -365,9 +372,7 @@ func (s *webServer) patchPanelWithStage(
 	}
 
 	if previewKeyOfStatus(status) != before {
-		if err := patchDeviceStage(sse, status); err != nil {
-			slog.Debug("device stage patch failed", "err", err)
-		}
+		_ = patchDeviceStage(sse, status)
 	}
 
 	sendToastScript(sse, &status)

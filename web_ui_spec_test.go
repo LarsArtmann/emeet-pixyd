@@ -241,7 +241,9 @@ var _ = Describe("Web control panel", func() {
 				// The panel titles the desired intent; only the badge and
 				// the preview placeholder observe connectivity.
 				Expect(resp.Body).To(ContainSubstring(`<title>EMEET PIXY — privacy</title>`))
-				Expect(resp.Body).To(ContainSubstring(`<span id="device-badge" class="header-badge header-badge-offline">Offline</span>`))
+				Expect(
+					resp.Body,
+				).To(ContainSubstring(`<span id="device-badge" class="header-badge header-badge-offline">Offline</span>`))
 				Expect(resp.Body).To(ContainSubstring(`<div>Camera offline</div>`))
 				Expect(resp.Body).NotTo(ContainSubstring(`id="preview-img"`))
 			})

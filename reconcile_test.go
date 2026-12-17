@@ -154,6 +154,7 @@ func TestReconcile_RetriesFailedCameraWriteOnAutoManage(t *testing.T) {
 	}
 
 	sim.commitErr = nil
+
 	d.autoManage(context.Background())
 
 	if got := sim.Tracking(); got != pixy.StatePrivacy {

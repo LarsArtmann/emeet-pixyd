@@ -66,6 +66,9 @@ func TestBreakerStateMetric_MirrorsAccounting(t *testing.T) {
 	registerMetrics()
 
 	d := newTestDaemon(t, pixy.DesiredIdle, "", "", withConfig(t.TempDir()))
+	// The re-probe must not discover this machine's real PIXY, or it would
+	// reset the strike count between the injected failures.
+	d.deps.probeDevices = func([]pixy.USBProductID) probeResult { return probeResult{} }
 
 	// Strikes below the threshold keep the breaker closed.
 	d.recordHIDSendFailure(context.Background())
