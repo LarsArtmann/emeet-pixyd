@@ -240,7 +240,8 @@ header h1 {
   font-size: 0.85rem;
 }
 
-.preview-placeholder .placeholder-icon {
+.preview-placeholder .placeholder-icon,
+.preview-placeholder .mode-icon {
   width: 48px;
   height: 48px;
   margin-bottom: 0.5rem;
