@@ -238,7 +238,7 @@ emeet-pixyd preset push <name>   # Mirror a saved preset into a hardware motor s
 emeet-pixyd preset pull          # Sweep hardware slots into hw-N presets (read-only)
 emeet-pixyd preset pull --dry-run # Preview the sweep without storing anything
 emeet-pixyd preset list          # List all saved presets
-emeet-pixyd sync                 # Sync daemon state from camera hardware
+emeet-pixyd sync                 # Re-assert camera mode, sync audio/gesture from hardware
 emeet-pixyd probe                # Re-detect device (video + hidraw)
 emeet-pixyd device               # Show current video device path + model
 emeet-pixyd waybar               # Output Waybar JSON

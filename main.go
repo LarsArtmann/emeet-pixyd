@@ -508,7 +508,7 @@ Commands:
   status            Show current camera status
   waybar            Output waybar-compatible JSON
   version           Print version
-  sync              Sync state from hardware
+  sync              Re-assert camera mode, sync audio/gesture from hardware
   probe             Re-probe for PIXY
   device            Show device paths
   track             Enable tracking mode

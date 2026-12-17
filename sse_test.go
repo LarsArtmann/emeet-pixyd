@@ -68,12 +68,13 @@ func TestSSEEndpoint_SendsPatchElementsOnConnect(t *testing.T) {
 func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 	t.Parallel()
 
+	_, withSim := withPixySimulator()
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
 		"/dev/video0",
 		"/dev/hidraw7",
-		withNoopV4L2(),
+		withSim,
 		withNoopParsePTZ(),
 		withSeededPTZCache(),
 	)
