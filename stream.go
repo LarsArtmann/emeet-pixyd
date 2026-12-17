@@ -40,6 +40,7 @@ var (
 	errStreamNotSupported error = errorfamily.NewInfrastructure("stream.not_supported", "streaming not supported")
 	errStreamPipe         error = errorfamily.NewInfrastructure("stream.pipe_error", "stream pipe error")
 	errStreamStart        error = errorfamily.NewInfrastructure("stream.start_error", "stream start error")
+	errStreamPrivacy      error = errorfamily.NewInfrastructure("stream.privacy", "camera in privacy mode")
 	errStreamSilent       error = errorfamily.NewTransient("stream.no_first_frame", "ffmpeg produced no frame in time")
 )
 
@@ -50,6 +51,12 @@ const (
 )
 
 func (s *webServer) handleSnapshot(responseWriter http.ResponseWriter, _ *http.Request) {
+	if s.daemon.cameraIsPrivacy() {
+		http.Error(responseWriter, errStreamPrivacy.Error(), errorfamily.HTTPStatus(errStreamPrivacy))
+
+		return
+	}
+
 	frame := s.daemon.lastFrame.Get()
 	if len(frame) == 0 {
 		http.Error(responseWriter, errStreamNoFrame.Error(), errorfamily.HTTPStatus(errStreamNoFrame))
@@ -160,6 +167,12 @@ func (s *webServer) checkDevice(ctx context.Context, responseWriter http.Respons
 	status := s.getWebStatus(ctx)
 	if status.Device == "" {
 		http.Error(responseWriter, errStreamNoDevice.Error(), errorfamily.HTTPStatus(errStreamNoDevice))
+
+		return status, false
+	}
+
+	if s.daemon.cameraIsPrivacy() {
+		http.Error(responseWriter, errStreamPrivacy.Error(), errorfamily.HTTPStatus(errStreamPrivacy))
 
 		return status, false
 	}
@@ -276,6 +289,10 @@ func (s *webServer) writeFrames(
 		case <-ctx.Done():
 			return
 		default:
+		}
+
+		if s.daemon.cameraIsPrivacy() {
+			return
 		}
 
 		frame, frameErr := extractJPEGFrame(br, &buf)

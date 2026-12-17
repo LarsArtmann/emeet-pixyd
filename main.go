@@ -65,6 +65,11 @@ type Daemon struct {
 	// d.mu.
 	trapArmedUntil time.Time
 
+	// cameraReassertPending is true when a device-appear camera-mode write
+	// failed and must be retried by autoManage. Guarded by d.mu; cleared by
+	// a successful camera write (writeTracking).
+	cameraReassertPending bool
+
 	// trapReasserts tracks in-flight privacy-trap re-assert goroutines so
 	// shutdown (and tests) can wait for their HID writes to finish.
 	trapReasserts sync.WaitGroup
@@ -451,13 +456,15 @@ func (d *Daemon) eventLoop(
 			d.hidMu.Lock()
 			d.mu.Lock()
 			oldVideo := d.videoDev
+			oldHidraw := d.hidrawDev
 			probe := d.deps.probeDevices(d.config.ExtraProductIDs)
 			d.applyProbeResultLocked(probe)
 			newVideo := d.videoDev
+			newHidraw := d.hidrawDev
 			d.mu.Unlock()
 			d.broadcastStateChanged()
 
-			if oldVideo == "" && newVideo != "" {
+			if (oldVideo == "" || oldHidraw == "") && newVideo != "" && newHidraw != "" {
 				slog.Info("device appeared, reconciling state")
 
 				// The node may exist but be inaccessible (broken udev):

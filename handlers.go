@@ -72,6 +72,46 @@ type webServer struct {
 	daemon *Daemon
 }
 
+// previewKey captures the device-stage fields the preview and online badge
+// render from. SSE handlers patch the stage only when this key changes, so
+// the MJPEG <img> is not morphed/reloaded on unrelated state updates.
+type previewKey struct {
+	online  bool
+	device  string
+	privacy bool
+}
+
+func previewKeyOfStatus(status webStatus) previewKey {
+	return previewKey{
+		online:  status.Online,
+		device:  status.Device,
+		privacy: status.Camera == pixy.StatePrivacy,
+	}
+}
+
+func previewKeyOfSnapshot(snap statusSnapshot) previewKey {
+	return previewKey{
+		online:  snap.Online,
+		device:  snap.Device,
+		privacy: snap.Camera == pixy.DesiredPrivacy,
+	}
+}
+
+func (s *webServer) previewKey() previewKey {
+	return previewKeyOfSnapshot(s.daemon.snapshot())
+}
+
+// patchDeviceStage morphs the header badge and preview stage by element ID.
+// Used when online/device/privacy changed, so the live view disappears the
+// moment privacy activates instead of waiting for a page reload.
+func patchDeviceStage(sse *datastar.ServerSentEventGenerator, status webStatus) error {
+	if err := sse.PatchElementTempl(deviceBadge(status)); err != nil {
+		return err
+	}
+
+	return sse.PatchElementTempl(previewStage(status))
+}
+
 func (s *webServer) getWebStatus(ctx context.Context) webStatus {
 	snap := s.daemon.snapshot()
 	status := webStatus{
@@ -274,6 +314,8 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 		return
 	}
 
+	lastPreview := previewKeyOfStatus(status)
+
 	for {
 		select {
 		case <-sse.Context().Done():
@@ -287,6 +329,16 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 			if err := sse.PatchElementTempl(statusPanel(refreshed)); err != nil { //nolint:contextcheck
 				return
 			}
+
+			if key := previewKeyOfStatus(refreshed); key != lastPreview {
+				if err := patchDeviceStage(sse, refreshed); err != nil { //nolint:contextcheck
+					slog.Debug("device stage patch failed", "err", err)
+
+					return
+				}
+
+				lastPreview = key
+			}
 		}
 	}
 }
@@ -295,6 +347,27 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 func (s *webServer) patchPanel(sse *datastar.ServerSentEventGenerator, status webStatus) {
 	if err := sse.PatchElementTempl(statusPanel(status)); err != nil {
 		slog.Debug("status panel patch failed", "err", err)
+	}
+
+	sendToastScript(sse, &status)
+}
+
+// patchPanelWithStage is patchPanel plus the header badge and preview stage
+// when a command changed any field they render from (online/device/privacy).
+// The toast script goes last so clients toast after the DOM has morphed.
+func (s *webServer) patchPanelWithStage(
+	sse *datastar.ServerSentEventGenerator,
+	status webStatus,
+	before previewKey,
+) {
+	if err := sse.PatchElementTempl(statusPanel(status)); err != nil {
+		slog.Debug("status panel patch failed", "err", err)
+	}
+
+	if previewKeyOfStatus(status) != before {
+		if err := patchDeviceStage(sse, status); err != nil {
+			slog.Debug("device stage patch failed", "err", err)
+		}
 	}
 
 	sendToastScript(sse, &status)
@@ -324,6 +397,7 @@ func sendToastScript(sse *datastar.ServerSentEventGenerator, status *webStatus) 
 func (s *webServer) action(command string) http.HandlerFunc {
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
 		request.Body = http.MaxBytesReader(responseWriter, request.Body, maxBodyBytes)
+		before := s.previewKey()
 
 		result := s.daemon.handleCommand(request.Context(), command)
 
@@ -334,7 +408,7 @@ func (s *webServer) action(command string) http.HandlerFunc {
 		applyResultToStatus(result, &status, toast, toastType)
 
 		sse := datastar.NewSSE(responseWriter, request)
-		s.patchPanel(sse, status) //nolint:contextcheck // templ rendering handles context internally
+		s.patchPanelWithStage(sse, status, before) //nolint:contextcheck // templ rendering handles context internally
 	}
 }
 

@@ -92,7 +92,14 @@ func (d *Daemon) writeTracking(ctx context.Context, mode pixy.CameraState) error
 		ctx,
 		pixyConfig(hidInterfaceTracking, cameraHIDByte(mode)),
 		pixyCommit(hidInterfaceTracking),
-		func(d *Daemon) { d.state.Camera = pixy.DesiredCameraMode(mode) },
+		func(d *Daemon) {
+			d.state.Camera = pixy.DesiredCameraMode(mode)
+			d.cameraReassertPending = false
+
+			if mode == pixy.StatePrivacy {
+				d.lastFrame.Clear()
+			}
+		},
 	)
 }
 
@@ -156,6 +163,16 @@ func (d *Daemon) videoDevice() string {
 	d.mu.RUnlock()
 
 	return dev
+}
+
+// cameraIsPrivacy reports whether the user's desired camera mode is privacy.
+// Media endpoints refuse to serve frames while it is set: privacy means the
+// lens is covered, and a hardware hiccup must not turn into a streamed room.
+func (d *Daemon) cameraIsPrivacy() bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	return d.state.Camera == pixy.DesiredPrivacy
 }
 
 // devicePresence is a runtime connectivity snapshot. It is observed, never
@@ -285,11 +302,12 @@ func (d *Daemon) hidDevice() HIDDevice {
 	return dev
 }
 
-// syncState reads camera/audio/gesture from hardware and adopts them into
-// daemon belief (the explicit `sync` command). HID access is serialized under
-// d.hidMu: a multi-step open/write/read on the shared hidraw node racing
-// another HID path could pair a response with the wrong request and be
-// silently accepted (parseHIDResponse routes by the response's own byte).
+// syncState reconciles audio/gesture from hardware and re-asserts the
+// daemon's camera intent onto the device (the explicit `sync` command). HID
+// access is serialized under d.hidMu: a multi-step open/write/read on the
+// shared hidraw node racing another HID path could pair a response with the
+// wrong request and be silently accepted (parseHIDResponse routes by the
+// response's own byte).
 func (d *Daemon) syncState(ctx context.Context) CommandResult {
 	d.hidMu.Lock()
 	defer d.hidMu.Unlock()
@@ -297,15 +315,20 @@ func (d *Daemon) syncState(ctx context.Context) CommandResult {
 	return d.syncStateLocked(ctx)
 }
 
-// syncStateLocked is syncState for callers that already hold d.hidMu (the
-// device-reconcile path).
+// syncStateLocked is syncState for callers that already hold d.hidMu.
 //
-// Coverage (M13): reconciles camera/audio/gesture only. Speeds and TrackMode
-// are NOT re-read: the wired firmware's readback for those surfaces is still
-// unverified (TODO #166 — the motor-speed GET answers a payload whose unit is
-// unknown, and the mode query is unreliable), so trusting a readback would risk
-// overwriting good persisted intent with garbage. They stay write-only intent
-// until the hardware session pins the readback.
+// Camera mode is NEVER adopted from the V1 mode query: on the wired PIXY it
+// answers constant 0x02 (0x03 in the privacy-trap state) regardless of the
+// real mode (TODO #166), so adopting it would claim privacy while the lens is
+// open — the split-brain the daemon exists to prevent. Instead the believed
+// camera mode (persisted intent, or the privacy default) is re-asserted onto
+// the hardware. Audio and gesture are still read back and adopted.
+//
+// Coverage (M13): Speeds and TrackMode are NOT re-read either: the wired
+// firmware's readback for those surfaces is still unverified (the motor-speed
+// GET answers a payload whose unit is unknown), so trusting a readback would
+// risk overwriting good persisted intent with garbage. They stay write-only
+// intent until the hardware session pins the readback.
 //
 // LOCK CONTRACT: caller holds d.hidMu.
 func (d *Daemon) syncStateLocked(ctx context.Context) CommandResult {
@@ -325,28 +348,15 @@ func (d *Daemon) syncStateLocked(ctx context.Context) CommandResult {
 		return errResult(cmdSync, pixy.ErrPIXYNotConnected)
 	}
 
-	tracking, trackingErr := d.queryTracking(ctx)
+	if err := d.reassertCameraModeLocked(ctx); err != nil {
+		return errResult(cmdSync, err)
+	}
+
 	audio, audioErr := d.queryAudio(ctx)
 	gesture, gestureErr := d.queryGesture(ctx)
 
 	d.mu.Lock()
-	changed := false
-
-	log := slog.With("device", d.hidrawDev)
-
-	if trackingErr == nil && tracking.Valid() && tracking != pixy.StateOffline {
-		desired := pixy.DesiredCameraMode(tracking)
-		if d.state.Camera != desired {
-			log.Info("state sync: camera changed", "believed", d.state.Camera, "actual", tracking)
-			d.state.Camera = desired
-			changed = true
-		}
-	} else if trackingErr != nil {
-		log.Warn("tracking query failed", "error", trackingErr)
-	}
-
-	changed = d.adoptSecondaryStateLocked(audio, audioErr, gesture, gestureErr) || changed
-
+	changed := d.adoptSecondaryStateLocked(audio, audioErr, gesture, gestureErr)
 	d.lastSyncedAt = time.Now()
 
 	if changed {
@@ -397,67 +407,90 @@ func (d *Daemon) adoptSecondaryStateLocked(
 	return changed
 }
 
+// reassertCameraModeLocked writes the daemon's believed camera mode onto the
+// hardware. Belief is authoritative: the V1 mode query (09 01 01 01) answers
+// constant 0x02 (0x03 in the privacy-trap state) on the wired PIXY regardless
+// of the real lens state (TODO #166), so it cannot be trusted to decide
+// whether the hardware already matches. The write is idempotent.
+//
+// LOCK CONTRACT: caller holds d.hidMu.
+func (d *Daemon) reassertCameraModeLocked(ctx context.Context) error {
+	d.mu.RLock()
+	mode := d.state.Camera.CameraState()
+	d.mu.RUnlock()
+
+	if err := d.setTracking(ctx, mode); err != nil {
+		return errorfamily.Wrapf(
+			err,
+			errorfamily.Classify(err),
+			"camera.reassert_mode",
+			"re-assert camera mode %s",
+			mode,
+		)
+	}
+
+	return nil
+}
+
+// setCameraReassertPending records whether a device-appear camera write must
+// be retried by autoManage (it can fail transiently while USB re-enumerates).
+// Guarded by d.mu; a successful camera write clears it in writeTracking.
+func (d *Daemon) setCameraReassertPending(pending bool) {
+	d.mu.Lock()
+	d.cameraReassertPending = pending
+	d.mu.Unlock()
+}
+
+// retryPendingCameraReassert re-attempts a camera-mode write that failed when
+// the device appeared. Caller holds d.hidMu; runs on the autoManage tick.
+func (d *Daemon) retryPendingCameraReassert(ctx context.Context) {
+	d.mu.RLock()
+	pending := d.cameraReassertPending
+	hidraw := d.hidrawDev
+	d.mu.RUnlock()
+
+	if !pending || hidraw == "" {
+		return
+	}
+
+	if err := d.reassertCameraModeLocked(ctx); err != nil {
+		slog.Debug("reconcile: camera re-assert retry failed", "error", err)
+
+		return
+	}
+
+	slog.Info("reconcile: camera mode re-asserted on retry")
+}
+
 // reconcileOnDeviceAppear aligns daemon belief and hardware when the device
 // becomes reachable (daemon startup, hotplug re-appear, or the auto-manager
 // noticing a device it had been missing).
 //
-// Fresh install (no persisted state has ever been written): hardware is the
-// source of truth, belief is adopted from it, so a fresh daemon tells the
-// truth about the lens instead of assuming privacy while the camera is on.
+// Power cycles and replugs reset the camera to its boot default (lens open),
+// so the believed camera mode — persisted user intent, or the privacy default
+// on a fresh install — is ALWAYS re-asserted onto the hardware. It is never
+// adopted from hardware because the V1 mode query is unreliable on the wired
+// firmware (TODO #166); trusting it could leave the lens open while the
+// daemon and UI claim privacy. A failed write is retried on the autoManage
+// tick (retryPendingCameraReassert).
 //
-// Otherwise the persisted camera mode is the user's intent: a hardware mode
-// that differs (power cycles and replugs reset the camera to its boot
-// default) is re-asserted, so privacy and manual choices survive reboots.
-// Audio and gesture always adopt from hardware; the boot defaults are
-// acceptable and carry no privacy dimension.
-//
-// Every failure path logs and keeps the current belief; nothing here is
-// fatal. Callers hold d.hidMu (HID access is serialized).
+// Audio and gesture adopt from hardware; the boot defaults are acceptable and
+// carry no privacy dimension. Motor speeds are persisted intent too and are
+// re-asserted best-effort. Nothing here is fatal. Callers hold d.hidMu.
 func (d *Daemon) reconcileOnDeviceAppear(ctx context.Context) {
 	if d.videoDevice() == "" {
 		return
 	}
 
-	d.mu.RLock()
-	believed := d.state.Camera.CameraState()
-	d.mu.RUnlock()
-
-	if !d.persistedIntent.Load() {
-		_ = d.syncStateLocked(ctx)
-
-		return
-	}
-
-	actual, queryErr := d.queryTracking(ctx)
-	if queryErr != nil {
-		slog.Warn("reconcile: camera query failed, keeping persisted mode", "error", queryErr)
-
-		return
-	}
-
-	if !actual.Valid() || actual == pixy.StateOffline {
-		slog.Warn("reconcile: hardware reported unusable camera mode, keeping persisted mode", "actual", actual)
-
-		return
-	}
-
-	if actual != believed {
-		slog.Info(
-			"reconcile: hardware differs from persisted camera mode, re-asserting",
-			"persisted", believed,
-			"hardware", actual,
-		)
-
-		if setErr := d.setTracking(ctx, believed); setErr != nil {
-			slog.Error("reconcile: failed to re-assert persisted camera mode", "mode", believed, "error", setErr)
-		}
+	if setErr := d.reassertCameraModeLocked(ctx); setErr != nil {
+		slog.Error("reconcile: failed to re-assert camera mode; will retry", "error", setErr)
+		d.setCameraReassertPending(true)
 	}
 
 	// Persisted motor speeds are user intent too (TODO #138 wiring): a power
 	// cycle resets the firmware, so re-assert them on every re-appear. With
-	// no configured speeds this is a no-op (fresh installs never get here —
-	// they return early above). Best-effort: a failure logs and moves are
-	// simply slower, never blocked.
+	// no configured speeds this is a no-op. Best-effort: a failure logs and
+	// moves are simply slower, never blocked.
 	if speedErr := d.reassertSpeedsLocked(ctx, pixy.AxisPan, pixy.AxisTilt, pixy.AxisZoom); speedErr != nil {
 		slog.Warn("reconcile: motor-speed re-assert failed", "error", speedErr)
 	}
@@ -466,7 +499,10 @@ func (d *Daemon) reconcileOnDeviceAppear(ctx context.Context) {
 	gesture, gestureErr := d.queryGesture(ctx)
 
 	d.mu.Lock()
-	if d.adoptSecondaryStateLocked(audio, audioErr, gesture, gestureErr) {
+	changed := d.adoptSecondaryStateLocked(audio, audioErr, gesture, gestureErr)
+	d.lastSyncedAt = time.Now()
+
+	if changed {
 		d.saveStateOrLog("failed to save reconciled state")
 	}
 	d.mu.Unlock()

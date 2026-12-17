@@ -119,6 +119,11 @@ func (d *Daemon) autoManage(ctx context.Context) {
 		// the probe alone (which leaves a power-cycled camera on its boot
 		// mode). autoManage already holds hidMu, so this is the locked path.
 		d.reconcileOnDeviceAppear(ctx)
+	} else {
+		// A device-appear camera write can fail transiently while USB
+		// re-enumerates; retry until a write succeeds (clears the flag),
+		// even with auto management off.
+		d.retryPendingCameraReassert(ctx)
 	}
 
 	if autoMode.IsOff() {

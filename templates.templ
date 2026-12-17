@@ -97,11 +97,7 @@ templ page(s webStatus) {
 					</div>
 					<div class="header-meta">
 						<span class="sse-indicator" id="sse-indicator" role="status" aria-label="Live updates connecting"></span>
-						if s.Online {
-							<span class="header-badge header-badge-online">Online</span>
-						} else {
-							<span class="header-badge header-badge-offline">Offline</span>
-						}
+						@deviceBadge(s)
 					</div>
 				</header>
 				<div id="offline-banner" class="offline-banner" style="display:none" role="alert">
@@ -115,25 +111,7 @@ templ page(s webStatus) {
 					</div>
 				}
 				<section class="preview-wrap">
-					<div class="preview-container" id="preview">
-						if s.Online && s.Device != "" {
-							<div class="preview-live-dot"></div>
-							<img src="/api/stream" id="preview-img" alt="Live camera feed" aria-label="Live camera preview"/>
-							<div id="preview-fallback" class="preview-placeholder" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column">
-								@iconCameraOff()
-								<div>Camera in use or unavailable</div>
-							</div>
-							<button class="preview-snapshot" id="snapshot-btn" type="button" aria-label="Take snapshot">
-								@iconCamera()
-								<span>Snapshot</span>
-							</button>
-						} else {
-							<div class="preview-placeholder">
-								@iconCameraOff()
-								<div>Camera offline</div>
-							</div>
-						}
-					</div>
+					@previewStage(s)
 				</section>
 				@statusPanel(s)
 			</main>
@@ -144,6 +122,49 @@ templ page(s webStatus) {
 			<script src={ fmt.Sprintf("/static/app.js?v=%s", s.Version) }></script>
 		</body>
 	</html>
+}
+
+// ---------------------------------------------------------------------------
+// Device Badge (morphed via DataStar SSE patches when online state changes)
+// ---------------------------------------------------------------------------
+templ deviceBadge(s webStatus) {
+	if s.Online {
+		<span id="device-badge" class="header-badge header-badge-online">Online</span>
+	} else {
+		<span id="device-badge" class="header-badge header-badge-offline">Offline</span>
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Preview Stage (morphed via DataStar SSE patches when online/privacy changes)
+// ---------------------------------------------------------------------------
+templ previewStage(s webStatus) {
+	<div class="preview-container" id="preview">
+		if s.Online && s.Device != "" {
+			if s.Camera == pixy.StatePrivacy {
+				<div class="preview-placeholder preview-privacy" role="status">
+					@iconEyeOff()
+					<div>Privacy mode: lens covered</div>
+				</div>
+			} else {
+				<div class="preview-live-dot"></div>
+				<img src="/api/stream" id="preview-img" alt="Live camera feed" aria-label="Live camera preview"/>
+				<div id="preview-fallback" class="preview-placeholder" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column">
+					@iconCameraOff()
+					<div>Camera in use or unavailable</div>
+				</div>
+				<button class="preview-snapshot" id="snapshot-btn" type="button" aria-label="Take snapshot">
+					@iconCamera()
+					<span>Snapshot</span>
+				</button>
+			}
+		} else {
+			<div class="preview-placeholder">
+				@iconCameraOff()
+				<div>Camera offline</div>
+			</div>
+		}
+	</div>
 }
 
 // ---------------------------------------------------------------------------
