@@ -231,52 +231,84 @@
   /* -------------------------------------------------------------------- */
 
   (function () {
-    var img = document.getElementById("preview-img");
-    if (!img) return;
     var STREAM_MAX_RETRIES = 10;
     var retryTimer = null;
     var streamRetryCount = 0;
     var streamRetryDelay = STREAM_RETRY_INITIAL_MS;
+    var activeImg = null;
 
-    img.addEventListener("load", function () {
-      streamRetryDelay = STREAM_RETRY_INITIAL_MS;
+    function isPreviewImg(target) {
+      return target && target.id === "preview-img";
+    }
+
+    function retryStateFor(img) {
+      if (img === activeImg) return;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      activeImg = img;
       streamRetryCount = 0;
-    });
+      streamRetryDelay = STREAM_RETRY_INITIAL_MS;
+    }
 
-    img.addEventListener("error", function () {
-      if (retryTimer) return;
-      streamRetryCount++;
+    // Delegated to the document so the preview image created later by a
+    // DataStar morph (privacy -> tracking, offline -> online) is covered too.
+    document.addEventListener(
+      "load",
+      function (event) {
+        if (!isPreviewImg(event.target)) return;
+        retryStateFor(event.target);
+        streamRetryDelay = STREAM_RETRY_INITIAL_MS;
+        streamRetryCount = 0;
+      },
+      true,
+    );
 
-      if (streamRetryCount > STREAM_MAX_RETRIES) {
-        this.style.display = "none";
+    document.addEventListener(
+      "error",
+      function (event) {
+        var img = event.target;
+        if (!isPreviewImg(img)) return;
+        retryStateFor(img);
+        if (retryTimer) return;
+        streamRetryCount++;
+
+        if (streamRetryCount > STREAM_MAX_RETRIES) {
+          img.style.display = "none";
+          var fallback = document.getElementById("preview-fallback");
+          if (fallback) {
+            fallback.style.display = "flex";
+            var label = fallback.querySelector("div:last-child");
+            if (label) label.textContent = "Stream unavailable \u2014 reload page to retry";
+          }
+          streamRetryDelay = STREAM_RETRY_INITIAL_MS;
+          streamRetryCount = 0;
+          return;
+        }
+
+        img.style.display = "none";
         var fallback = document.getElementById("preview-fallback");
         if (fallback) {
           fallback.style.display = "flex";
           var label = fallback.querySelector("div:last-child");
-          if (label) label.textContent = "Stream unavailable \u2014 reload page to retry";
+          if (label)
+            label.textContent =
+              "Reconnecting\u2026 (" + streamRetryCount + "/" + STREAM_MAX_RETRIES + ")";
         }
-        streamRetryDelay = STREAM_RETRY_INITIAL_MS;
-        streamRetryCount = 0;
-        return;
-      }
-
-      this.style.display = "none";
-      var fallback = document.getElementById("preview-fallback");
-      if (fallback) {
-        fallback.style.display = "flex";
-        var label = fallback.querySelector("div:last-child");
-        if (label)
-          label.textContent =
-            "Reconnecting\u2026 (" + streamRetryCount + "/" + STREAM_MAX_RETRIES + ")";
-      }
-      var delay = streamRetryDelay;
-      retryTimer = setTimeout(function () {
-        retryTimer = null;
-        img.src = "/api/stream?" + Date.now();
-        img.style.display = "";
-        if (fallback) fallback.style.display = "none";
-      }, delay);
-      streamRetryDelay = Math.min(streamRetryDelay * 2, STREAM_RETRY_MAX_MS);
-    });
+        var delay = streamRetryDelay;
+        retryTimer = setTimeout(function () {
+          retryTimer = null;
+          var current = document.getElementById("preview-img");
+          if (!current) return;
+          current.src = "/api/stream?" + Date.now();
+          current.style.display = "";
+          var retryFallback = document.getElementById("preview-fallback");
+          if (retryFallback) retryFallback.style.display = "none";
+        }, delay);
+        streamRetryDelay = Math.min(streamRetryDelay * 2, STREAM_RETRY_MAX_MS);
+      },
+      true,
+    );
   })();
 })();
