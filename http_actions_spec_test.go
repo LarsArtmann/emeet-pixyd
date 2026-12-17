@@ -87,6 +87,24 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			Expect(status.Camera).To(Equal(pixy.StateTracking))
 		})
 
+		It("morphs the preview stage to a privacy placeholder and back on mode changes", func() {
+			_, simulator := withPixySimulator()
+			daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, simulator)
+			server := specWebServer(daemon)
+
+			covered := specPost(server, "/api/privacy", "")
+			Expect(covered.Status).To(Equal(http.StatusOK))
+			Expect(covered.Body).To(ContainSubstring(`id="preview"`))
+			Expect(covered.Body).To(ContainSubstring("Privacy mode: lens covered"))
+			Expect(covered.Body).NotTo(ContainSubstring(`id="preview-img"`))
+			Expect(covered.Body).NotTo(ContainSubstring(`id="snapshot-btn"`))
+
+			live := specPost(server, "/api/track", "")
+			Expect(live.Status).To(Equal(http.StatusOK))
+			Expect(live.Body).To(ContainSubstring(`<img src="/api/stream" id="preview-img"`))
+			Expect(live.Body).NotTo(ContainSubstring("Privacy mode: lens covered"))
+		})
+
 		It("flips the gesture switch and follows it in the status", func() {
 			_, simulator := withPixySimulator()
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)

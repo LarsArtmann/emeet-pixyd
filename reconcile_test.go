@@ -10,39 +10,41 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-// TestReconcile_FreshStateAdoptsHardware pins the fresh-install semantics:
-// with no persisted state, hardware is the source of truth and the daemon
-// adopts its camera mode instead of trusting its default belief.
-func TestReconcile_FreshStateAdoptsHardware(t *testing.T) {
+// TestReconcile_FreshStateReassertsBelievedCamera pins the fresh-install
+// semantics after the wired-firmware mode query turned out to be
+// untrustworthy (TODO #166): the daemon's believed camera mode (the privacy
+// default on a fresh install) is written to hardware instead of adopting a
+// mode from a query that can lie while the lens is open.
+func TestReconcile_FreshStateReassertsBelievedCamera(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw0", withSim)
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw0", withSim)
 	d.persistedIntent.Store(false)
+
+	if hw := sim.Tracking(); hw == pixy.StatePrivacy {
+		t.Fatalf("test setup: hardware already in privacy, want different (got %q)", hw)
+	}
 
 	d.reconcileOnDeviceAppear(context.Background())
 
-	d.mu.RLock()
-	camera := d.state.Camera
-	d.mu.RUnlock()
-
-	if camera != pixy.DesiredIdle {
-		t.Errorf("camera after fresh reconcile = %q, want %q (adopted from hardware)", camera, pixy.StateIdle)
+	if camera := readCameraState(d); camera != pixy.StatePrivacy {
+		t.Errorf("camera after fresh reconcile = %q, want %q (belief kept)", camera, pixy.StatePrivacy)
 	}
 
-	if got := sim.Tracking(); got != pixy.StateIdle {
-		t.Errorf("hardware camera = %q, want %q (fresh install must not write)", got, pixy.StateIdle)
+	if got := sim.Tracking(); got != pixy.StatePrivacy {
+		t.Errorf("hardware camera = %q, want %q (fresh reconcile re-asserts belief)", got, pixy.StatePrivacy)
 	}
 
-	if writes := len(sim.SentReports()); writes != 0 {
-		t.Errorf("fresh reconcile wrote %d HID reports, want 0 (adopt-only)", writes)
+	if writes := len(sim.SentReports()); writes != 2 {
+		t.Errorf("fresh reconcile wrote %d HID reports, want 2 (camera config+commit)", writes)
 	}
 }
 
 // TestReconcile_PersistedModeReasserted pins the persistence semantics:
-// when a state file existed and the hardware reports a different camera
-// mode (power cycle / replug), the persisted mode is re-asserted so
-// privacy survives reboots.
+// when a state file existed and the hardware is at a different mode
+// (power cycle / replug resets to boot default), the persisted mode is
+// re-asserted so privacy survives reboots.
 func TestReconcile_PersistedModeReasserted(t *testing.T) {
 	t.Parallel()
 
@@ -56,11 +58,7 @@ func TestReconcile_PersistedModeReasserted(t *testing.T) {
 
 	d.reconcileOnDeviceAppear(context.Background())
 
-	d.mu.RLock()
-	camera := d.state.Camera
-	d.mu.RUnlock()
-
-	if camera != pixy.DesiredPrivacy {
+	if camera := readCameraState(d); camera != pixy.StatePrivacy {
 		t.Errorf("believed camera after reconcile = %q, want %q (persisted mode must win)", camera, pixy.StatePrivacy)
 	}
 
@@ -69,9 +67,12 @@ func TestReconcile_PersistedModeReasserted(t *testing.T) {
 	}
 }
 
-// TestReconcile_MatchingHardwareNoWrite verifies the re-assert is
-// write-free when belief and hardware already agree.
-func TestReconcile_MatchingHardwareNoWrite(t *testing.T) {
+// TestReconcile_ReassertsEvenWhenHardwareLooksMatching pins the fix for the
+// split-brain where a "matching" query result suppressed the write: the V1
+// mode readback (09 01 01 01) answers constant 0x02 on the wired PIXY
+// (TODO #166), so it cannot be trusted to skip the re-assert. The write is
+// idempotent and must happen even when the simulator already agrees.
+func TestReconcile_ReassertsEvenWhenHardwareLooksMatching(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
@@ -80,15 +81,26 @@ func TestReconcile_MatchingHardwareNoWrite(t *testing.T) {
 
 	d.reconcileOnDeviceAppear(context.Background())
 
-	if writes := len(sim.SentReports()); writes != 0 {
-		t.Errorf("reconcile wrote %d HID reports, want 0 (belief already matched hardware)", writes)
+	if writes := len(sim.SentReports()); writes != 2 {
+		t.Errorf("reconcile wrote %d HID reports, want 2 (camera config+commit always re-asserted)", writes)
+	}
+
+	if got := sim.Tracking(); got != pixy.StateIdle {
+		t.Errorf("hardware camera = %q, want %q", got, pixy.StateIdle)
+	}
+
+	for _, q := range sim.Queries() {
+		if len(q) >= 2 && q[0] == cameraConfigPrefix && q[1] == hidInterfaceTracking {
+			t.Errorf("reconcile queried the unreliable V1 mode readback: %x", q)
+		}
 	}
 }
 
-// TestReconcile_QueryFailureKeepsBelief verifies the failure path: when the
-// hardware cannot be queried, the daemon keeps its belief, stays silent,
-// and does not crash.
-func TestReconcile_QueryFailureKeepsBelief(t *testing.T) {
+// TestReconcile_QueryFailureStillReassertsCamera pins the direct cause of the
+// 2026-12-17 privacy split-brain: at USB re-enumeration the mode query timed
+// out, reconcile returned early, and the lens stayed open while the daemon
+// and UI claimed privacy. A failed query must never skip the camera write.
+func TestReconcile_QueryFailureStillReassertsCamera(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
@@ -99,16 +111,61 @@ func TestReconcile_QueryFailureKeepsBelief(t *testing.T) {
 
 	d.reconcileOnDeviceAppear(context.Background())
 
-	d.mu.RLock()
-	camera := d.state.Camera
-	d.mu.RUnlock()
-
-	if camera != pixy.DesiredPrivacy {
-		t.Errorf("camera after failed reconcile = %q, want %q (belief must be kept)", camera, pixy.StatePrivacy)
+	if camera := readCameraState(d); camera != pixy.StatePrivacy {
+		t.Errorf("camera after failed query = %q, want %q (belief kept)", camera, pixy.StatePrivacy)
 	}
 
+	if got := sim.Tracking(); got != pixy.StatePrivacy {
+		t.Errorf("hardware camera = %q after failed query, want %q (write must still occur)", got, pixy.StatePrivacy)
+	}
+
+	for _, q := range sim.Queries() {
+		if len(q) >= 2 && q[0] == cameraConfigPrefix && q[1] == hidInterfaceTracking {
+			t.Errorf("reconcile queried the unreliable V1 mode readback: %x", q)
+		}
+	}
+}
+
+// TestReconcile_RetriesFailedCameraWriteOnAutoManage pins the transient-failure
+// path: a write that fails while USB is still settling marks the camera
+// re-assert pending, and autoManage retries it on a later tick even with auto
+// management off, until hardware matches belief.
+func TestReconcile_RetriesFailedCameraWriteOnAutoManage(t *testing.T) {
+	t.Parallel()
+
+	sim, withSim := withPixySimulator()
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw0", withSim, withAutoOff())
+	d.persistedIntent.Store(true)
+
+	sim.commitErr = errors.New("simulated transient commit failure")
+
+	d.reconcileOnDeviceAppear(context.Background())
+
 	if got := sim.Tracking(); got == pixy.StatePrivacy {
-		t.Errorf("hardware camera = %q after failed reconcile; no write should have occurred", got)
+		t.Fatalf("test setup: hardware reached privacy despite injected commit failure")
+	}
+
+	d.mu.RLock()
+	pending := d.cameraReassertPending
+	d.mu.RUnlock()
+
+	if !pending {
+		t.Fatal("cameraReassertPending = false after failed reconcile write, want true")
+	}
+
+	sim.commitErr = nil
+	d.autoManage(context.Background())
+
+	if got := sim.Tracking(); got != pixy.StatePrivacy {
+		t.Errorf("hardware camera after retry = %q, want %q (retried on autoManage)", got, pixy.StatePrivacy)
+	}
+
+	d.mu.RLock()
+	pending = d.cameraReassertPending
+	d.mu.RUnlock()
+
+	if pending {
+		t.Error("cameraReassertPending = true after successful retry, want false")
 	}
 }
 

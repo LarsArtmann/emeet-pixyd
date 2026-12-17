@@ -102,11 +102,11 @@ var _ = Describe("Web control panel", func() {
 				Expect(html).NotTo(ContainSubstring(other))
 			},
 			Entry("an online device", true,
-				`<span class="header-badge header-badge-online">Online</span>`,
-				`<span class="header-badge header-badge-offline">`),
+				`<span id="device-badge" class="header-badge header-badge-online">Online</span>`,
+				`<span id="device-badge" class="header-badge header-badge-offline">`),
 			Entry("a missing device", false,
-				`<span class="header-badge header-badge-offline">Offline</span>`,
-				`<span class="header-badge header-badge-online">`),
+				`<span id="device-badge" class="header-badge header-badge-offline">Offline</span>`,
+				`<span id="device-badge" class="header-badge header-badge-online">`),
 		)
 
 		It("boots the live-update stream over server-sent events", func() {
@@ -157,6 +157,19 @@ var _ = Describe("Web control panel", func() {
 				html := renderPage(onlineStatus())
 
 				Expect(html).To(ContainSubstring(`<img src="/api/stream" id="preview-img"`))
+			})
+
+			It("replaces the live preview with a privacy placeholder while privacy is active", func() {
+				status := onlineStatus()
+				status.Camera = pixy.StatePrivacy
+
+				html := renderPage(status)
+
+				Expect(html).To(ContainSubstring(`class="preview-placeholder preview-privacy" role="status"`))
+				Expect(html).To(ContainSubstring(`Privacy mode: lens covered`))
+				Expect(html).NotTo(ContainSubstring(`id="preview-img"`))
+				Expect(html).NotTo(ContainSubstring(`id="snapshot-btn"`))
+				Expect(html).To(ContainSubstring(`header-badge-online`))
 			})
 
 			It("keeps the in-use fallback hidden behind the live feed", func() {
@@ -228,7 +241,7 @@ var _ = Describe("Web control panel", func() {
 				// The panel titles the desired intent; only the badge and
 				// the preview placeholder observe connectivity.
 				Expect(resp.Body).To(ContainSubstring(`<title>EMEET PIXY — privacy</title>`))
-				Expect(resp.Body).To(ContainSubstring(`<span class="header-badge header-badge-offline">Offline</span>`))
+				Expect(resp.Body).To(ContainSubstring(`<span id="device-badge" class="header-badge header-badge-offline">Offline</span>`))
 				Expect(resp.Body).To(ContainSubstring(`<div>Camera offline</div>`))
 				Expect(resp.Body).NotTo(ContainSubstring(`id="preview-img"`))
 			})

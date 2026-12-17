@@ -120,6 +120,62 @@ func TestHandleStream_FramesFromFFmpeg(t *testing.T) { //nolint:paralleltest // 
 	}
 }
 
+func TestHandleStream_RefusedInPrivacyMode(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw7")
+	server := newTestWebServer(t, d)
+
+	resp := getStream(t, server.URL+"/api/stream")
+	defer resp.Body.Close()
+
+	assertStatusCode(t, resp, http.StatusServiceUnavailable)
+
+	if body := getBody(t, resp); !strings.Contains(body, "privacy") {
+		t.Errorf("stream refusal body = %q, want privacy explanation", body)
+	}
+
+	select {
+	case <-d.streamSema:
+		t.Error("stream semaphore held after privacy refusal")
+	default:
+	}
+}
+
+func TestHandleSnapshot_RefusedInPrivacyMode(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw7")
+	d.lastFrame.Set([]byte{0xFF, 0xD8, 0x42, 0xFF, 0xD9})
+	server := newTestWebServer(t, d)
+
+	resp := getStream(t, server.URL+"/api/snapshot")
+	defer resp.Body.Close()
+
+	assertStatusCode(t, resp, http.StatusServiceUnavailable)
+}
+
+func TestSetTracking_PrivacyClearsCachedFrame(t *testing.T) {
+	t.Parallel()
+
+	sim, withSim := withPixySimulator()
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withSim)
+	d.lastFrame.Set([]byte{0xFF, 0xD8, 0x42, 0xFF, 0xD9})
+
+	result := d.handleCommand(t.Context(), cmdPrivacy)
+	if result.IsError() {
+		t.Fatalf("privacy command failed: %s", result.String())
+	}
+
+	if got := sim.Tracking(); got != pixy.StatePrivacy {
+		t.Fatalf("hardware camera = %q, want %q", got, pixy.StatePrivacy)
+	}
+
+	if frame := d.lastFrame.Get(); len(frame) != 0 {
+		t.Errorf("lastFrame kept %d bytes after entering privacy, want cleared", len(frame))
+	}
+}
+
 func TestHandleSnapshot_NoFrame(t *testing.T) {
 	t.Parallel()
 

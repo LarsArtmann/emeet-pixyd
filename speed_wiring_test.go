@@ -212,9 +212,9 @@ func TestReconcile_ReassertsPersistedSpeeds(t *testing.T) {
 		t.Errorf("simulator pan speed after reconcile = %v, want 55 (re-asserted)", got)
 	}
 
-	// The camera mode already matched, so the ONLY Send must be the speed.
-	if got := len(sim.SentReports()); got != 1 {
-		t.Errorf("reconcile sent %d HID reports, want 1 (speed re-assert only)", got)
+	// Camera config+commit (the unconditional re-assert) plus the speed SET.
+	if got := len(sim.SentReports()); got != 3 {
+		t.Errorf("reconcile sent %d HID reports, want 3 (camera config+commit + speed)", got)
 	}
 }
 

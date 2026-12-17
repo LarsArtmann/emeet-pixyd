@@ -590,7 +590,7 @@ func TestSimulator_DaemonSetGesture_RoundTrip(t *testing.T) {
 	}
 }
 
-func TestSimulator_SyncState_ReadsFromSimulator(t *testing.T) {
+func TestSimulator_SyncState_ReassertsCameraAndAdoptsSecondary(t *testing.T) {
 	t.Parallel()
 
 	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
@@ -602,14 +602,19 @@ func TestSimulator_SyncState_ReadsFromSimulator(t *testing.T) {
 	sim.state.gesture = true
 	sim.state.mu.Unlock()
 
-	// syncState should read from simulator and update daemon state
+	// syncState never adopts camera mode from the unreliable V1 query; it
+	// re-asserts the daemon's belief and adopts audio/gesture from hardware.
 	result := d.syncState(context.Background())
 	if result.Err != nil {
 		t.Fatalf("syncState failed: %v", result.Err)
 	}
 
-	if d.state.Camera != pixy.DesiredPrivacy {
-		t.Errorf("after sync: camera=%s, want %s", d.state.Camera, pixy.StatePrivacy)
+	if d.state.Camera != pixy.DesiredIdle {
+		t.Errorf("after sync: camera=%s, want %s (belief must not be adopted)", d.state.Camera, pixy.StateIdle)
+	}
+
+	if got := sim.Tracking(); got != pixy.StateIdle {
+		t.Errorf("simulator camera after sync=%s, want %s (daemon belief re-asserted)", got, pixy.StateIdle)
 	}
 
 	if d.state.Audio != pixy.AudioOriginal {
@@ -618,6 +623,12 @@ func TestSimulator_SyncState_ReadsFromSimulator(t *testing.T) {
 
 	if !d.state.Gesture {
 		t.Error("after sync: gesture=false, want true")
+	}
+
+	for _, q := range sim.Queries() {
+		if len(q) >= 2 && q[0] == cameraConfigPrefix && q[1] == hidInterfaceTracking {
+			t.Errorf("sync queried the unreliable V1 mode readback: %x", q)
+		}
 	}
 }
 
@@ -1427,15 +1438,21 @@ func TestSimulator_SyncState_WriteThenReadRoundTrip(t *testing.T) {
 	sim.state.gesture = true
 	sim.state.mu.Unlock()
 
-	// Step 3: Sync — daemon reads from simulator and detects the drift.
+	// Step 3: Sync — audio/gesture are adopted from hardware; camera is
+	// re-asserted from the daemon's belief (never adopted from the query).
 	result := d.syncState(context.Background())
 	if result.Err != nil {
 		t.Fatalf("syncState: %v", result.Err)
 	}
 
-	// Step 4: Daemon state should reflect the simulator's new state.
-	if d.state.Camera != pixy.DesiredTracking {
-		t.Errorf("camera after sync: %s, want %s", d.state.Camera, pixy.StateTracking)
+	// Step 4: Camera belief stays privacy and hardware is restored to it;
+	// audio/gesture reflect the simulator's new state.
+	if d.state.Camera != pixy.DesiredPrivacy {
+		t.Errorf("camera after sync: %s, want %s", d.state.Camera, pixy.StatePrivacy)
+	}
+
+	if got := sim.Tracking(); got != pixy.StatePrivacy {
+		t.Errorf("simulator camera after sync: %s, want %s (re-asserted)", got, pixy.StatePrivacy)
 	}
 
 	if d.state.Audio != pixy.AudioOriginal {
