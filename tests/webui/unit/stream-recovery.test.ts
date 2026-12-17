@@ -67,6 +67,20 @@ describe("Live preview error recovery", () => {
     }).not.toThrow();
   });
 
+  it("recovers a preview image morphed in after app startup", () => {
+    document.body.innerHTML = '<div id="preview"></div>';
+    runApp();
+    document.body.innerHTML =
+      '<img id="preview-img" src="/api/stream">' +
+      '<div id="preview-fallback" style="display:none"><div>icon</div><div>placeholder</div></div>';
+
+    fail();
+
+    expect(image().style.display).toBe("none");
+    expect(fallback().style.display).toBe("flex");
+    expect(fallbackLabel().textContent).toBe(RECONNECTING_LABEL);
+  });
+
   it("shows Reconnecting… (1/10) and does not reload during the first three seconds", () => {
     fail();
 
