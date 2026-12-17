@@ -71,6 +71,7 @@ func TestDatastarTest_SignalPatch(t *testing.T) {
 		"/dev/video0",
 		"/dev/hidraw7",
 		withNoopV4L2(),
+		withNoopParsePTZ(),
 		withSeededPTZCache(),
 	)
 	server := newTestWebServer(t, d)

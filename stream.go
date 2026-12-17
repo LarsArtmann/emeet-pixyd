@@ -51,7 +51,7 @@ const (
 )
 
 func (s *webServer) handleSnapshot(responseWriter http.ResponseWriter, _ *http.Request) {
-	if s.daemon.cameraIsPrivacy() {
+	if s.daemon.videoDevice() != "" && s.daemon.cameraIsPrivacy() {
 		http.Error(responseWriter, errStreamPrivacy.Error(), errorfamily.HTTPStatus(errStreamPrivacy))
 
 		return

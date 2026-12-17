@@ -74,6 +74,7 @@ func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 		"/dev/video0",
 		"/dev/hidraw7",
 		withNoopV4L2(),
+		withNoopParsePTZ(),
 		withSeededPTZCache(),
 	)
 	server := newTestWebServer(t, d)
@@ -148,6 +149,48 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 		datastartest.RequireEventType(t, broadcastEvents[0], "datastar-patch-elements")
 	case <-time.After(2 * time.Second):
 		t.Fatal("timeout waiting for broadcast patch event")
+	}
+}
+
+// TestSSEEndpoint_PrivacyChangePatchesDeviceStage pins the live privacy
+// transition: the header badge and preview stage are outside #status-panel,
+// so a broadcast that flips privacy must also morph them; otherwise clicking
+// Privacy leaves the live image streaming next to an active Privacy card.
+func TestSSEEndpoint_PrivacyChangePatchesDeviceStage(t *testing.T) {
+	t.Parallel()
+
+	_, withSim := withPixySimulator()
+	d := newTestDaemon(
+		t,
+		pixy.DesiredTracking,
+		testVideoDev,
+		testHIDDev,
+		withSim,
+		withNoopParsePTZ(),
+	)
+	server := newTestWebServer(t, d)
+
+	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
+
+	initial := datastartest.MustReadNEvents(t, resp.Body, 1)
+	datastartest.RequireEventCount(t, initial, 1)
+
+	d.mu.Lock()
+	d.state.Camera = pixy.DesiredPrivacy
+	d.mu.Unlock()
+	d.broadcastStateChanged()
+
+	events := datastartest.MustReadNEvents(t, resp.Body, 3)
+	datastartest.RequireEventCount(t, events, 3)
+
+	datastartest.RequireElementsContains(t, events[0], "", "outer", `<div id="status-panel"`)
+	datastartest.RequireElementsContains(t, events[1], "", "outer", `id="device-badge"`)
+	datastartest.RequireElementsContains(t, events[1], "", "outer", "Online")
+	datastartest.RequireElementsContains(t, events[2], "", "outer", `id="preview"`)
+	datastartest.RequireElementsContains(t, events[2], "", "outer", "Privacy mode: lens covered")
+
+	if strings.Contains(events[2].Elements(), `id="preview-img"`) {
+		t.Error("privacy stage patch still contains the live preview image")
 	}
 }
 
