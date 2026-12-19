@@ -77,8 +77,8 @@ type PTZPosition struct {
 // Action is the body of every command: the outcome plus the daemon state
 // after the command ran, so a client updates its view from one call.
 type Action struct {
-	Message string      `json:"message" doc:"Human-readable outcome, the same text the CLI prints."`
-	Status  Status      `json:"status" doc:"The daemon state after the command."`
+	Message string       `json:"message" doc:"Human-readable outcome, the same text the CLI prints."`
+	Status  Status       `json:"status" doc:"The daemon state after the command."`
 	PTZ     *PTZPosition `json:"ptz,omitempty" doc:"Camera position after the move; present only on operations that move the camera."`
 }
 
