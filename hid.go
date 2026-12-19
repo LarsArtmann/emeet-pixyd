@@ -344,6 +344,17 @@ func queryHIDState[T any](
 ) (T, error) { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	var zero T
 
+	// A device without a HID node leaves hidDev nil (video-only presence,
+	// e.g. while USB re-enumerates); the query then reports an absent device
+	// instead of dereferencing it.
+	if dev == nil {
+		return zero, errorfamily.WrapInfrastructuref(
+			pixy.ErrHIDDeviceNotAvailable,
+			"hid.query_no_device",
+			"queryHIDState (no device)",
+		)
+	}
+
 	resp, err := dev.SendRecv(ctx, payload)
 	if err != nil {
 		return zero, errorfamily.Wrapf(
