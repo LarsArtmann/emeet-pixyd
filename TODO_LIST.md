@@ -1,6 +1,8 @@
 # emeet-pixyd — TODO List
 
-**Updated:** 2026-12-18 (new rows #359-#366 harvested from GitHub issues #52-#59 filed after the 2026-12-17 privacy split-brain fix; privacy split-brain remediation landed on master (reconcile/sync re-assert camera belief, media privacy guards, reactive preview); TODO_LIST was 2026-12-14 snapshot before this sweep)
+**Updated:** 2026-12-19 (EMEET link request sent, follow-up row #367; field bug report on the audio/gesture setters recorded as #368)
+
+**Previous:** 2026-12-18 (new rows #359-#366 harvested from GitHub issues #52-#59 filed after the 2026-12-17 privacy split-brain fix; privacy split-brain remediation landed on master (reconcile/sync re-assert camera belief, media privacy guards, reactive preview); TODO_LIST was 2026-12-14 snapshot before this sweep)
 
 **Previous:** 2026-12-14 (v0.7.0 released: annotated tag `v0.7.0` on `c7a5bae`, the GitHub Release carries the curated `[0.7.0]` notes with checksums, a cosign bundle and SLSA provenance, all verified; the first `verify` run failed on an environment race between the parallel `internal/pixy` suite and the plain `ConfigFromEnv` tests, the re-run of the failed job published and the suite is serial since; the website rebuilt itself after the release and shows 0.7.0; #277 closed; #266 and #344 updated)
 
@@ -54,6 +56,7 @@
 | 166 | 🚫 BLOCKED | Hardware-verification bundle — one wired session closes #138/#139/#140/#141/#150 + #129                           | HIGH   | M      | checklist below; `integration_hardware_test.go`                |
 | 200 | 🚫 BLOCKED | Execute the accessibility + real-device checklists; flip the two 🟡 FEATURES rows — needs a graphical session with Orca running against the daemon UI (this host is tty-only: no Orca, no at-spi), NVDA/VoiceOver machines for the other readers, and physical phone/iPad for the responsive matrix | MED | M | `docs/accessibility-audit.md`; FEATURES 🟡 rows; plan `2026-09-28_23-53` M18 |
 | 206 | 🚫 BLOCKED | Hardware-verify the Piko Dual (`328f:0101`, GitHub issue #26) — registered as PIXY-family on static evidence only (ADR `2026-12-04_piko-dual-pixy-family-classification.md`); on a real Piko Dual confirm: HID mode writes land (idle/tracking/privacy), V4L2 PTZ moves + limits (PIXY: pan ±150°, tilt ±90°, zoom 100–150), audio/gesture writes, battery + identity GETs answer; demote the PID if a surface contradicts the classification | HIGH | S | `internal/pixy/model.go`; reporter @eagleusb offered hardware time in GitHub issue #26 |
+| 368 | 🚫 BLOCKED | Hardware-verify the audio and gesture setters: a third-party helper reports that the daemon's config+commit frames "do not change hardware" on its camera and writes single reports taken from EMEET STUDIO 2.0.4 x64 instead — audio `09 05 00 03` payload `1/2/3`, gesture `09 04 02 00` payload `[2, enabled]`, gesture GET reads payload byte 9; unverified by us; both setters still ride `setDeviceState` although the V2 table knows both device categories; 2.0.4 is a newer specimen than the analyzed 2.0.3 / Beta.25 | HIGH | M | `device.go:106`, `device.go:115`, `device.go:16`; `internal/pixy/v2head.go:34-35`; `integration_hardware_test.go`; `guilhermeteodoro/omarchy-emeet-pixy` `bin/pixy` + README; related #166, #206 |
 
 ### #166 bundle checklist (run in one wired session)
 
@@ -206,6 +209,7 @@
 | 364 | ◻ OPEN | Add freshness/TTL to `lastFrameCache` so `/api/snapshot` cannot serve an old frame while online; GitHub issue #57 | MED | S | `stream.go:53-60`; `cache.go:15`; issue #57 |
 | 365 | ◻ OPEN | Update docs: `stream.privacy`, web-ui privacy placeholder, ADR addendum, TODO notes; GitHub issue #58 | MED | S | issue #58; website http-api/web-ui; ADR `2026-10-01_camera-intent-vs-connectivity` |
 | 366 | ◻ OPEN | Retire `queryTracking` nolint / decode V1+V2 mode readback (#59, #166) | MED | M | `device.go:272`; issue #59 |
+| 367 | ◻ OPEN | Follow up on the EMEET link request if it stays unanswered: pitched `partnership@marketing.emeet.com` on 2026-12-19 (From `me@lars.software`, subject "Linux app for the EMEET PIXY — link request", asking for one "Linux (community-built)" line in the Software Center's EMEET STUDIO downloads); on silence send the same text once through the contact form around 2027-01-05, then drop it; a yes → note the link source in `website/src/content/docs/getting-started/installation.mdx` | MED | S | Gmail work account, thread Message-ID `<CAFQ9fAOrcEqn77ux2nPgz2TJ4t_-o6-JcnBRZHNKTW17m-mUzQ@mail.gmail.com>`; contact page `emeet.com/en-eu/pages/contact-us` |
 ---
 
 All completed work lives in `CHANGELOG.md` (`[Unreleased]` carries the work since the last release; each `[X.Y.Z]` section carries that release and is its GitHub Release body). Design decisions and open questions live in `ROADMAP.md` — #116 (structured command types), #123 (multi-word preset names), the NixOS `extraProductIds` option, and hint surfacing (#173, shipped) have recommendation ADRs (`docs/adr/2026-09-18_*.md`, `docs/adr/2026-09-28_*.md`) awaiting Lars's decision.
