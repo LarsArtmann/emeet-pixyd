@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
@@ -168,6 +169,67 @@ func TestReconcile_RetriesFailedCameraWriteOnAutoManage(t *testing.T) {
 	if pending {
 		t.Error("cameraReassertPending = true after successful retry, want false")
 	}
+}
+
+// TestReconcile_VideoOnlyDeviceDoesNotPanic pins the half-present state
+// (video node there, HID node still missing) that the auto-manager's
+// re-probe reaches: the daemon then holds no HID device, and the
+// audio/gesture adoption queries must report an absent device instead of
+// dereferencing nil, which crashed the polling loop before 2026-12-19.
+func TestReconcile_VideoOnlyDeviceDoesNotPanic(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "")
+
+	d.reconcileOnDeviceAppear(context.Background())
+
+	if camera := readCameraState(d); camera != pixy.StatePrivacy {
+		t.Errorf("camera after video-only reconcile = %q, want %q (belief kept)", camera, pixy.StatePrivacy)
+	}
+
+	if _, err := d.queryAudio(context.Background()); !errors.Is(err, pixy.ErrHIDDeviceNotAvailable) {
+		t.Errorf("queryAudio without a HID device = %v, want ErrHIDDeviceNotAvailable", err)
+	}
+
+	if _, err := d.queryGesture(context.Background()); !errors.Is(err, pixy.ErrHIDDeviceNotAvailable) {
+		t.Errorf("queryGesture without a HID device = %v, want ErrHIDDeviceNotAvailable", err)
+	}
+}
+
+// TestAutoManage_HalfPresentDeviceReconcilesOnlyOnChange pins the trigger of
+// the tick's reconcile: a node that was missing appears (reconcile runs, and
+// lastSyncedAt moves), but a probe that reports the same half-present device
+// again reconciles nothing, so a device whose HID node never arrives is not
+// re-reconciled and re-broadcast on every poll.
+func TestAutoManage_HalfPresentDeviceReconcilesOnlyOnChange(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "", withVideoOnlyProbe(), withAutoOff())
+
+	d.autoManage(context.Background())
+
+	first := readLastSyncedAt(d)
+
+	if first.IsZero() {
+		t.Fatal("lastSyncedAt unset after the video node appeared: the tick did not reconcile")
+	}
+
+	d.autoManage(context.Background())
+
+	if got := readLastSyncedAt(d); !got.Equal(first) {
+		t.Errorf("lastSyncedAt moved from %v to %v on an unchanged probe: the tick reconciled again", first, got)
+	}
+
+	if camera := readCameraState(d); camera != pixy.StatePrivacy {
+		t.Errorf("camera = %q after two ticks, want %q", camera, pixy.StatePrivacy)
+	}
+}
+
+func readLastSyncedAt(d *Daemon) time.Time {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	return d.lastSyncedAt
 }
 
 // TestAutoOff_ManualCameraModeSurvivesTicks pins the guarantee issue #6
