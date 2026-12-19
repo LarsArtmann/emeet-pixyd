@@ -581,7 +581,7 @@ func newWebMux(server *webServer) *http.ServeMux {
 	mux.HandleFunc("GET /api/health", server.handleHealth)
 	mux.HandleFunc("GET /api/status", server.handleStatusJSON)
 	mux.HandleFunc("POST /ui/track", server.action(cmdTrack))
-	mux.HandleFunc("POST /api/"+cmdIdle, server.action(cmdIdle))
+	mux.HandleFunc("POST /ui/"+cmdIdle, server.action(cmdIdle))
 	mux.HandleFunc("POST /ui/privacy", server.action(cmdPrivacy))
 	mux.HandleFunc("POST /ui/toggle-privacy", server.action(cmdTogglePrivacy))
 	mux.HandleFunc("POST /ui/audio/{mode}", server.handleAudio)
