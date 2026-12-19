@@ -30,6 +30,18 @@ func assertTooltipContains(t *testing.T, parsed map[string]string, substr, label
 	}
 }
 
+// withVideoOnlyProbe keeps the video node present across the auto-manager's
+// re-probe while the HID node stays missing: the tick re-probes whenever either
+// node is absent, and a probe that reports nothing would erase the very device
+// the call-lifecycle tests model.
+func withVideoOnlyProbe() testDaemonOption {
+	return func(d *Daemon) {
+		d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
+			return probeResult{VideoDev: testVideoDev}
+		}
+	}
+}
+
 func TestBehavior_FullAutoCallLifecycle(t *testing.T) {
 	t.Parallel()
 
@@ -39,7 +51,7 @@ func TestBehavior_FullAutoCallLifecycle(t *testing.T) {
 		notifyBodies   []string
 	)
 
-	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "", func(d *Daemon) {
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "", withVideoOnlyProbe(), func(d *Daemon) {
 		d.deps.findSource = func(_ context.Context) (pixy.SourceID, error) { return pixy.NewSourceID("42"), nil }
 		d.deps.setSource = func(_ context.Context, id pixy.SourceID) {
 			setSourceCalls = append(setSourceCalls, id.Get())
@@ -190,7 +202,7 @@ func TestBehavior_ErrorDuringCallStart_StillSetsInCall(t *testing.T) {
 	t.Parallel()
 
 	// Given a daemon with video device but no hidraw (setDeviceState returns early)
-	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "", func(d *Daemon) {
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "", withVideoOnlyProbe(), func(d *Daemon) {
 		d.deps.isCameraInUse = cameraInUseFn
 		d.config.DebounceCount = 1
 	})
