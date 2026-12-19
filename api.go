@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json/v2"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -34,6 +36,10 @@ const (
 	apiMaxBodyBytes = 4 << 10
 
 	healthPath = "/api/health"
+
+	// offlinePTZDetail is what GET /api/ptz answers while the camera is
+	// offline: there is no hardware to read a position from.
+	offlinePTZDetail = "the camera is offline; there is no position to read"
 
 	// Tags group the operations in generated documentation and clients.
 	tagStatus      = "Status"
@@ -93,6 +99,7 @@ func registerAPI(routes *webRoutes, server *webServer) {
 	registerPTZOperations(api, server)
 	registerPresetOperations(api, server)
 	describeMediaOperations(api)
+	decorateErrorExamples(api)
 
 	routes.handleFunc("GET "+openAPIJSONPath, routes.serveSpec(mediaTypeOpenAPIJSON))
 	routes.handleFunc("GET "+openAPIYAMLPath, routes.serveSpec(mediaTypeOpenAPIYAML))
@@ -594,6 +601,134 @@ func describeMediaOperation(
 	})
 }
 
+// decorateErrorExamples gives every documented error response an example
+// Problem body built the way the handler builds the real one, so generated
+// documentation and contract tests show the actual shape with its code.
+func decorateErrorExamples(api huma.API) {
+	for _, item := range api.OpenAPI().Paths {
+		if item == nil {
+			continue
+		}
+
+		for _, op := range []*huma.Operation{item.Get, item.Post} {
+			if op == nil {
+				continue
+			}
+
+			for _, status := range op.Errors {
+				for _, media := range errorContent(op, status) {
+					media.Example = problemExample(op, status)
+				}
+			}
+		}
+	}
+}
+
+// errorContent returns the media types of an operation's documented error
+// response, or nil when the response is not documented.
+func errorContent(op *huma.Operation, status int) map[string]*huma.MediaType {
+	response, ok := op.Responses[strconv.Itoa(status)]
+	if !ok || response == nil {
+		return nil
+	}
+
+	return response.Content
+}
+
+// problemExample is a representative Problem for the status of an operation.
+func problemExample(op *huma.Operation, status int) *Problem {
+	cause := apiRequestFailure(status)
+
+	switch status {
+	case http.StatusServiceUnavailable:
+		return problemExampleOffline(op)
+	case http.StatusNotFound:
+		return commandProblem(errResult(operationLabel(op), errPresetNotFound))
+	case http.StatusBadRequest:
+		if example, ok := problemExampleBadName(op); ok {
+			return example
+		}
+	case http.StatusUnprocessableEntity:
+		return newProblem(status, "validation failed", cause, exampleViolation(op))
+	}
+
+	return newProblem(status, requestFailureDetail(status), cause, nil)
+}
+
+func problemExampleOffline(op *huma.Operation) *Problem {
+	if op.OperationID == "getPTZ" {
+		return newProblem(http.StatusServiceUnavailable, offlinePTZDetail, errDeviceNotFound, nil)
+	}
+
+	return commandProblem(errResult(operationLabel(op), errDeviceNotFound))
+}
+
+// problemExampleBadName is the Problem for a preset name the daemon rejects
+// after the schema accepted it (a path separator or a control character).
+func problemExampleBadName(op *huma.Operation) (*Problem, bool) {
+	if !strings.HasPrefix(op.Path, "/api/preset/") {
+		return nil, false
+	}
+
+	nameErr := pixy.ValidatePresetName("bad/name")
+	if nameErr == nil {
+		return nil, false
+	}
+
+	return commandProblem(errResult(operationLabel(op), nameErr)), true
+}
+
+func requestFailureDetail(status int) string {
+	switch status {
+	case http.StatusBadRequest:
+		return "request body is required"
+	case http.StatusUnsupportedMediaType:
+		return "request body content type is not supported"
+	case http.StatusInternalServerError:
+		return "an unexpected error occurred inside the daemon"
+	default:
+		return plainMessage(apiRequestFailure(status))
+	}
+}
+
+// exampleViolation is the request violation the validation example shows:
+// the first required body property, or the first path parameter.
+func exampleViolation(op *huma.Operation) []error {
+	detail := new(huma.ErrorDetail)
+
+	if op.RequestBody != nil {
+		if media := op.RequestBody.Content["application/json"]; media != nil && media.Schema != nil {
+			for _, name := range slices.Sorted(maps.Keys(media.Schema.Properties)) {
+				detail.Location = "body." + name
+				detail.Message = "expected required property " + name + " to be present"
+
+				return []error{detail}
+			}
+		}
+	}
+
+	if start, end := strings.Index(op.Path, "{"), strings.Index(op.Path, "}"); start >= 0 && end > start {
+		detail.Location = "path." + op.Path[start+1:end]
+		detail.Message = "expected value to be one of the documented values"
+
+		return []error{detail}
+	}
+
+	return nil
+}
+
+// operationLabel is the command label an error example uses: the operation's
+// path in words, with path parameters filled by sample values.
+func operationLabel(op *huma.Operation) string {
+	label := strings.TrimPrefix(op.Path, "/api/")
+
+	for param, sample := range map[string]string{"{name}": "desk", "{mode}": "nc", "{variant}": "face"} {
+		label = strings.ReplaceAll(label, param, sample)
+	}
+
+	return strings.ReplaceAll(label, "/", " ")
+}
+
 // serveUnknownOperation is the fallback under /api/: a known operation
 // addressed with the wrong method answers 405 with an Allow header, anything
 // else 404, both with the API's Problem body instead of the mux's plain text.
@@ -716,7 +851,7 @@ func (s *webServer) readPTZ(ctx context.Context) (*ptzOutput, error) {
 	if !s.daemon.snapshot().Online {
 		return nil, newProblem(
 			errorfamily.HTTPStatus(errDeviceNotFound),
-			"the camera is offline; there is no position to read",
+			offlinePTZDetail,
 			errDeviceNotFound,
 			nil,
 		)
