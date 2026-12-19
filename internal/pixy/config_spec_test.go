@@ -22,6 +22,12 @@ const (
 	envUpdateCheck   = "EMEET_PIXYD_UPDATE_CHECK"
 )
 
+// envSessionRuntimeDir is not a daemon setting, but the state directory
+// falls back to it when /run/emeet-pixyd is not provisioned, so a spec must
+// empty it as well to see the documented default (a CI runner sets it while
+// the system directory is absent there).
+const envSessionRuntimeDir = "XDG_RUNTIME_DIR"
+
 // Input values and expectations shared by the table entries below.
 const (
 	customStateDir     = "/tmp/emeet-pixyd-spec-state"
@@ -31,7 +37,7 @@ const (
 	notPositive        = 0
 )
 
-// envNames lists the nine variables ConfigFromEnv reads, for wholesale clearing.
+// envNames lists every variable ConfigFromEnv reads, for wholesale clearing.
 var envNames = []string{
 	envStateDir,
 	envWebAddr,
@@ -42,6 +48,7 @@ var envNames = []string{
 	envDefaultAudio,
 	envExtraIDs,
 	envUpdateCheck,
+	envSessionRuntimeDir,
 }
 
 // withEnv sets one environment variable for the rest of the spec and restores
