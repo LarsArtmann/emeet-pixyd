@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
@@ -11,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	"github.com/danielgtaylor/huma/v2"
 )
 
@@ -24,9 +27,20 @@ const (
 	apiEndpointsSection = "api-endpoints"
 	apiStatusSection    = "api-status"
 
+	apiExampleActionSection     = "api-example-action"
+	apiExampleStatusSection     = "api-example-status"
+	apiExampleProblemSection    = "api-example-problem"
+	apiExampleValidationSection = "api-example-validation"
+
 	// componentSchemaRefPrefix precedes a component schema's name in a $ref.
 	componentSchemaRefPrefix = "#/components/schemas/"
 )
+
+// generatedSection is a named, generated part of the reference page.
+type generatedSection struct {
+	name string
+	body string
+}
 
 // documentedOperation is one operation of the document with its method.
 type documentedOperation struct {
@@ -309,4 +323,73 @@ func quotedList(values []any) string {
 	}
 
 	return strings.Join(quoted, ", ")
+}
+
+// generatedSections renders every generated section of the reference page:
+// the tables from the document, and the examples from real responses of a
+// daemon with a simulated camera, so the page never shows a hand-typed body.
+func generatedSections(t *testing.T) []generatedSection {
+	t.Helper()
+
+	doc := openAPIDocument()
+	schemas := componentSchemas(t, documentJSON(t, doc))
+
+	return []generatedSection{
+		{apiEndpointsSection, renderEndpointSection(doc)},
+		{apiStatusSection, renderStatusSection(schemas)},
+		{apiExampleActionSection, jsonBlock(capturedExample(t, http.MethodPost, "/api/track", nil))},
+		{apiExampleStatusSection, jsonBlock(capturedExample(t, http.MethodGet, "/api/status", nil))},
+		{apiExampleProblemSection, jsonBlock(offlineExample(t))},
+		{apiExampleValidationSection, jsonBlock(capturedExample(t, http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999}))},
+	}
+}
+
+// capturedExample performs a request against a daemon with a simulated camera
+// (one saved preset, one configured speed) and returns the body it answered.
+func capturedExample(t *testing.T, method, path string, body any) []byte {
+	t.Helper()
+
+	d, _ := connectedDaemon(t)
+	d.mu.Lock()
+	d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
+	d.state.Speeds = pixy.SpeedValues{Pan: 0.5}
+	d.mu.Unlock()
+
+	pretty, err := prettyJSON(callAPI(t, apiServer(t, d), method, path, body, "").body)
+	if err != nil {
+		t.Fatalf("pretty-print the captured answer of %s %s: %v", method, path, err)
+	}
+
+	return pretty
+}
+
+// offlineExample is the body a command answers while the camera is unplugged.
+func offlineExample(t *testing.T) []byte {
+	t.Helper()
+
+	server := apiServer(t, newTestDaemon(t, pixy.DesiredTracking, "", ""))
+
+	pretty, err := prettyJSON(callAPI(t, server, http.MethodPost, "/api/track", nil, "").body)
+	if err != nil {
+		t.Fatalf("pretty-print the captured offline answer: %v", err)
+	}
+
+	return pretty
+}
+
+// jsonBlock pretty-prints a captured body into a fenced JSON code block.
+func jsonBlock(body []byte) string {
+	return "```json\n" + strings.TrimSuffix(string(body), "\n") + "\n```"
+}
+
+// prettyJSON indents a compact JSON body for the page.
+func prettyJSON(body []byte) ([]byte, error) {
+	var out bytes.Buffer
+
+	encoder := jsontext.NewEncoder(&out, jsontext.WithIndent(openAPIIndent))
+	if err := encoder.WriteValue(jsontext.Value(body)); err != nil {
+		return nil, err
+	}
+
+	return out.Bytes(), nil
 }
