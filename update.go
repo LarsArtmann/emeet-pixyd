@@ -46,8 +46,8 @@ const (
 // release page URL. Immutable once constructed. JSON tags serve the
 // additive /api/status `update` object (omitted entirely when nil).
 type availableUpdate struct {
-	Version string `json:"version"`
-	URL     string `json:"url"`
+	Version string `json:"version" doc:"Git tag of the newer release, for example v0.8.0."`
+	URL     string `json:"url" doc:"Release page of the newer release."`
 }
 
 // updateState holds the update checker's last verdict. Guarded by its own

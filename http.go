@@ -13,11 +13,12 @@ import (
 )
 
 // writeJSON encodes v as JSON and writes it with the given status and
-// Content-Type header. Buffers before writing headers so a failed encode
-// doesn't commit a success status.
+// content type. Buffers before writing headers so a failed encode doesn't
+// commit a success status.
 func writeJSON(
 	w http.ResponseWriter,
 	status int,
+	contentType string,
 	v any,
 ) error { //nolint:erraudit // family-inheriting errorfamily.Wrap; a per-function concrete error type would add no errors.AsType consumer
 	var buf bytes.Buffer
@@ -33,7 +34,7 @@ func writeJSON(
 		)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", contentType)
 	w.WriteHeader(status)
 
 	if _, writeErr := buf.WriteTo(w); writeErr != nil {
@@ -41,6 +42,19 @@ func writeJSON(
 	}
 
 	return nil
+}
+
+// writeProblem writes the HTTP API's error body: a Problem document.
+func writeProblem(w http.ResponseWriter, problem *Problem) error {
+	return writeJSON(w, problem.Status, problemContentType, problem)
+}
+
+// respondWithProblem writes an error body and debug-logs a failed write: the
+// client is usually gone by then, so there is nothing left to report to.
+func respondWithProblem(w http.ResponseWriter, problem *Problem) {
+	if err := writeProblem(w, problem); err != nil {
+		slog.Debug("problem response write failed", "err", err)
+	}
 }
 
 //nolint:gochecknoglobals // the four headers the hand-rolled middleware set before httputil, unchanged

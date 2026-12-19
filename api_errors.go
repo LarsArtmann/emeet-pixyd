@@ -13,7 +13,12 @@ import (
 
 // problemContentType is the media type of every error body of the JSON API
 // and of the media endpoints.
-const problemContentType = "application/problem+json"
+const (
+	problemContentType = "application/problem+json"
+	// problemSchemaRef references the Problem schema where a hand-described
+	// operation documents an error response.
+	problemSchemaRef = "#/components/schemas/Problem"
+)
 
 // Problem is the error body of the HTTP API: an RFC 9457 problem details
 // document extended with the daemon's error classification. A command failure
