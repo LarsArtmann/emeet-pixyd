@@ -1,0 +1,169 @@
+//go:build linux
+
+package main
+
+import "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+
+// Status is the daemon's state: the body of GET /api/status and the `status`
+// member of every action response.
+//
+// The field names are a stable public interface chosen by status-bar and
+// desktop-shell widget authors (Quickshell, DankMaterialShell, or any HTTP
+// client): existing fields are never renamed or removed, new ones are only
+// added. GET /api/status answers 200 while the daemon runs, even with the
+// camera unplugged, so a client tells "daemon down" (connection refused) from
+// "camera offline" (`online` false) without parsing error bodies.
+type Status struct {
+	Camera       pixy.CameraState `json:"camera" enum:"idle,tracking,privacy" doc:"Desired camera mode (the user's intent). Connectivity is reported separately by online and controllable."`
+	Device       string           `json:"device" doc:"Video device path of the camera (for example /dev/video0); empty while offline."`
+	Model        string           `json:"model" doc:"Recognized model (PIXY, PIXY 2K, Piko Dual or a fixed-lens EMEET webcam); empty when no EMEET device is present."`
+	Online       bool             `json:"online" doc:"True while the video node exists, i.e. frames are possible."`
+	Controllable bool             `json:"controllable" doc:"True while the HID node exists, i.e. vendor commands can be delivered."`
+	InCall       bool             `json:"inCall" doc:"True while another process has the camera open."`
+	Auto         pixy.AutoMode    `json:"auto" enum:"off,full,tracking-only,privacy-only" doc:"Automatic camera-management strategy."`
+	Audio        pixy.AudioMode   `json:"audio" enum:"nc,live,original" doc:"Microphone noise-cancellation mode."`
+	Gesture      bool             `json:"gesture" doc:"True while hand-gesture control is enabled."`
+	// Battery is additive (2026-11-07): the legacy display string. Absent
+	// means the device answered no battery query.
+	Battery string `json:"battery,omitzero" doc:"Battery readout as the panel shows it (for example \"80% (charging)\"); absent when the device answered no battery query."`
+	// BatteryPercent and BatteryCharging are the machine-readable split of
+	// Battery, added the same day, so bar widgets can style the charging state
+	// without parsing. Absent means the device answered no battery query.
+	BatteryPercent  int      `json:"batteryPercent,omitzero" minimum:"0" maximum:"100" doc:"Battery charge in percent; absent when the device answered no battery query."`
+	BatteryCharging bool     `json:"batteryCharging,omitzero" doc:"True while the battery is charging; absent when the device answered no battery query."`
+	Version         string   `json:"version" doc:"Version of the running daemon (\"dev\" for unreleased builds)."`
+	Degraded        bool     `json:"degraded" doc:"True while an optional capability is unavailable; see reasons."`
+	Reasons         []string `json:"reasons,omitempty" doc:"Why the daemon is degraded, one entry per unavailable capability; absent while everything is available."`
+	// UnsupportedHint is additive (ADR 2026-09-28) and absent while nothing
+	// is recognized on the bus.
+	UnsupportedHint string `json:"unsupportedHint,omitempty" doc:"Why a recognized EMEET device is not controllable (fixed-lens webcam or unknown product ID) and how to opt in; absent while nothing is recognized."`
+	// Update is additive and absent while the daemon runs the newest release
+	// or before the first check.
+	Update *availableUpdate `json:"update,omitempty" doc:"Newer release found by the daily update check; absent while this is the newest release or before the first check."`
+	// TrackMode, Speeds and Presets are additive (2026-12-19): the fields the
+	// web panel already showed, now part of the machine contract.
+	TrackMode pixy.TrackModePref `json:"trackMode" enum:"none,face,halfbody,fullbody" doc:"Tracking target in effect: which subject the camera follows while tracking (face until it was set once)."`
+	Speeds    *MotorSpeeds       `json:"speeds,omitempty" doc:"Configured motor speeds; absent while no speed was ever set."`
+	Presets   []string           `json:"presets,omitempty" doc:"Names of the saved presets, sorted; absent when none are saved."`
+}
+
+// MotorSpeeds are the persisted per-axis motor speeds. A speed that is absent
+// (0) means "no preference": the firmware default stays in effect for that
+// axis and the daemon does not re-send a speed before moves.
+type MotorSpeeds struct {
+	Pan  float64 `json:"pan,omitzero" minimum:"0" maximum:"10000" doc:"Speed of the pan motor; absent when none is configured."`
+	Tilt float64 `json:"tilt,omitzero" minimum:"0" maximum:"10000" doc:"Speed of the tilt motor; absent when none is configured."`
+	Zoom float64 `json:"zoom,omitzero" minimum:"0" maximum:"10000" doc:"Speed of the zoom motor; absent when none is configured."`
+}
+
+// Health is the liveness body of GET /api/health: 200 while the camera is
+// online, 503 while it is offline. Clients that must tell a stopped daemon
+// from an offline camera read GET /api/status instead.
+type Health struct {
+	Status   string           `json:"status" enum:"ok,offline" doc:"ok while the video node exists; offline answers 503."`
+	Camera   pixy.CameraState `json:"camera" enum:"idle,tracking,privacy" doc:"Desired camera mode (the user's intent)."`
+	Version  string           `json:"version" doc:"Version of the running daemon (\"dev\" for unreleased builds)."`
+	Degraded bool             `json:"degraded" doc:"True while an optional capability is unavailable; see reasons."`
+	Reasons  []string         `json:"reasons,omitempty" doc:"Why the daemon is degraded, one entry per unavailable capability; absent while everything is available."`
+}
+
+// PTZPosition is a camera position: pan and tilt in degrees, zoom in percent.
+type PTZPosition struct {
+	Pan  int `json:"pan" minimum:"-150" maximum:"150" doc:"Horizontal position in degrees; 0 is centered."`
+	Tilt int `json:"tilt" minimum:"-90" maximum:"90" doc:"Vertical position in degrees; positive tilts up, 0 is level."`
+	Zoom int `json:"zoom" minimum:"100" maximum:"150" doc:"Zoom level in percent; 100 is the wide end."`
+}
+
+// Action is the body of every command: the outcome plus the daemon state
+// after the command ran, so a client updates its view from one call.
+type Action struct {
+	Message string      `json:"message" doc:"Human-readable outcome, the same text the CLI prints."`
+	Status  Status      `json:"status" doc:"The daemon state after the command."`
+	PTZ     *PTZPosition `json:"ptz,omitempty" doc:"Camera position after the move; present only on operations that move the camera."`
+}
+
+// Preset is a named, saved camera position.
+type Preset struct {
+	Name     string      `json:"name" doc:"The preset's name, unique among the saved presets."`
+	Position PTZPosition `json:"position" doc:"The saved camera position."`
+}
+
+// PresetList is the body of GET /api/preset.
+type PresetList struct {
+	Presets []Preset `json:"presets" doc:"The saved presets, sorted by name; an empty list when none are saved."`
+	Limit   int      `json:"limit" doc:"Maximum number of presets the daemon stores."`
+}
+
+// panBody, tiltBody and zoomBody are the request bodies of the per-axis move
+// operations. The property is named after the axis (the shape the web panel
+// always posted), and the ranges are the hardware limits.
+type panBody struct {
+	Pan int `json:"pan" minimum:"-150" maximum:"150" doc:"Target pan position in degrees; 0 is centered."`
+}
+
+type tiltBody struct {
+	Tilt int `json:"tilt" minimum:"-90" maximum:"90" doc:"Target tilt position in degrees; positive tilts up, 0 is level."`
+}
+
+type zoomBody struct {
+	Zoom int `json:"zoom" minimum:"100" maximum:"150" doc:"Target zoom level in percent; 100 is the wide end."`
+}
+
+// panSpeedBody, tiltSpeedBody and zoomSpeedBody are the request bodies of the
+// per-axis motor-speed operations. The property is named after the slider
+// signal the web panel posts (speedPan, speedTilt, speedZoom).
+type panSpeedBody struct {
+	SpeedPan float64 `json:"speedPan" minimum:"0" maximum:"10000" doc:"Motor speed for the pan axis. The unit is not hardware-verified; 0 clears the preference."`
+}
+
+type tiltSpeedBody struct {
+	SpeedTilt float64 `json:"speedTilt" minimum:"0" maximum:"10000" doc:"Motor speed for the tilt axis. The unit is not hardware-verified; 0 clears the preference."`
+}
+
+type zoomSpeedBody struct {
+	SpeedZoom float64 `json:"speedZoom" minimum:"0" maximum:"10000" doc:"Motor speed for the zoom axis. The unit is not hardware-verified; 0 clears the preference."`
+}
+
+// Inputs of the operations addressed by path or query parameters.
+type audioModeInput struct {
+	Mode pixy.AudioMode `path:"mode" enum:"nc,live,original" doc:"Noise-cancellation mode to select."`
+}
+
+type trackingVariantInput struct {
+	Variant pixy.TrackModePref `path:"variant" enum:"none,face,halfbody,fullbody" doc:"Tracking target to select."`
+}
+
+type autoModeInput struct {
+	Mode pixy.AutoMode `path:"mode" enum:"off,full,tracking-only,privacy-only" doc:"Automatic camera-management strategy to select."`
+}
+
+type presetNameInput struct {
+	Name string `path:"name" minLength:"1" maxLength:"32" pattern:"^\\S+$" doc:"Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected."`
+}
+
+type presetPullInput struct {
+	DryRun bool `query:"dryRun" doc:"Sweep the hardware slots and report what would be stored, without storing anything."`
+}
+
+// Outputs. Huma serializes the Body field and uses Status for the response
+// status (zero meaning the operation's default).
+type statusOutput struct {
+	Body Status
+}
+
+type healthOutput struct {
+	Status int
+	Body   Health
+}
+
+type ptzOutput struct {
+	Body PTZPosition
+}
+
+type presetListOutput struct {
+	Body PresetList
+}
+
+type actionOutput struct {
+	Body Action
+}
