@@ -550,7 +550,7 @@ func TestAPI_RejectsInvalidRequests(t *testing.T) {
 		wantLocation string
 	}{
 		{"axis move above the range", http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body"},
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.pan"},
 		{"axis move below the range", http.MethodPost, "/api/ptz/tilt", map[string]int{"tilt": -91}, "",
 			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.tilt"},
 		{"axis move with the wrong property", http.MethodPost, "/api/ptz/pan", map[string]int{"tilt": 5}, "",
