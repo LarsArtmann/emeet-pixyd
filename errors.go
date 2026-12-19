@@ -3,6 +3,8 @@
 package main
 
 import (
+	"net/http"
+
 	errorfamily "github.com/larsartmann/go-error-family"
 )
 
@@ -79,4 +81,14 @@ var (
 	ErrInvalidValue error = errorfamily.NewRejection("ptz.value_invalid", "invalid value")
 	// errDeviceNotFound is returned when the video device path is empty.
 	errDeviceNotFound error = errorfamily.NewInfrastructure("device.not_found", "device not found")
+	// errPresetNotFound is returned when a preset command names a preset that
+	// does not exist. Its HTTP status is the resource semantics (404), not the
+	// family default, so the JSON API answers like any other missing resource.
+	errPresetNotFound error = errorfamily.NewRejection("preset.not_found", "preset not found").
+					WithHTTPStatus(http.StatusNotFound)
+	// errNoHardwareSlot is returned when a preset maps to no hardware motor slot.
+	errNoHardwareSlot error = errorfamily.NewRejection(
+		"preset.no_hardware_slot",
+		"the preset maps to no hardware motor slot",
+	)
 )

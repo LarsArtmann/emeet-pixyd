@@ -490,7 +490,7 @@ func (d *Daemon) handlePresetList() CommandResult {
 func (d *Daemon) handlePresetSave(ctx context.Context, name string) CommandResult {
 	err := pixy.ValidatePresetName(name)
 	if err != nil {
-		return errResultMsg(err.Error())
+		return errResult(cmdPreset+" "+presetSave+" "+name, err)
 	}
 
 	d.mu.RLock()
@@ -498,7 +498,7 @@ func (d *Daemon) handlePresetSave(ctx context.Context, name string) CommandResul
 	d.mu.RUnlock()
 
 	if videoDev == "" {
-		return errResultMsg(respDeviceNotFound)
+		return errResult(cmdPreset+" "+presetSave+" "+name, errDeviceNotFound)
 	}
 
 	values := d.deps.parsePTZ(ctx, videoDev)
@@ -543,11 +543,11 @@ func (d *Daemon) handlePresetLoad(ctx context.Context, name string) CommandResul
 
 	values, ok := d.presetLookup(name)
 	if !ok {
-		return errResultMsg(respPresetNotFound)
+		return errResult("preset "+presetLoad+" "+name, errPresetNotFound)
 	}
 
 	if videoDev == "" {
-		return errResultMsg(respDeviceNotFound)
+		return errResult("preset "+presetLoad+" "+name, errDeviceNotFound)
 	}
 
 	// Wired motor speeds (TODO #138): re-assert all configured speeds before
@@ -576,7 +576,7 @@ func (d *Daemon) handlePresetDelete(name string) CommandResult {
 	defer d.mu.Unlock()
 
 	if _, ok := d.state.Presets[name]; !ok {
-		return errResultMsg(respPresetNotFound)
+		return errResult("preset "+presetDelete+" "+name, errPresetNotFound)
 	}
 
 	delete(d.state.Presets, name)
@@ -599,12 +599,12 @@ func (d *Daemon) handlePresetDelete(name string) CommandResult {
 // guard is the conservative maxHardwarePresetSlots.
 func (d *Daemon) handlePresetPush(ctx context.Context, name string) CommandResult {
 	if err := pixy.ValidatePresetName(name); err != nil {
-		return errResultMsg(err.Error())
+		return errResult(cmdPreset+" "+presetPush+" "+name, err)
 	}
 
 	values, exists := d.presetLookup(name)
 	if !exists {
-		return errResultMsg(respPresetNotFound)
+		return errResult("preset "+presetPush+" "+name, errPresetNotFound)
 	}
 
 	d.mu.RLock()
@@ -622,8 +622,9 @@ func (d *Daemon) handlePresetPush(ctx context.Context, name string) CommandResul
 	}
 
 	if slot == 0 || slot > maxHardwarePresetSlots {
-		return errResultMsg(
-			fmt.Sprintf("preset push: no hardware slot for %q (slots 1..%d)", name, maxHardwarePresetSlots),
+		return errResult(
+			fmt.Sprintf("%s %s: no hardware slot for %q (slots 1..%d)", cmdPreset, presetPush, name, maxHardwarePresetSlots),
+			errNoHardwareSlot,
 		)
 	}
 
