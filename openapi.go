@@ -127,12 +127,20 @@ func orderTopLevel(compact []byte) ([]byte, error) {
 			break
 		}
 
+		// A token is only valid until the decoder's next call, so the
+		// member's name is read before its value.
+		name := token.String()
+
+		if _, err = decoder.ReadToken(); err != nil { // the colon between name and value
+			return nil, renderError(err)
+		}
+
 		value, err := decoder.ReadValue()
 		if err != nil {
 			return nil, renderError(err)
 		}
 
-		members[token.String()] = value
+		members[name] = value
 	}
 
 	var out bytes.Buffer

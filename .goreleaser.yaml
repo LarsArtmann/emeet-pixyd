@@ -10,6 +10,11 @@ builds:
     goarch:
       - amd64
       - arm64
+      # 32-bit ARM (GOARM=7): every Raspberry Pi from the Pi 2 on a 32-bit OS,
+      # and Debian's armhf port. Pi 1 and the original Zero (ARMv6) are not shipped.
+      - arm
+    goarm:
+      - "7"
     binary: emeet-pixyd
     flags:
       - -trimpath
@@ -17,11 +22,92 @@ builds:
       - -s -w
       - -X main.buildVersion=v{{ .Version }}
 
+# Archive and package file names are version-less, so the documented
+# releases/latest/download/<name> URLs never change; the version lives in the
+# package metadata and in --version.
 archives:
-  - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+  - name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}{{ if .Arm }}v{{ .Arm }}{{ end }}"
     files:
       - README.md
       - LICENSE
+
+# Native packages for the package-manager install paths: deb (Debian, Ubuntu,
+# Raspberry Pi OS), rpm (Fedora, RHEL, openSUSE), Arch Linux incl. Arch Linux
+# ARM. Each ships the binary, the CLI symlink, the vendor systemd user unit and
+# the udev rules from packaging/ (the files the docs page pins itself to).
+# Alpine (apk) is deliberately not built: the daemon is a systemd user service
+# and Alpine boots OpenRC.
+nfpms:
+  - id: default
+    package_name: emeet-pixyd
+    file_name_template: "{{ .PackageName }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}.{{ .ConventionalExtension }}"
+    homepage: https://github.com/LarsArtmann/emeet-pixyd
+    description: |-
+      Auto-activation daemon for the EMEET PIXY AI webcam
+      Face tracking at call start, a hardware privacy shutter at call end, PTZ,
+      audio and gesture control from a local web UI, a CLI or an HTTP API.
+    license: MIT
+    maintainer: Lars Artmann <git@lars.software>
+    vendor: Lars Artmann
+    section: utils
+    priority: optional
+    formats:
+      - deb
+      - rpm
+      - archlinux
+    contents:
+      - src: packaging/70-emeet-pixy.rules
+        dst: /usr/lib/udev/rules.d/70-emeet-pixy.rules
+        file_info:
+          mode: 0644
+      - src: packaging/emeet-pixyd.service
+        dst: /usr/lib/systemd/user/emeet-pixyd.service
+        file_info:
+          mode: 0644
+      - src: /usr/bin/emeet-pixyd
+        dst: /usr/bin/emeet-pixy
+        type: symlink
+      - src: README.md
+        dst: /usr/share/doc/emeet-pixyd/README.md
+      - src: packaging/debian/copyright
+        dst: /usr/share/doc/emeet-pixyd/copyright
+        packager: deb
+      - src: LICENSE
+        dst: /usr/share/licenses/emeet-pixyd/LICENSE
+        packager: rpm
+      - src: LICENSE
+        dst: /usr/share/licenses/emeet-pixyd/LICENSE
+        packager: archlinux
+    scripts:
+      postinstall: packaging/reload-udev.sh
+      postremove: packaging/reload-udev.sh
+    # The helper binaries the daemon shells out to are weak dependencies: each
+    # feature degrades by omission when its tool is missing, and package names
+    # differ per family (rpm uses file paths so Fedora's ffmpeg-free and
+    # RPM Fusion's ffmpeg both satisfy the recommendation).
+    overrides:
+      deb:
+        recommends:
+          - v4l-utils
+          - ffmpeg
+          - wireplumber
+          - libnotify-bin
+        fields:
+          Bugs: https://github.com/LarsArtmann/emeet-pixyd/issues
+      rpm:
+        recommends:
+          - /usr/bin/v4l2-ctl
+          - /usr/bin/ffmpeg
+          - /usr/bin/wpctl
+          - /usr/bin/notify-send
+      archlinux:
+        recommends:
+          - v4l-utils
+          - ffmpeg
+          - wireplumber
+          - libnotify
+    archlinux:
+      packager: Lars Artmann <git@lars.software>
 
 checksum:
   name_template: "checksums.txt"
@@ -36,6 +122,22 @@ release:
   header: |
     **emeet-pixyd {{ .Tag }}** — the notes below come from [CHANGELOG.md](https://github.com/LarsArtmann/emeet-pixyd/blob/{{ .Tag }}/CHANGELOG.md) at this tag, the single source for release history.
   footer: |
+    ## Install
+
+    **NixOS:** the [flake module](https://emeet-pixyd.lars.software/getting-started/installation/).
+
+    **Debian, Ubuntu, Raspberry Pi OS** — `arm64` on a 64-bit OS, `armv7` on a 32-bit one:
+
+    ```shell
+    wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.deb
+    sudo apt install ./emeet-pixyd_linux_amd64.deb
+    systemctl --user enable --now emeet-pixyd.service
+    ```
+
+    **Fedora, RHEL, openSUSE:** `sudo dnf install ./emeet-pixyd_linux_<arch>.rpm` · **Arch Linux:** `sudo pacman -U ./emeet-pixyd_linux_<arch>.pkg.tar.zst`
+
+    The [installation guide](https://emeet-pixyd.lars.software/getting-started/installation/) covers every path, Raspberry Pi included.
+
     ## Verify
 
     ```shell
@@ -51,7 +153,7 @@ release:
       --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
     ```
 
-    Build provenance is attested (SLSA) via `actions/attest-build-provenance`; the attested subjects are the two tarballs listed in the checksums file:
+    Build provenance is attested (SLSA) via `actions/attest-build-provenance`; the attested subjects are every tarball and package listed in the checksums file:
 
     ```shell
     gh attestation verify emeet-pixyd_linux_amd64.tar.gz --repo LarsArtmann/emeet-pixyd
