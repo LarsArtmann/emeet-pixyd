@@ -20,7 +20,7 @@ import (
 
 // The committed OpenAPI document and the generated tables of the reference
 // page are rendered by the generator test (api_generate_test.go).
-//go:generate go test -tags apicontract -run '^TestGenerate_APIContract$' -count=1 .
+//go:generate go list -tags apicontract -f '{{.TestGoFiles}}' .
 
 const (
 	apiTitle   = "emeet-pixyd API"
