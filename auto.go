@@ -106,7 +106,7 @@ func (d *Daemon) autoManage(ctx context.Context) {
 
 	if videoDev == "" || hidrawDev == "" {
 		d.mu.Lock()
-		d.applyProbeResultLocked(d.deps.probeDevices(d.config.ExtraProductIDs))
+		presenceChanged := d.applyProbeResultLocked(d.deps.probeDevices(d.config.ExtraProductIDs))
 		videoDev = d.videoDev
 		d.mu.Unlock()
 		d.broadcastStateChanged()
@@ -115,11 +115,17 @@ func (d *Daemon) autoManage(ctx context.Context) {
 			return
 		}
 
-		// The re-probe found the device it had been missing: run the same
+		// The re-probe found a node it had been missing: run the same
 		// reconcile the startup and uevent paths run, instead of trusting
 		// the probe alone (which leaves a power-cycled camera on its boot
 		// mode). autoManage already holds hidMu, so this is the locked path.
-		d.reconcileOnDeviceAppear(ctx)
+		// A probe that reports the same half-present device again (video
+		// node there, HID node still missing) reconciles nothing: the device
+		// has not appeared, and a per-tick reconcile would retry a write that
+		// cannot reach hardware and broadcast on every poll.
+		if presenceChanged {
+			d.reconcileOnDeviceAppear(ctx)
+		}
 	} else {
 		// A device-appear camera write can fail transiently while USB
 		// re-enumerates; retry until a write succeeds (clears the flag),

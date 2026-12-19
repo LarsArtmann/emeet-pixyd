@@ -333,7 +333,11 @@ func warnInaccessibleDevicesLimited(r probeResult, limiter *warnLimiter) {
 // runtime observation, read separately via devicePresence. The old code wrote
 // StateOffline on every probe miss and clobbered the persisted choice — do not
 // reintroduce that.
-func (d *Daemon) applyProbeResultLocked(r probeResult) {
+//
+// It reports whether connectivity changed, i.e. whether the video node or the
+// HID node appeared or disappeared; a probe that reports the device exactly as
+// it was reports false.
+func (d *Daemon) applyProbeResultLocked(r probeResult) bool {
 	wasOnline := d.videoDev != ""
 	wasControllable := d.hidrawDev != ""
 
@@ -373,5 +377,9 @@ func (d *Daemon) applyProbeResultLocked(r probeResult) {
 		if !nowOnline {
 			d.lastFrame.Clear()
 		}
+
+		return true
 	}
+
+	return false
 }
