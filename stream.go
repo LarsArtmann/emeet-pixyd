@@ -44,6 +44,12 @@ var (
 	errStreamSilent       error = errorfamily.NewTransient("stream.no_first_frame", "ffmpeg produced no frame in time")
 )
 
+// writeStreamError answers a refused media request with the HTTP API's
+// Problem body, so every endpoint of the daemon reports errors the same way.
+func writeStreamError(responseWriter http.ResponseWriter, err error) {
+	respondWithProblem(responseWriter, problemFor(err))
+}
+
 const (
 	jpegMarker = 0xFF
 	jpegSOI    = 0xD8
@@ -52,14 +58,14 @@ const (
 
 func (s *webServer) handleSnapshot(responseWriter http.ResponseWriter, _ *http.Request) {
 	if s.daemon.videoDevice() != "" && s.daemon.cameraIsPrivacy() {
-		http.Error(responseWriter, errStreamPrivacy.Error(), errorfamily.HTTPStatus(errStreamPrivacy))
+		writeStreamError(responseWriter, errStreamPrivacy)
 
 		return
 	}
 
 	frame := s.daemon.lastFrame.Get()
 	if len(frame) == 0 {
-		http.Error(responseWriter, errStreamNoFrame.Error(), errorfamily.HTTPStatus(errStreamNoFrame))
+		writeStreamError(responseWriter, errStreamNoFrame)
 
 		return
 	}
@@ -133,14 +139,50 @@ func (s *webServer) handleStream(
 	select {
 	case s.daemon.streamSema <- struct{}{}:
 	default:
-		http.Error(responseWriter, errStreamInUse.Error(), errorfamily.HTTPStatus(errStreamInUse))
+		writeStreamError(responseWriter, errStreamInUse)
 
 		return
 	}
 
 	defer func() { <-s.daemon.streamSema }()
 
-	result := s.setupStream(responseWriter, ctx)
+	streamCtx, cancelStream := context.WithCancel(ctx)
+
+	controller := http.NewResponseController(responseWriter)
+
+	events := s.daemon.broadcaster.Subscribe()
+
+	watcherDone := make(chan struct{})
+
+	go func() {
+		defer close(watcherDone)
+
+		for {
+			select {
+			case <-streamCtx.Done():
+				return
+			case <-events:
+				if s.daemon.cameraIsPrivacy() {
+					// A write wedged on a slow client never observes the
+					// context or the privacy flag: with WriteTimeout disabled
+					// server-wide, only a past deadline aborts it in place.
+					_ = controller.SetWriteDeadline(time.Now())
+					cancelStream()
+
+					return
+				}
+			}
+		}
+	}()
+
+	defer func() {
+		cancelStream()
+		<-watcherDone
+
+		s.daemon.broadcaster.Unsubscribe(events)
+	}()
+
+	result := s.setupStream(responseWriter, streamCtx)
 	if !result.ok {
 		return
 	}
@@ -153,7 +195,7 @@ func (s *webServer) handleStream(
 		recordStreamDuration(ctx, time.Since(streamStart).Seconds())
 	}()
 
-	s.writeFrames(responseWriter, result.reader, result.flusher, ctx)
+	s.writeFrames(responseWriter, result.reader, result.flusher, streamCtx)
 }
 
 type streamResult struct {
@@ -166,13 +208,13 @@ type streamResult struct {
 func (s *webServer) checkDevice(ctx context.Context, responseWriter http.ResponseWriter) (webStatus, bool) {
 	status := s.getWebStatus(ctx)
 	if status.Device == "" {
-		http.Error(responseWriter, errStreamNoDevice.Error(), errorfamily.HTTPStatus(errStreamNoDevice))
+		writeStreamError(responseWriter, errStreamNoDevice)
 
 		return status, false
 	}
 
 	if s.daemon.cameraIsPrivacy() {
-		http.Error(responseWriter, errStreamPrivacy.Error(), errorfamily.HTTPStatus(errStreamPrivacy))
+		writeStreamError(responseWriter, errStreamPrivacy)
 
 		return status, false
 	}
@@ -191,14 +233,14 @@ func (s *webServer) setupStream(
 
 	_, lookErr := exec.LookPath(ffmpegBin)
 	if lookErr != nil {
-		http.Error(responseWriter, errStreamFFmpeg.Error(), errorfamily.HTTPStatus(errStreamFFmpeg))
+		writeStreamError(responseWriter, errStreamFFmpeg)
 
 		return streamResult{}
 	}
 
 	flusher, flushOk := responseWriter.(http.Flusher)
 	if !flushOk {
-		http.Error(responseWriter, errStreamNotSupported.Error(), errorfamily.HTTPStatus(errStreamNotSupported))
+		writeStreamError(responseWriter, errStreamNotSupported)
 
 		return streamResult{}
 	}
@@ -209,7 +251,7 @@ func (s *webServer) setupStream(
 
 	stdOut, pipeErr := cmd.StdoutPipe()
 	if pipeErr != nil {
-		http.Error(responseWriter, errStreamPipe.Error(), errorfamily.HTTPStatus(errStreamPipe))
+		writeStreamError(responseWriter, errStreamPipe)
 
 		return streamResult{}
 	}
@@ -232,7 +274,7 @@ func (s *webServer) setupStream(
 
 	startErr := cmd.Start()
 	if startErr != nil {
-		http.Error(responseWriter, errStreamStart.Error(), errorfamily.HTTPStatus(errStreamStart))
+		writeStreamError(responseWriter, errStreamStart)
 
 		return streamResult{}
 	}
@@ -258,7 +300,7 @@ func (s *webServer) setupStream(
 	if probeErr != nil {
 		cleanupFFmpeg(cmd)
 		slog.Warn("ffmpeg produced no frame within the first-frame timeout", "device", status.Device, "error", probeErr)
-		http.Error(responseWriter, errStreamSilent.Error(), errorfamily.HTTPStatus(errStreamSilent))
+		writeStreamError(responseWriter, errStreamSilent)
 
 		return streamResult{}
 	}
