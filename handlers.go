@@ -295,7 +295,7 @@ func (s *webServer) handleStatusPanel(responseWriter http.ResponseWriter, reques
 }
 
 // handleEvents is the persistent SSE connection. DataStar establishes this via
-// data-init="@get('/api/events', {openWhenHidden: true})". It sends the current
+// data-init="@get('/ui/events', {openWhenHidden: true})". It sends the current
 // panel on connect, then patches on every state-change broadcast.
 func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *http.Request) {
 	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so this
@@ -554,7 +554,7 @@ func (s *webServer) handlePresetSave(responseWriter http.ResponseWriter, request
 	s.patchPresetResult(responseWriter, request, cmdPreset+" "+presetSave+" "+name)
 }
 
-// handlePresetPull implements POST /api/preset/pull — the web surface for
+// handlePresetPull implements POST /ui/preset/pull — the web surface for
 // sweeping hardware motor slots into software presets (TODO #141). The sweep
 // is read-only on the hardware side (nothing moves), so unlike push it needs
 // no browser confirm() gate.
@@ -577,29 +577,29 @@ func newWebMux(server *webServer) *http.ServeMux {
 	mux.Handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS))})
 	mux.HandleFunc("GET /{$}", server.handleIndex)
 	mux.HandleFunc("GET /panel", server.handleStatusPanel)
-	mux.HandleFunc("GET /api/events", server.handleEvents)
+	mux.HandleFunc("GET /ui/events", server.handleEvents)
 	mux.HandleFunc("GET /api/health", server.handleHealth)
 	mux.HandleFunc("GET /api/status", server.handleStatusJSON)
-	mux.HandleFunc("POST /api/track", server.action(cmdTrack))
+	mux.HandleFunc("POST /ui/track", server.action(cmdTrack))
 	mux.HandleFunc("POST /api/"+cmdIdle, server.action(cmdIdle))
-	mux.HandleFunc("POST /api/privacy", server.action(cmdPrivacy))
-	mux.HandleFunc("POST /api/toggle-privacy", server.action(cmdTogglePrivacy))
-	mux.HandleFunc("POST /api/audio/{mode}", server.handleAudio)
-	mux.HandleFunc("POST /api/gesture", server.action(cmdToggleGesture))
-	mux.HandleFunc("POST /api/auto", server.action(cmdToggleAuto))
-	mux.HandleFunc("POST /api/center", server.action(cmdCenter))
-	mux.HandleFunc("POST /api/sync", server.action(cmdSync))
-	mux.HandleFunc("POST /api/probe", server.action(cmdProbe))
-	mux.HandleFunc("POST /api/preset/save/{name}", server.handlePresetSave)
-	mux.HandleFunc("POST /api/preset/load/{name}", server.presetAction(presetLoad))
-	mux.HandleFunc("POST /api/preset/delete/{name}", server.presetAction(presetDelete))
+	mux.HandleFunc("POST /ui/privacy", server.action(cmdPrivacy))
+	mux.HandleFunc("POST /ui/toggle-privacy", server.action(cmdTogglePrivacy))
+	mux.HandleFunc("POST /ui/audio/{mode}", server.handleAudio)
+	mux.HandleFunc("POST /ui/gesture", server.action(cmdToggleGesture))
+	mux.HandleFunc("POST /ui/auto", server.action(cmdToggleAuto))
+	mux.HandleFunc("POST /ui/center", server.action(cmdCenter))
+	mux.HandleFunc("POST /ui/sync", server.action(cmdSync))
+	mux.HandleFunc("POST /ui/probe", server.action(cmdProbe))
+	mux.HandleFunc("POST /ui/preset/save/{name}", server.handlePresetSave)
+	mux.HandleFunc("POST /ui/preset/load/{name}", server.presetAction(presetLoad))
+	mux.HandleFunc("POST /ui/preset/delete/{name}", server.presetAction(presetDelete))
 	// push moves the physical camera — the UI gates it behind a browser confirm().
-	mux.HandleFunc("POST /api/preset/push/{name}", server.presetAction(presetPush))
-	mux.HandleFunc("POST /api/preset/pull", server.handlePresetPull)
-	mux.HandleFunc("POST /api/ptz/{axis}", server.handlePTZ)
-	mux.HandleFunc("POST /api/speed/{axis}", server.handleSpeed)
-	mux.HandleFunc("POST /api/tracking/{variant}", server.handleTrackingVariant)
-	mux.HandleFunc("POST /api/ptz/", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("POST /ui/preset/push/{name}", server.presetAction(presetPush))
+	mux.HandleFunc("POST /ui/preset/pull", server.handlePresetPull)
+	mux.HandleFunc("POST /ui/ptz/{axis}", server.handlePTZ)
+	mux.HandleFunc("POST /ui/speed/{axis}", server.handleSpeed)
+	mux.HandleFunc("POST /ui/tracking/{variant}", server.handleTrackingVariant)
+	mux.HandleFunc("POST /ui/ptz/", func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "missing axis", http.StatusBadRequest)
 	})
 	mux.HandleFunc("GET /api/snapshot", server.handleSnapshot)
@@ -638,7 +638,7 @@ func (s speedSignals) get(axis pixy.Axis) float64 {
 	}
 }
 
-// handleSpeed implements POST /api/speed/{axis} — the web surface for the
+// handleSpeed implements POST /ui/speed/{axis} — the web surface for the
 // HID motor-speed command. Values arrive as DataStar signals and are
 // dispatched through the same `speed` command path as the CLI, so validation
 // and device behavior have a single definition.
@@ -669,7 +669,7 @@ func (s *webServer) handleSpeed(responseWriter http.ResponseWriter, request *htt
 	s.patchPanel(sse, status) //nolint:contextcheck // templ rendering handles context internally
 }
 
-// handleTrackingVariant implements POST /api/tracking/{variant} — the web
+// handleTrackingVariant implements POST /ui/tracking/{variant} — the web
 // picker for the tracking variant, routed through the same command path as
 // the CLI.
 func (s *webServer) handleTrackingVariant(responseWriter http.ResponseWriter, request *http.Request) {
