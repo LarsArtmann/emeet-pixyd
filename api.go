@@ -6,11 +6,9 @@ import (
 	"context"
 	"encoding/json/v2"
 	"io"
-	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	"github.com/danielgtaylor/huma/v2"
@@ -28,13 +26,8 @@ const (
 
 	// openAPIVersion is the document version; its schemas are JSON Schema
 	// 2020-12 (jsonSchemaDialect).
-	openAPIVersion       = "3.1.0"
-	jsonSchemaDialect    = "https://json-schema.org/draft/2020-12/schema"
-	openAPIJSONPath      = "/openapi.json"
-	openAPIYAMLPath      = "/openapi.yaml"
-	mediaTypeOpenAPIJSON = "application/openapi+json"
-	mediaTypeOpenAPIYAML = "application/openapi+yaml"
-	openAPICacheControl  = "max-age=300"
+	openAPIVersion    = "3.1.0"
+	jsonSchemaDialect = "https://json-schema.org/draft/2020-12/schema"
 
 	// apiMaxBodyBytes bounds every JSON request body; the largest documented
 	// body is a few dozen bytes.
@@ -85,53 +78,6 @@ func (r *webRoutes) handle(pattern string, handler http.Handler) {
 	r.mux.Handle(pattern, handler)
 }
 
-// openAPISpec renders the OpenAPI document once and caches both of its
-// serializations.
-type openAPISpec struct {
-	document *huma.OpenAPI
-	once     sync.Once
-	json     []byte
-	yaml     []byte
-	err      error
-}
-
-// body returns the cached rendering for the given OpenAPI media type.
-func (s *openAPISpec) body(mediaType string) ([]byte, error) {
-	s.once.Do(s.render)
-
-	if s.err != nil {
-		return nil, s.err
-	}
-
-	if mediaType == mediaTypeOpenAPIYAML {
-		return s.yaml, nil
-	}
-
-	return s.json, nil
-}
-
-func (s *openAPISpec) render() {
-	jsonBody, err := s.document.MarshalJSON()
-	if err != nil {
-		s.fail(err)
-
-		return
-	}
-
-	yamlBody, err := s.document.YAML()
-	if err != nil {
-		s.fail(err)
-
-		return
-	}
-
-	s.json, s.yaml = jsonBody, yamlBody
-}
-
-func (s *openAPISpec) fail(err error) {
-	s.err = errorfamily.Wrapf(err, errorfamily.Classify(err), "openapi.render", "render the OpenAPI document")
-}
-
 // registerAPI builds the JSON API on the route table's mux: every operation
 // under /api except the media endpoints, the OpenAPI document, and the
 // fallback that answers an unknown API path with the same Problem body.
@@ -153,18 +99,8 @@ func registerAPI(routes *webRoutes, server *webServer) {
 	routes.handleFunc("/api/", routes.serveUnknownOperation)
 }
 
-// openAPIDocument is the JSON API's OpenAPI document, built from the
-// registered operations alone: the committed spec and the generated tables
-// of the reference page come from it, and the drift tests compare against it.
-func openAPIDocument() *huma.OpenAPI {
-	routes := &webRoutes{mux: http.NewServeMux()}
-	registerAPI(routes, &webServer{})
-
-	return routes.api.OpenAPI()
-}
-
 // jsonFormat is the API's only codec: encoding/json/v2, the stdlib's current
-// JSON (the v1 package is not used in this daemon).
+// JSON (the v1 package is not used by this daemon).
 var jsonFormat = huma.Format{ //nolint:gochecknoglobals // the immutable codec shared by both media types
 	Marshal: func(writer io.Writer, v any) error {
 		return json.MarshalWrite(writer, v)
@@ -179,6 +115,8 @@ func apiConfig() huma.Config {
 		OpenAPI: &huma.OpenAPI{
 			OpenAPI:           openAPIVersion,
 			JSONSchemaDialect: jsonSchemaDialect,
+			// Extensions carries the $schema member: Huma's struct has none.
+			Extensions: map[string]any{"$schema": openAPISchemaURL},
 			Info: &huma.Info{
 				Title:       apiTitle,
 				Description: apiDescription,
@@ -654,25 +592,6 @@ func describeMediaOperation(
 			},
 		},
 	})
-}
-
-// serveSpec answers the OpenAPI document in the requested serialization.
-func (r *webRoutes) serveSpec(mediaType string) func(http.ResponseWriter, *http.Request) {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		body, err := r.spec.body(mediaType)
-		if err != nil {
-			respondWithProblem(w, problemFor(err))
-
-			return
-		}
-
-		w.Header().Set("Content-Type", mediaType)
-		w.Header().Set("Cache-Control", openAPICacheControl)
-
-		if _, writeErr := w.Write(body); writeErr != nil {
-			slog.Debug("OpenAPI document write failed", "err", writeErr)
-		}
-	}
 }
 
 // serveUnknownOperation is the fallback under /api/: a known operation
