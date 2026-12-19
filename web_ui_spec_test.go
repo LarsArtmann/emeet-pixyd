@@ -744,7 +744,7 @@ var _ = Describe("Web control panel", func() {
 		Context("when a newer release exists", func() {
 			It("links the release page with the available version", func() {
 				status := onlineStatus()
-				status.Update = &availableUpdate{
+				status.Update = &UpdateInfo{
 					Version: "1.3.0",
 					URL:     "https://github.com/LarsArtmann/emeet-pixyd/releases/tag/v1.3.0",
 				}

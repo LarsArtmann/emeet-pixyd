@@ -180,11 +180,11 @@ func TestUpdateState_SetReportsChange(t *testing.T) {
 
 	var state updateState
 
-	if !state.set(&availableUpdate{Version: "v0.6.0", URL: "u"}) {
+	if !state.set(&UpdateInfo{Version: "v0.6.0", URL: "u"}) {
 		t.Error("first set should report a change")
 	}
 
-	if state.set(&availableUpdate{Version: "v0.6.0", URL: "u"}) {
+	if state.set(&UpdateInfo{Version: "v0.6.0", URL: "u"}) {
 		t.Error("identical set should not report a change")
 	}
 
@@ -267,7 +267,7 @@ func TestCheckForUpdate_TagChannelClearsWhenNewest(t *testing.T) {
 
 	fixture := newUpdateCheckFixture(t, "v0.6.0")
 	fixture.release = githubRelease{TagName: "v0.6.0", HTMLURL: "https://example.com/rel"}
-	fixture.updates.set(&availableUpdate{Version: "v0.5.9", URL: "stale"})
+	fixture.updates.set(&UpdateInfo{Version: "v0.5.9", URL: "stale"})
 
 	fixture.runCheck()
 
@@ -280,7 +280,7 @@ func TestCheckForUpdate_KeepsLastKnownOnFeedFailure(t *testing.T) {
 	t.Parallel()
 
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	fixture.updates.set(&availableUpdate{Version: "v0.5.9", URL: "known"})
+	fixture.updates.set(&UpdateInfo{Version: "v0.5.9", URL: "known"})
 	fixture.err = errorfamily.NewTransient("update.fetch", "network down")
 
 	fixture.runCheck()
@@ -320,7 +320,7 @@ func TestCheckForUpdate_SHAChannelAheadOrDivergedDoesNotNotify(t *testing.T) {
 		fixture := newUpdateCheckFixture(t, sha)
 		fixture.release = githubRelease{TagName: "v0.6.0", HTMLURL: "https://example.com/rel"}
 		fixture.compareResult = githubCompare{Status: status, BehindBy: 2}
-		fixture.updates.set(&availableUpdate{Version: "v0.5.9", URL: "stale"})
+		fixture.updates.set(&UpdateInfo{Version: "v0.5.9", URL: "stale"})
 
 		fixture.runCheck()
 
@@ -336,7 +336,7 @@ func TestCheckForUpdate_SHAChannelFailureKeepsLastKnown(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, strings.Repeat("ab12", 10))
 	fixture.release = githubRelease{TagName: "v0.6.0", HTMLURL: "https://example.com/rel"}
 	fixture.compareErr = errors.New("compare endpoint down")
-	fixture.updates.set(&availableUpdate{Version: "v0.5.9", URL: "known"})
+	fixture.updates.set(&UpdateInfo{Version: "v0.5.9", URL: "known"})
 
 	fixture.runCheck()
 
@@ -394,7 +394,7 @@ func TestVersionCommandCarriesUpdateHint(t *testing.T) {
 		t.Errorf("version output = %q, want no hint before any check ran", resp.String())
 	}
 
-	daemon.updates.set(&availableUpdate{Version: "v0.6.0", URL: "https://example.com/rel"})
+	daemon.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 	resp = daemon.handleQueryCommand(context.Background(), []string{cmdVersion})
 
 	if !strings.Contains(resp.String(), "update available: v0.6.0") {
@@ -415,7 +415,7 @@ func TestWaybarTooltipMentionsUpdate(t *testing.T) {
 		t.Errorf("waybar output = %s, want no update line before any check ran", out)
 	}
 
-	daemon.updates.set(&availableUpdate{Version: "v0.6.0", URL: "https://example.com/rel"})
+	daemon.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 
 	if out := daemon.waybarOutput(context.Background()); !strings.Contains(out, "Update available: v0.6.0") {
 		t.Errorf("waybar output = %s, want an update tooltip line", out)
@@ -432,7 +432,7 @@ func TestWebPanel_UpdateNotice(t *testing.T) {
 		t.Error("panel should not render an update notice before any check ran")
 	}
 
-	daemon.updates.set(&availableUpdate{Version: "v0.6.0", URL: "https://example.com/rel"})
+	daemon.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 
 	body := getPanelBody(t, server)
 
@@ -457,7 +457,7 @@ func TestWebStatusJSON_UpdateFields(t *testing.T) {
 
 	assertNotContains(t, body, `"update"`, "update object omitted before any check ran")
 
-	daemon.updates.set(&availableUpdate{Version: "v0.6.0", URL: "https://example.com/rel"})
+	daemon.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 
 	resp = get(t, server.URL+"/api/status")
 	got := decodeStatusResponse(t, resp)

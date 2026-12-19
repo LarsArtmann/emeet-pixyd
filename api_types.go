@@ -39,7 +39,7 @@ type Status struct {
 	UnsupportedHint string `json:"unsupportedHint,omitempty" doc:"Why a recognized EMEET device is not controllable (fixed-lens webcam or unknown product ID) and how to opt in; absent while nothing is recognized."`
 	// Update is additive and absent while the daemon runs the newest release
 	// or before the first check.
-	Update *availableUpdate `json:"update,omitempty" doc:"Newer release found by the daily update check; absent while this is the newest release or before the first check."`
+	Update *UpdateInfo `json:"update,omitempty" doc:"Newer release found by the daily update check; absent while this is the newest release or before the first check."`
 	// TrackMode, Speeds and Presets are additive (2026-12-19): the fields the
 	// web panel already showed, now part of the machine contract.
 	TrackMode pixy.TrackModePref `json:"trackMode" enum:"none,face,halfbody,fullbody" doc:"Tracking target in effect: which subject the camera follows while tracking (face until it was set once)."`

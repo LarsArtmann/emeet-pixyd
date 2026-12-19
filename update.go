@@ -41,11 +41,11 @@ const (
 	updateMaxBodyBytes      = 1 << 20
 )
 
-// availableUpdate describes a newer upstream release observed by the update
+// UpdateInfo describes a newer upstream release observed by the update
 // checker: the release tag as published (e.g. "v0.6.0") and the human-facing
 // release page URL. Immutable once constructed. JSON tags serve the
 // additive /api/status `update` object (omitted entirely when nil).
-type availableUpdate struct {
+type UpdateInfo struct {
 	Version string `json:"version" doc:"Git tag of the newer release, for example v0.8.0."`
 	URL     string `json:"url" doc:"Release page of the newer release."`
 }
@@ -55,11 +55,11 @@ type availableUpdate struct {
 // independent of camera state, and snapshot() only reads it as a leaf lock).
 type updateState struct {
 	mu     sync.RWMutex
-	update *availableUpdate
+	update *UpdateInfo
 }
 
 // get returns the currently known update, nil when none is known.
-func (u *updateState) get() *availableUpdate {
+func (u *updateState) get() *UpdateInfo {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
 
@@ -68,7 +68,7 @@ func (u *updateState) get() *availableUpdate {
 
 // set records a verdict (nil = no update) and reports whether the observation
 // changed, so the caller can broadcast only on transitions.
-func (u *updateState) set(update *availableUpdate) bool {
+func (u *updateState) set(update *UpdateInfo) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
@@ -78,7 +78,7 @@ func (u *updateState) set(update *availableUpdate) bool {
 	return changed
 }
 
-func sameUpdate(a, b *availableUpdate) bool {
+func sameUpdate(a, b *UpdateInfo) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
@@ -317,9 +317,9 @@ func (d *Daemon) checkForUpdate(ctx context.Context, current string) {
 		return // already debug-logged; keep the last known observation
 	}
 
-	update := (*availableUpdate)(nil)
+	update := (*UpdateInfo)(nil)
 	if newer {
-		update = &availableUpdate{Version: release.TagName, URL: release.HTMLURL}
+		update = &UpdateInfo{Version: release.TagName, URL: release.HTMLURL}
 		slog.Info("update available", "current", current, "latest", release.TagName, "url", release.HTMLURL)
 	} else {
 		slog.Debug("running the newest release", "current", current, "latest", release.TagName)

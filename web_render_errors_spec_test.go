@@ -154,7 +154,7 @@ func healthyPageStatus() webStatus {
 			Tilt: healthyTiltSpeed,
 			Zoom: healthyZoomSpeed,
 		},
-		Update: &availableUpdate{
+		Update: &UpdateInfo{
 			Version: healthyUpdateVersion,
 			URL:     healthyUpdateURL,
 		},

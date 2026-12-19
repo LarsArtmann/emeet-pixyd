@@ -232,7 +232,7 @@ type statusSnapshot struct {
 
 	// Update is the newer upstream release observed by the update checker
 	// (nil = none known; see update.go).
-	Update *availableUpdate
+	Update *UpdateInfo
 
 	DegradedReasons []string
 }
