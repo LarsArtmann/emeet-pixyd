@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -58,18 +59,27 @@ func DefaultConfig() Config {
 // EMEET_PIXYD_DEFAULT_AUDIO (nc/live/org),
 // EMEET_PIXYD_EXTRA_PRODUCT_IDS (comma-separated hex USB product IDs),
 // EMEET_PIXYD_UPDATE_CHECK (on/true/1 or off/false/0; default on).
+// The state directory additionally falls back to XDG_RUNTIME_DIR, see
+// resolveStateDir.
 func ConfigFromEnv() Config {
+	return configFromEnv(os.Getenv, func() bool { return isDir(DefaultStateDir) })
+}
+
+// configFromEnv is ConfigFromEnv with its inputs as parameters, so every
+// branch of the state directory resolution is testable on any machine.
+func configFromEnv(getenv func(string) string, systemProvisioned func() bool) Config {
 	cfg := DefaultConfig()
+	cfg.StateDir = resolveStateDir(
+		getenv("EMEET_PIXYD_STATE_DIR"),
+		systemProvisioned(),
+		getenv("XDG_RUNTIME_DIR"),
+	)
 
-	if v := os.Getenv("EMEET_PIXYD_STATE_DIR"); v != "" {
-		cfg.StateDir = v
-	}
-
-	if v := os.Getenv("EMEET_PIXYD_WEB_ADDR"); v != "" {
+	if v := getenv("EMEET_PIXYD_WEB_ADDR"); v != "" {
 		cfg.WebAddr = v
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_POLL_INTERVAL"); v != "" {
+	if v := getenv("EMEET_PIXYD_POLL_INTERVAL"); v != "" {
 		d, parseErr := time.ParseDuration(v)
 		if parseErr == nil {
 			cfg.PollInterval = d
@@ -78,7 +88,7 @@ func ConfigFromEnv() Config {
 		}
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_DEBOUNCE_COUNT"); v != "" {
+	if v := getenv("EMEET_PIXYD_DEBOUNCE_COUNT"); v != "" {
 		n, parseErr := strconv.Atoi(v)
 		if parseErr == nil {
 			cfg.DebounceCount = n
@@ -87,11 +97,11 @@ func ConfigFromEnv() Config {
 		}
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_DEBUG"); v != "" {
+	if v := getenv("EMEET_PIXYD_DEBUG"); v != "" {
 		cfg.Debug = strings.EqualFold(v, "true") || v == "1"
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_AUTO"); v != "" {
+	if v := getenv("EMEET_PIXYD_AUTO"); v != "" {
 		m, parseErr := ParseAutoMode(v)
 		if parseErr == nil {
 			cfg.AutoMode = m
@@ -100,7 +110,7 @@ func ConfigFromEnv() Config {
 		}
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_DEFAULT_AUDIO"); v != "" {
+	if v := getenv("EMEET_PIXYD_DEFAULT_AUDIO"); v != "" {
 		m, parseErr := ParseAudioMode(v)
 		if parseErr == nil {
 			cfg.DefaultAudio = m
@@ -109,11 +119,11 @@ func ConfigFromEnv() Config {
 		}
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_EXTRA_PRODUCT_IDS"); v != "" {
+	if v := getenv("EMEET_PIXYD_EXTRA_PRODUCT_IDS"); v != "" {
 		cfg.ExtraProductIDs = ParseExtraProductIDs(v)
 	}
 
-	if v := os.Getenv("EMEET_PIXYD_UPDATE_CHECK"); v != "" {
+	if v := getenv("EMEET_PIXYD_UPDATE_CHECK"); v != "" {
 		enabled, parseErr := ParseBool(v)
 		if parseErr == nil {
 			cfg.UpdateCheck = enabled
@@ -123,6 +133,40 @@ func ConfigFromEnv() Config {
 	}
 
 	return cfg
+}
+
+// resolveStateDir picks the directory that holds the control socket and the
+// state file, so the daemon and a CLI started from a plain shell agree on the
+// socket path without either side exporting a variable:
+//
+//   - EMEET_PIXYD_STATE_DIR when it is set;
+//   - else the system-wide DefaultStateDir when it is provisioned: only root
+//     can create a directory under /run, so an existing one is a deliberate
+//     provision (the NixOS module's tmpfiles rule, or an administrator's);
+//   - else the session runtime directory (XDG_RUNTIME_DIR, always set for a
+//     systemd user manager), where an unprivileged daemon can create it on
+//     any distribution;
+//   - else DefaultStateDir, whose creation fails with a clear permission
+//     error for an unprivileged user outside a session.
+func resolveStateDir(explicit string, systemProvisioned bool, sessionRuntimeDir string) string {
+	switch {
+	case explicit != "":
+		return explicit
+	case systemProvisioned:
+		return DefaultStateDir
+	case sessionRuntimeDir != "":
+		return filepath.Join(sessionRuntimeDir, "emeet-pixyd")
+	default:
+		return DefaultStateDir
+	}
+}
+
+// isDir reports whether path is an existing directory. Any stat error reads
+// as "not provisioned": a directory that cannot be found is one nobody made.
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.IsDir()
 }
 
 // ParseBool parses the boolean env syntax shared by flag-like settings:
