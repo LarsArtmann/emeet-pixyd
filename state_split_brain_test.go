@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -290,11 +291,18 @@ func TestAutoManage_DeviceAppearsRunsReconcile(t *testing.T) {
 	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
 	d.persistedIntent.Store(false)
 
+	// The appeared device needs a HID node the reconcile's camera write can
+	// reach: a plain file accepts the report write the way hidraw does, so no
+	// failed config-send triggers the breaker's extra re-probe (which would
+	// make this tick probe twice).
+	hidrawPath := filepath.Join(t.TempDir(), "hidraw0")
+	writeFakeFile(t, hidrawPath, "")
+
 	probes := 0
 	d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
 		probes++
 
-		return probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev}
+		return probeResult{VideoDev: testVideoDev, HidrawDev: hidrawPath}
 	}
 
 	d.autoManage(context.Background())
