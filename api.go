@@ -163,6 +163,17 @@ func openAPIDocument() *huma.OpenAPI {
 	return routes.api.OpenAPI()
 }
 
+// jsonFormat is the API's only codec: encoding/json/v2, the stdlib's current
+// JSON (the v1 package is not used in this daemon).
+var jsonFormat = huma.Format{ //nolint:gochecknoglobals // the immutable codec shared by both media types
+	Marshal: func(writer io.Writer, v any) error {
+		return json.MarshalWrite(writer, v)
+	},
+	Unmarshal: func(data []byte, v any) error {
+		return json.Unmarshal(data, v)
+	},
+}
+
 func apiConfig() huma.Config {
 	return huma.Config{
 		OpenAPI: &huma.OpenAPI{
@@ -191,14 +202,10 @@ func apiConfig() huma.Config {
 			},
 		},
 		Formats: map[string]huma.Format{
-			"application/json": {
-				Marshal: func(writer io.Writer, v any) error {
-					return json.MarshalWrite(writer, v)
-				},
-				Unmarshal: func(data []byte, v any) error {
-					return json.Unmarshal(data, v)
-				},
-			},
+			// Errors are negotiated as problem+json, so the codec is
+			// registered under both media types.
+			"application/json": jsonFormat,
+			problemContentType: jsonFormat,
 		},
 		DefaultFormat: "application/json",
 	}
@@ -341,6 +348,20 @@ func registerCameraOperations(api huma.API, server *webServer) {
 			tag:     tagAutomation,
 			command: cmdToggleAuto,
 		},
+		{
+			path: "/api/sync", id: "syncState", summary: "Re-sync the daemon with the hardware",
+			description: "Re-asserts the believed camera mode onto the hardware and adopts the audio mode and the gesture setting " +
+				"from it. Safe to call at any time, for example after the camera re-appeared.",
+			tag:     tagMaintenance,
+			command: cmdSync,
+		},
+		{
+			path: "/api/probe", id: "probeDevices", summary: "Rescan for the camera",
+			description: "Scans the system for the camera again, for example after it was plugged in or switched on. " +
+				"Answers 200 even when nothing is found; `status.online` reports the outcome.",
+			tag:     tagMaintenance,
+			command: cmdProbe,
+		},
 	}
 
 	for _, cmd := range commands {
@@ -358,6 +379,7 @@ type commandSpec struct {
 	description string
 	tag         string
 	command     string
+	moved       bool
 }
 
 func registerCommand(api huma.API, server *webServer, cmd commandSpec, errs []int) {
@@ -365,7 +387,7 @@ func registerCommand(api huma.API, server *webServer, cmd commandSpec, errs []in
 		api,
 		operation(http.MethodPost, cmd.path, cmd.id, cmd.summary, cmd.description, []string{cmd.tag}, errs...),
 		func(ctx context.Context, _ *struct{}) (*actionOutput, error) {
-			return server.act(ctx, cmd.command, false)
+			return server.act(ctx, cmd.command, cmd.moved)
 		},
 	)
 }
@@ -435,22 +457,23 @@ func registerPTZOperations(api huma.API, server *webServer) {
 			"Stops tracking first if it is active.",
 		tag:     tagPTZ,
 		command: cmdCenter,
+		moved:   true,
 	}, commandErrors())
 
 	registerMove(api, server, pixy.AxisPan, "setPan", "Move pan to an absolute position",
 		"Moves the head horizontally. Values outside the hardware range are rejected; compute a relative move client-side from getPTZ.",
-		func(body panBody) int { return body.Pan })
+		func(body MovePan) int { return body.Pan })
 	registerMove(api, server, pixy.AxisTilt, "setTilt", "Move tilt to an absolute position",
 		"Moves the head vertically. At or below -85 degrees, while tracking or idle, the firmware covers the lens (the hardware privacy trap); "+
 			"the daemon re-asserts the camera mode once the head settles, so a mode command issued right after this move still lands.",
-		func(body tiltBody) int { return body.Tilt })
+		func(body MoveTilt) int { return body.Tilt })
 	registerMove(api, server, pixy.AxisZoom, "setZoom", "Move zoom to an absolute position",
 		"Changes the zoom level in percent; 100 is the wide end.",
-		func(body zoomBody) int { return body.Zoom })
+		func(body MoveZoom) int { return body.Zoom })
 
-	registerSpeed(api, server, pixy.AxisPan, "setPanSpeed", func(body panSpeedBody) float64 { return body.SpeedPan })
-	registerSpeed(api, server, pixy.AxisTilt, "setTiltSpeed", func(body tiltSpeedBody) float64 { return body.SpeedTilt })
-	registerSpeed(api, server, pixy.AxisZoom, "setZoomSpeed", func(body zoomSpeedBody) float64 { return body.SpeedZoom })
+	registerSpeed(api, server, pixy.AxisPan, "setPanSpeed", func(body MotorSpeedPan) float64 { return body.SpeedPan })
+	registerSpeed(api, server, pixy.AxisTilt, "setTiltSpeed", func(body MotorSpeedTilt) float64 { return body.SpeedTilt })
+	registerSpeed(api, server, pixy.AxisZoom, "setZoomSpeed", func(body MotorSpeedZoom) float64 { return body.SpeedZoom })
 }
 
 // registerMove declares one absolute move. The body property is named after
@@ -462,11 +485,11 @@ func registerMove[B any](
 	id, summary, description string,
 	value func(B) int,
 ) {
-	huma.Register[B, actionOutput](
+	huma.Register[bodyInput[B], actionOutput](
 		api,
 		operation(http.MethodPost, "/api/ptz/"+string(axis), id, summary, description, []string{tagPTZ}, bodyErrors()...),
-		func(ctx context.Context, input *B) (*actionOutput, error) {
-			return server.act(ctx, string(axis)+" "+strconv.Itoa(value(*input)), true)
+		func(ctx context.Context, input *bodyInput[B]) (*actionOutput, error) {
+			return server.act(ctx, string(axis)+" "+strconv.Itoa(value(input.Body)), true)
 		},
 	)
 }
@@ -478,7 +501,7 @@ func registerSpeed[B any](api huma.API, server *webServer, axis pixy.Axis, id st
 		return strconv.FormatFloat(value(body), 'f', -1, 64)
 	}
 
-	huma.Register[B, actionOutput](
+	huma.Register[bodyInput[B], actionOutput](
 		api,
 		operation(
 			http.MethodPost, "/api/speed/"+string(axis), id, "Set the "+string(axis)+" motor speed",
@@ -486,8 +509,8 @@ func registerSpeed[B any](api huma.API, server *webServer, axis pixy.Axis, id st
 				"The unit is not hardware-verified. 0 keeps the firmware default for the axis.",
 			[]string{tagPTZ}, bodyErrors()...,
 		),
-		func(ctx context.Context, input *B) (*actionOutput, error) {
-			return server.act(ctx, cmdSpeed+" "+string(axis)+" "+speed(*input), false)
+		func(ctx context.Context, input *bodyInput[B]) (*actionOutput, error) {
+			return server.act(ctx, cmdSpeed+" "+string(axis)+" "+speed(input.Body), false)
 		},
 	)
 }

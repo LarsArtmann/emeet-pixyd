@@ -94,34 +94,41 @@ type PresetList struct {
 	Limit   int      `json:"limit" doc:"Maximum number of presets the daemon stores."`
 }
 
-// panBody, tiltBody and zoomBody are the request bodies of the per-axis move
-// operations. The property is named after the axis (the shape the web panel
-// always posted), and the ranges are the hardware limits.
-type panBody struct {
+// MovePan, MoveTilt and MoveZoom are the request bodies of the per-axis
+// absolute moves. The property is named after the axis (the shape the web
+// panel always posted), and the ranges are the hardware limits.
+type MovePan struct {
 	Pan int `json:"pan" minimum:"-150" maximum:"150" doc:"Target pan position in degrees; 0 is centered."`
 }
 
-type tiltBody struct {
+type MoveTilt struct {
 	Tilt int `json:"tilt" minimum:"-90" maximum:"90" doc:"Target tilt position in degrees; positive tilts up, 0 is level."`
 }
 
-type zoomBody struct {
+type MoveZoom struct {
 	Zoom int `json:"zoom" minimum:"100" maximum:"150" doc:"Target zoom level in percent; 100 is the wide end."`
 }
 
-// panSpeedBody, tiltSpeedBody and zoomSpeedBody are the request bodies of the
-// per-axis motor-speed operations. The property is named after the slider
+// MotorSpeedPan, MotorSpeedTilt and MotorSpeedZoom are the request bodies of
+// the per-axis motor-speed writes. The property is named after the slider
 // signal the web panel posts (speedPan, speedTilt, speedZoom).
-type panSpeedBody struct {
+type MotorSpeedPan struct {
 	SpeedPan float64 `json:"speedPan" minimum:"0" maximum:"10000" doc:"Motor speed for the pan axis. The unit is not hardware-verified; 0 clears the preference."`
 }
 
-type tiltSpeedBody struct {
+type MotorSpeedTilt struct {
 	SpeedTilt float64 `json:"speedTilt" minimum:"0" maximum:"10000" doc:"Motor speed for the tilt axis. The unit is not hardware-verified; 0 clears the preference."`
 }
 
-type zoomSpeedBody struct {
+type MotorSpeedZoom struct {
 	SpeedZoom float64 `json:"speedZoom" minimum:"0" maximum:"10000" doc:"Motor speed for the zoom axis. The unit is not hardware-verified; 0 clears the preference."`
+}
+
+// bodyInput wraps a request body as an operation input. Huma maps an input
+// struct's fields to path, query and header parameters unless one of them is
+// named Body: that one is the request body.
+type bodyInput[B any] struct {
+	Body B
 }
 
 // Inputs of the operations addressed by path or query parameters.
