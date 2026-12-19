@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -290,7 +292,11 @@ func TestConfigValidate_ClassificationUnchangedByCompose(t *testing.T) {
 }
 
 func TestConfigFromEnv_DefaultsWhenUnset(t *testing.T) {
-	t.Parallel()
+	// Serial on purpose: the state directory also reads XDG_RUNTIME_DIR, which
+	// a CI runner sets while /run/emeet-pixyd is absent there, so the session
+	// fallback would replace the documented default unless the variable is
+	// emptied (t.Setenv is unavailable in a parallel test).
+	t.Setenv("XDG_RUNTIME_DIR", "")
 
 	cfg := ConfigFromEnv()
 	def := DefaultConfig()
@@ -298,6 +304,87 @@ func TestConfigFromEnv_DefaultsWhenUnset(t *testing.T) {
 	// Config carries a []int64 slice, so it is not comparable with ==.
 	if !reflect.DeepEqual(cfg, def) {
 		t.Errorf("ConfigFromEnv() with no env vars = %+v, want %+v", cfg, def)
+	}
+}
+
+// TestConfigFromEnv_StateDirResolution pins the order in which the state
+// directory is picked. The daemon and a CLI started from a plain shell must
+// agree on the socket path without either side exporting a variable: on the
+// NixOS module the provisioned /run/emeet-pixyd wins, on any other
+// distribution the session's runtime directory does (the packaged user unit
+// and the documented one point the daemon at the same place).
+func TestConfigFromEnv_StateDirResolution(t *testing.T) {
+	t.Parallel()
+
+	const session = "/run/user/1000"
+
+	tests := []struct {
+		name        string
+		env         map[string]string
+		provisioned bool
+		want        string
+	}{
+		{
+			name:        "an explicit variable wins over a provisioned system directory",
+			env:         map[string]string{"EMEET_PIXYD_STATE_DIR": "/custom", "XDG_RUNTIME_DIR": session},
+			provisioned: true,
+			want:        "/custom",
+		},
+		{
+			name:        "a provisioned system directory wins over the session one",
+			env:         map[string]string{"XDG_RUNTIME_DIR": session},
+			provisioned: true,
+			want:        DefaultStateDir,
+		},
+		{
+			name: "an unprovisioned host falls back to the session runtime directory",
+			env:  map[string]string{"XDG_RUNTIME_DIR": session},
+			want: session + "/emeet-pixyd",
+		},
+		{
+			name: "without a session the documented default stays",
+			env:  map[string]string{"XDG_RUNTIME_DIR": ""},
+			want: DefaultStateDir,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			getenv := func(key string) string { return tc.env[key] }
+			provisioned := func() bool { return tc.provisioned }
+
+			cfg := configFromEnv(getenv, provisioned)
+
+			if cfg.StateDir != tc.want {
+				t.Errorf("StateDir = %q, want %q (env %v, system directory provisioned: %v)",
+					cfg.StateDir, tc.want, tc.env, tc.provisioned)
+			}
+		})
+	}
+}
+
+func TestIsDir(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	file := filepath.Join(dir, "file")
+
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatalf("create %s: %v", file, err)
+	}
+
+	if !isDir(dir) {
+		t.Errorf("isDir(%q) = false, want true for a directory", dir)
+	}
+
+	if isDir(file) {
+		t.Errorf("isDir(%q) = true, want false for a regular file", file)
+	}
+
+	if missing := filepath.Join(dir, "missing"); isDir(missing) {
+		t.Errorf("isDir(%q) = true, want false for a path that does not exist", missing)
 	}
 }
 
