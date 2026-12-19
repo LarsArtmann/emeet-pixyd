@@ -1,0 +1,24 @@
+[Unit]
+Description=EMEET PIXY Webcam Auto-Activation Daemon
+After=pipewire.service graphical-session.target
+Wants=pipewire.service
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/emeet-pixyd
+Environment=EMEET_PIXYD_STATE_DIR=%t/emeet-pixyd
+Environment=EMEET_PIXYD_AUTO=full
+Environment=EMEET_PIXYD_DEFAULT_AUDIO=nc
+Environment=EMEET_PIXYD_WEB_ADDR=127.0.0.1:8090
+Restart=on-failure
+RestartSec=3
+WatchdogSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%t/emeet-pixyd
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
