@@ -100,10 +100,11 @@ func (d *Daemon) autoManage(ctx context.Context) {
 
 	d.mu.RLock()
 	videoDev := d.videoDev
+	hidrawDev := d.hidrawDev
 	autoMode := d.state.AutoMode
 	d.mu.RUnlock()
 
-	if videoDev == "" {
+	if videoDev == "" || hidrawDev == "" {
 		d.mu.Lock()
 		d.applyProbeResultLocked(d.deps.probeDevices(d.config.ExtraProductIDs))
 		videoDev = d.videoDev
