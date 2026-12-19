@@ -41,7 +41,7 @@ func TestControllableContract_StatusVideoWithoutHID(t *testing.T) {
 
 	body := getBody(t, resp)
 
-	var got statusResponse
+	var got Status
 
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatalf("decode /api/status: %v", err)

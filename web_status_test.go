@@ -10,10 +10,10 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-func decodeStatusResponse(t *testing.T, resp *http.Response) statusResponse {
+func decodeStatusResponse(t *testing.T, resp *http.Response) Status {
 	t.Helper()
 
-	var got statusResponse
+	var got Status
 
 	if err := json.Unmarshal([]byte(getBody(t, resp)), &got); err != nil {
 		t.Fatalf("decode /api/status: %v", err)
@@ -22,7 +22,7 @@ func decodeStatusResponse(t *testing.T, resp *http.Response) statusResponse {
 	return got
 }
 
-func getWebStatus(t *testing.T, url string) statusResponse {
+func getWebStatus(t *testing.T, url string) Status {
 	t.Helper()
 
 	resp := get(t, url)
