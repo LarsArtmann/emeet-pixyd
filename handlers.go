@@ -192,100 +192,6 @@ func (s *webServer) handleIndex(responseWriter http.ResponseWriter, request *htt
 	templ.Handler(page(status)).ServeHTTP(responseWriter, request) //nolint:contextcheck
 }
 
-func (s *webServer) handleHealth(responseWriter http.ResponseWriter, _ *http.Request) {
-	snap := s.daemon.snapshot()
-
-	status := http.StatusOK
-	if !snap.Online {
-		status = http.StatusServiceUnavailable
-	}
-
-	if err := writeJSON(responseWriter, status, healthResponse{
-		Status:   boolStr(snap.Online, "ok", "offline"),
-		Camera:   snap.Camera.CameraState(),
-		Version:  buildVersion,
-		Degraded: len(snap.DegradedReasons) > 0,
-		Reasons:  snap.DegradedReasons,
-	}); err != nil {
-		slog.Debug("health response write failed", "err", err)
-	}
-}
-
-type healthResponse struct {
-	Status   string           `json:"status"`
-	Camera   pixy.CameraState `json:"camera"`
-	Version  string           `json:"version"`
-	Degraded bool             `json:"degraded"`
-	Reasons  []string         `json:"reasons,omitempty"`
-}
-
-// statusResponse is the JSON contract served at GET /api/status for
-// status-bar and desktop-shell widgets (Quickshell / DankMaterialShell, or any
-// HTTP client). The field names are a stable public interface chosen by widget
-// authors — rename with care. Unlike /api/health it always answers 200 while
-// the daemon runs, even with the camera unplugged, so a widget can tell
-// "daemon down" (connection refused) apart from "camera offline" (`online`
-// false) without parsing error bodies.
-type statusResponse struct {
-	Camera       pixy.CameraState `json:"camera"`
-	Device       string           `json:"device"`
-	Model        string           `json:"model"`
-	Online       bool             `json:"online"`
-	Controllable bool             `json:"controllable"`
-	InCall       bool             `json:"inCall"`
-	Auto         pixy.AutoMode    `json:"auto"`
-	Audio        pixy.AudioMode   `json:"audio"`
-	Gesture      bool             `json:"gesture"`
-	Battery      string           `json:"battery,omitzero"`
-	// BatteryPercent and BatteryCharging are additive (2026-11-07): the
-	// machine-readable split of the legacy display string, so bar widgets can
-	// style charging state without parsing. Both omit at their zero value —
-	// absent means the device answered no battery query.
-	BatteryPercent  int      `json:"batteryPercent,omitzero"`
-	BatteryCharging bool     `json:"batteryCharging,omitzero"`
-	Version         string   `json:"version"`
-	Degraded        bool     `json:"degraded"`
-	Reasons         []string `json:"reasons,omitempty"`
-	// UnsupportedHint is additive and absent when nothing is recognized on
-	// the bus — widget consumers keep working unchanged (ADR 2026-09-28).
-	UnsupportedHint string `json:"unsupportedHint,omitempty"`
-	// Update is additive and absent while the daemon runs the newest
-	// release (or before the first check): the observed newer release
-	// (version + release-page URL) for widgets that want a badge.
-	Update *availableUpdate `json:"update,omitempty"`
-}
-
-// handleStatusJSON serves the widget-facing status contract. It reuses
-// getWebStatus so the payload carries the same state (and the TTL-cached
-// battery reading) the web panel and Waybar already show.
-func (s *webServer) handleStatusJSON(responseWriter http.ResponseWriter, request *http.Request) {
-	status := s.getWebStatus(request.Context())
-
-	resp := statusResponse{
-		Camera:          status.Camera,
-		Device:          status.Device,
-		Model:           status.Model,
-		Online:          status.Online,
-		Controllable:    status.Controllable,
-		InCall:          status.InCall,
-		Auto:            status.Auto,
-		Audio:           status.Audio,
-		Gesture:         status.Gesture,
-		Battery:         status.Battery,
-		BatteryPercent:  status.BatteryPercent,
-		BatteryCharging: status.BatteryCharging,
-		Version:         status.Version,
-		Degraded:        status.Degraded,
-		Reasons:         status.DegradedReasons,
-		UnsupportedHint: status.UnsupportedHint,
-		Update:          status.Update,
-	}
-
-	if err := writeJSON(responseWriter, http.StatusOK, resp); err != nil {
-		slog.Debug("status response write failed", "err", err)
-	}
-}
-
 // handleStatusPanel renders the panel as plain HTML for testing and direct access.
 // The DataStar UI receives panel updates via SSE patches from handleEvents and
 // action handlers.
@@ -572,49 +478,73 @@ func serveDatastarJS(responseWriter http.ResponseWriter, _ *http.Request) {
 }
 
 func newWebMux(server *webServer) *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /static/datastar.js", serveDatastarJS)
-	mux.Handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS))})
-	mux.HandleFunc("GET /{$}", server.handleIndex)
-	mux.HandleFunc("GET /panel", server.handleStatusPanel)
-	mux.HandleFunc("GET /ui/events", server.handleEvents)
-	mux.HandleFunc("GET /api/health", server.handleHealth)
-	mux.HandleFunc("GET /api/status", server.handleStatusJSON)
-	mux.HandleFunc("POST /ui/track", server.action(cmdTrack))
-	mux.HandleFunc("POST /ui/"+cmdIdle, server.action(cmdIdle))
-	mux.HandleFunc("POST /ui/privacy", server.action(cmdPrivacy))
-	mux.HandleFunc("POST /ui/toggle-privacy", server.action(cmdTogglePrivacy))
-	mux.HandleFunc("POST /ui/audio/{mode}", server.handleAudio)
-	mux.HandleFunc("POST /ui/gesture", server.action(cmdToggleGesture))
-	mux.HandleFunc("POST /ui/auto", server.action(cmdToggleAuto))
-	mux.HandleFunc("POST /ui/center", server.action(cmdCenter))
-	mux.HandleFunc("POST /ui/sync", server.action(cmdSync))
-	mux.HandleFunc("POST /ui/probe", server.action(cmdProbe))
-	mux.HandleFunc("POST /ui/preset/save/{name}", server.handlePresetSave)
-	mux.HandleFunc("POST /ui/preset/load/{name}", server.presetAction(presetLoad))
-	mux.HandleFunc("POST /ui/preset/delete/{name}", server.presetAction(presetDelete))
-	// push moves the physical camera — the UI gates it behind a browser confirm().
-	mux.HandleFunc("POST /ui/preset/push/{name}", server.presetAction(presetPush))
-	mux.HandleFunc("POST /ui/preset/pull", server.handlePresetPull)
-	mux.HandleFunc("POST /ui/ptz/{axis}", server.handlePTZ)
-	mux.HandleFunc("POST /ui/speed/{axis}", server.handleSpeed)
-	mux.HandleFunc("POST /ui/tracking/{variant}", server.handleTrackingVariant)
-	mux.HandleFunc("POST /ui/ptz/", func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "missing axis", http.StatusBadRequest)
-	})
-	mux.HandleFunc("GET /api/snapshot", server.handleSnapshot)
-	mux.HandleFunc("GET /api/stream", server.handleStream)
-	mux.Handle("GET /metrics", promhttp.Handler())
+	return buildWebRoutes(server).mux
+}
+
+// buildWebRoutes assembles the whole route table: the static files and pages,
+// the web panel's own DataStar transport under /ui, the media endpoints, the
+// JSON API with its OpenAPI document, and in debug mode pprof. Every route
+// registered directly goes through the table, so a test can compare the table
+// against the OpenAPI document.
+func buildWebRoutes(server *webServer) *webRoutes {
+	routes := &webRoutes{mux: http.NewServeMux()}
+
+	routes.handleFunc("GET /static/datastar.js", serveDatastarJS)
+	routes.handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS))})
+	routes.handleFunc("GET /{$}", server.handleIndex)
+	routes.handleFunc("GET /panel", server.handleStatusPanel)
+	routes.handleFunc("GET /ui/events", server.handleEvents)
+
+	registerUIActions(routes, server)
+
+	routes.handleFunc("GET /api/snapshot", server.handleSnapshot)
+	routes.handleFunc("GET /api/stream", server.handleStream)
+	routes.handle("GET /metrics", promhttp.Handler())
+
+	registerAPI(routes, server)
 
 	if server.daemon.config.Debug {
-		mux.HandleFunc("GET /debug/pprof/", pprof.Index)
-		mux.HandleFunc("GET /debug/pprof/cmdline", pprof.Cmdline)
-		mux.HandleFunc("GET /debug/pprof/profile", pprof.Profile)
-		mux.HandleFunc("GET /debug/pprof/symbol", pprof.Symbol)
-		mux.HandleFunc("GET /debug/pprof/trace", pprof.Trace)
+		registerDebugRoutes(routes)
 	}
 
-	return mux
+	return routes
+}
+
+// registerUIActions declares the web panel's own transport: DataStar action
+// endpoints that answer SSE panel patches, not JSON. They are the UI's
+// private interface; the public one is the JSON API under /api.
+func registerUIActions(routes *webRoutes, server *webServer) {
+	routes.handleFunc("POST /ui/track", server.action(cmdTrack))
+	routes.handleFunc("POST /ui/"+cmdIdle, server.action(cmdIdle))
+	routes.handleFunc("POST /ui/privacy", server.action(cmdPrivacy))
+	routes.handleFunc("POST /ui/toggle-privacy", server.action(cmdTogglePrivacy))
+	routes.handleFunc("POST /ui/audio/{mode}", server.handleAudio)
+	routes.handleFunc("POST /ui/gesture", server.action(cmdToggleGesture))
+	routes.handleFunc("POST /ui/auto", server.action(cmdToggleAuto))
+	routes.handleFunc("POST /ui/center", server.action(cmdCenter))
+	routes.handleFunc("POST /ui/sync", server.action(cmdSync))
+	routes.handleFunc("POST /ui/probe", server.action(cmdProbe))
+	routes.handleFunc("POST /ui/preset/save/{name}", server.handlePresetSave)
+	routes.handleFunc("POST /ui/preset/load/{name}", server.presetAction(presetLoad))
+	routes.handleFunc("POST /ui/preset/delete/{name}", server.presetAction(presetDelete))
+	// push moves the physical camera — the UI gates it behind a browser confirm().
+	routes.handleFunc("POST /ui/preset/push/{name}", server.presetAction(presetPush))
+	routes.handleFunc("POST /ui/preset/pull", server.handlePresetPull)
+	routes.handleFunc("POST /ui/ptz/{axis}", server.handlePTZ)
+	routes.handleFunc("POST /ui/ptz/", func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "missing axis", http.StatusBadRequest)
+	})
+	routes.handleFunc("POST /ui/speed/{axis}", server.handleSpeed)
+	routes.handleFunc("POST /ui/tracking/{variant}", server.handleTrackingVariant)
+}
+
+// registerDebugRoutes exposes pprof, debug mode only.
+func registerDebugRoutes(routes *webRoutes) {
+	routes.handleFunc("GET /debug/pprof/", pprof.Index)
+	routes.handleFunc("GET /debug/pprof/cmdline", pprof.Cmdline)
+	routes.handleFunc("GET /debug/pprof/profile", pprof.Profile)
+	routes.handleFunc("GET /debug/pprof/symbol", pprof.Symbol)
+	routes.handleFunc("GET /debug/pprof/trace", pprof.Trace)
 }
 
 // speedSignals mirrors the client-side speed slider signals
