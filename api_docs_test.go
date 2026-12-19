@@ -1,0 +1,312 @@
+//go:build linux
+
+package main
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// The committed OpenAPI document and the generated sections of the HTTP API
+// reference page. The generator test (api_generate_test.go) writes them; the
+// drift tests in openapi_test.go compare them with the document.
+const (
+	openAPIJSONFile     = "website/public/openapi.json"
+	openAPIYAMLFile     = "website/public/openapi.yaml"
+	apiReferenceFile    = "website/src/content/docs/reference/http-api.mdx"
+	apiEndpointsSection = "api-endpoints"
+	apiStatusSection    = "api-status"
+
+	// componentSchemaRefPrefix precedes a component schema's name in a $ref.
+	componentSchemaRefPrefix = "#/components/schemas/"
+)
+
+// documentedOperation is one operation of the document with its method.
+type documentedOperation struct {
+	method string
+	path   string
+	op     *huma.Operation
+}
+
+// documentedOperations lists every operation ordered the way the document
+// presents them: by tag, then by path, GET before POST. Operations without a
+// declared tag come last.
+func documentedOperations(doc *huma.OpenAPI) []documentedOperation {
+	all := make([]documentedOperation, 0, len(doc.Paths)*2)
+
+	for path, item := range doc.Paths {
+		if item == nil {
+			continue
+		}
+
+		for method, op := range map[string]*huma.Operation{
+			http.MethodGet:  item.Get,
+			http.MethodPost: item.Post,
+		} {
+			if op != nil {
+				all = append(all, documentedOperation{method: method, path: path, op: op})
+			}
+		}
+	}
+
+	slices.SortFunc(all, func(a, b documentedOperation) int {
+		if byTag := compareTagRank(doc, a.op, b.op); byTag != 0 {
+			return byTag
+		}
+
+		if byPath := strings.Compare(a.path, b.path); byPath != 0 {
+			return byPath
+		}
+
+		return strings.Compare(a.method, b.method)
+	})
+
+	return all
+}
+
+func compareTagRank(doc *huma.OpenAPI, a, b *huma.Operation) int {
+	return strings.Compare(tagRank(doc, a), tagRank(doc, b))
+}
+
+// tagRank places an operation after the ones of every earlier declared tag.
+func tagRank(doc *huma.OpenAPI, op *huma.Operation) string {
+	rank := fmt.Sprintf("%03d", len(doc.Tags))
+
+	for i, tag := range doc.Tags {
+		if tag != nil && slices.Contains(op.Tags, tag.Name) {
+			return fmt.Sprintf("%03d", i)
+		}
+	}
+
+	return rank
+}
+
+func operationTag(doc *huma.OpenAPI, op *huma.Operation) string {
+	for _, tag := range doc.Tags {
+		if tag != nil && slices.Contains(op.Tags, tag.Name) {
+			return tag.Name
+		}
+	}
+
+	return ""
+}
+
+// renderEndpointSection renders the generated operations section: one table
+// per tag, every operation with its method, path, ID, description and the
+// statuses it answers.
+func renderEndpointSection(doc *huma.OpenAPI) string {
+	var out strings.Builder
+
+	for _, tag := range doc.Tags {
+		if tag == nil {
+			continue
+		}
+
+		fmt.Fprintf(&out, "### %s\n\n%s\n\n", tag.Name, tag.Description)
+		out.WriteString("| Method | Path | Operation | Description | Answers |\n")
+		out.WriteString("| --- | --- | --- | --- | --- |\n")
+
+		for _, entry := range documentedOperations(doc) {
+			if operationTag(doc, entry.op) != tag.Name {
+				continue
+			}
+
+			fmt.Fprintf(&out, "| `%s` | `%s` | `%s` | %s | %s |\n",
+				entry.method, entry.path, entry.op.OperationID,
+				tableCell(entry.op.Summary+". "+entry.op.Description), answerStatuses(entry.op))
+		}
+
+		out.WriteString("\n")
+	}
+
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+// answerStatuses lists the statuses an operation documents, 2xx first.
+func answerStatuses(op *huma.Operation) string {
+	statuses := make([]string, 0, len(op.Responses))
+
+	for status := range op.Responses {
+		statuses = append(statuses, status)
+	}
+
+	slices.SortFunc(statuses, func(a, b string) int {
+		if success(a) != success(b) {
+			if success(a) {
+				return -1
+			}
+
+			return 1
+		}
+
+		return strings.Compare(a, b)
+	})
+
+	for i, status := range statuses {
+		statuses[i] = "`" + status + "`"
+	}
+
+	return strings.Join(statuses, ", ")
+}
+
+func success(status string) bool {
+	return strings.HasPrefix(status, "2")
+}
+
+// tableCell makes a document string safe inside a Markdown table cell.
+func tableCell(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "|", "\\|"), "\n", " ")
+}
+
+// documentJSON decodes the document as generic JSON, the way a client sees it.
+func documentJSON(t *testing.T, doc *huma.OpenAPI) map[string]any {
+	t.Helper()
+
+	encoded, err := marshalOpenAPI(doc)
+	if err != nil {
+		t.Fatalf("render the document: %v", err)
+	}
+
+	var document map[string]any
+
+	if err := json.Unmarshal(encoded, &document); err != nil {
+		t.Fatalf("decode the document: %v", err)
+	}
+
+	return document
+}
+
+// componentSchemas returns the document's component schemas by name.
+func componentSchemas(t *testing.T, document map[string]any) map[string]map[string]any {
+	t.Helper()
+
+	components, _ := document["components"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+
+	named := make(map[string]map[string]any, len(schemas))
+	for name, schema := range schemas {
+		object, _ := schema.(map[string]any)
+		named[name] = object
+	}
+
+	return named
+}
+
+// renderStatusSection renders the generated status fields section: the Status
+// object and its nested objects, in declaration order, as described by the
+// document.
+func renderStatusSection(schemas map[string]map[string]any) string {
+	var out strings.Builder
+
+	for _, part := range []struct {
+		name  string
+		typ   reflect.Type
+		title string
+		intro string
+	}{
+		{"Status", reflect.TypeOf(Status{}), "Status object", "The body of `GET /api/status` and the `status` member of every action."},
+		{"MotorSpeeds", reflect.TypeOf(MotorSpeeds{}), "`speeds`", "Present only once a speed was set."},
+		{"UpdateInfo", reflect.TypeOf(UpdateInfo{}), "`update`", "Present only while a newer release was found."},
+		{"PTZPosition", reflect.TypeOf(PTZPosition{}), "Position", "Pan and tilt in degrees, zoom in percent."},
+		{"Problem", reflect.TypeOf(Problem{}), "Problem", "The body of every error."},
+	} {
+		fmt.Fprintf(&out, "### %s\n\n%s\n\n", part.title, part.intro)
+		out.WriteString(renderSchemaTable(schemas[part.name], part.typ))
+		out.WriteString("\n\n")
+	}
+
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+// renderSchemaTable renders a component schema as a field table, one row per
+// property in the order the Go type declares it.
+func renderSchemaTable(schema map[string]any, typ reflect.Type) string {
+	properties, _ := schema["properties"].(map[string]any)
+	required, _ := schema["required"].([]any)
+
+	var out strings.Builder
+
+	out.WriteString("| Field | Type | Presence | Description |\n")
+	out.WriteString("| --- | --- | --- | --- |\n")
+
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+
+		name := strings.Split(field.Tag.Get("json"), ",")[0]
+		if name == "-" || name == "" {
+			continue
+		}
+
+		property, _ := properties[name].(map[string]any)
+
+		fmt.Fprintf(&out, "| `%s` | %s | %s | %s |\n", name, propertyType(property), presence(required, name),
+			tableCell(schemaText(property, "description")))
+	}
+
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+func presence(required []any, name string) string {
+	for _, entry := range required {
+		if entry == name {
+			return "always"
+		}
+	}
+
+	return "optional"
+}
+
+func schemaText(schema map[string]any, key string) string {
+	text, _ := schema[key].(string)
+
+	return text
+}
+
+// propertyType describes a JSON Schema property for the field table.
+func propertyType(property map[string]any) string {
+	if property == nil {
+		return "?"
+	}
+
+	if ref, ok := property["$ref"].(string); ok {
+		return "object `" + strings.TrimPrefix(ref, componentSchemaRefPrefix) + "`"
+	}
+
+	kind, _ := property["type"].(string)
+
+	if kind == "array" {
+		items, _ := property["items"].(map[string]any)
+		itemKind, _ := items["type"].(string)
+
+		return kind + " of " + itemKind
+	}
+
+	if values, ok := property["enum"].([]any); ok {
+		return kind + ": " + quotedList(values)
+	}
+
+	minimum, hasMin := property["minimum"].(float64)
+	maximum, hasMax := property["maximum"].(float64)
+	if hasMin && hasMax {
+		return fmt.Sprintf("%s, %v to %v", kind, minimum, maximum)
+	}
+
+	return kind
+}
+
+func quotedList(values []any) string {
+	quoted := make([]string, 0, len(values))
+
+	for _, value := range values {
+		quoted = append(quoted, "`"+fmt.Sprint(value)+"`")
+	}
+
+	return strings.Join(quoted, ", ")
+}
