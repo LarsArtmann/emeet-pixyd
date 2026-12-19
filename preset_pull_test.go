@@ -674,7 +674,7 @@ func TestWebPresetPullEndpoint(t *testing.T) {
 
 	server := newTestWebServer(t, d)
 
-	resp := post(t, server.URL+"/api/preset/pull", "", nil)
+	resp := post(t, server.URL+"/ui/preset/pull", "", nil)
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusOK)
@@ -698,7 +698,7 @@ func TestWebPresetPull_RendersHeaderButton(t *testing.T) {
 
 	assertContainsAll(t, body, []string{
 		"preset-pull-btn",
-		`@post('/api/preset/pull')`,
+		`@post('/ui/preset/pull')`,
 		`aria-label="Pull presets from camera hardware slots"`,
 	})
 }

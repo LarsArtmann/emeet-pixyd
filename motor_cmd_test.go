@@ -180,7 +180,7 @@ func TestWebSpeedEndpoint(t *testing.T) {
 	request, err := http.NewRequestWithContext(
 		t.Context(),
 		http.MethodPost,
-		server.URL+"/api/speed/pan",
+		server.URL+"/ui/speed/pan",
 		strings.NewReader(`{"speedPan": 33.5}`),
 	)
 	if err != nil {
@@ -218,7 +218,7 @@ func TestWebSpeedEndpoint_BrowserSignalBody(t *testing.T) {
 	body := `{"loading":false,"pan":0,"tilt":0,"zoom":100,` +
 		`"speedPan":42,"speedTilt":0,"speedZoom":0,"presetName":"Desk"}`
 
-	resp := post(t, server.URL+"/api/speed/pan", "application/json", strings.NewReader(body))
+	resp := post(t, server.URL+"/ui/speed/pan", "application/json", strings.NewReader(body))
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusOK)
@@ -234,7 +234,7 @@ func TestWebSpeedEndpoint_InvalidAxis(t *testing.T) {
 	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
-	resp := post(t, server.URL+"/api/speed/head", "application/json", strings.NewReader(`{}`))
+	resp := post(t, server.URL+"/ui/speed/head", "application/json", strings.NewReader(`{}`))
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusBadRequest)
@@ -304,7 +304,7 @@ func TestWebTrackingVariantEndpoint(t *testing.T) {
 	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
-	resp := post(t, server.URL+"/api/tracking/fullbody", "", nil)
+	resp := post(t, server.URL+"/ui/tracking/fullbody", "", nil)
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusOK)

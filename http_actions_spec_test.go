@@ -51,9 +51,9 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				status := specStatusJSON(server)
 				Expect(status.Camera).To(Equal(want))
 			},
-			Entry("activating tracking", "/api/track", pixy.StateTracking, toastTrackingEnabled),
-			Entry("going idle", "/api/idle", pixy.StateIdle, toastCameraIdle),
-			Entry("covering the lens", "/api/privacy", pixy.StatePrivacy, toastPrivacyOn),
+			Entry("activating tracking", "/ui/track", pixy.StateTracking, toastTrackingEnabled),
+			Entry("going idle", "/ui/idle", pixy.StateIdle, toastCameraIdle),
+			Entry("covering the lens", "/ui/privacy", pixy.StatePrivacy, toastPrivacyOn),
 		)
 
 		It("flips the privacy toggle from tracking to privacy", func() {
@@ -61,7 +61,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/toggle-privacy", "")
+			patch := specPost(server, "/ui/toggle-privacy", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("mode-privacy active"))
@@ -77,7 +77,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredPrivacy, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/toggle-privacy", "")
+			patch := specPost(server, "/ui/toggle-privacy", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("mode-track active"))
@@ -92,14 +92,14 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			covered := specPost(server, "/api/privacy", "")
+			covered := specPost(server, "/ui/privacy", "")
 			Expect(covered.Status).To(Equal(http.StatusOK))
 			Expect(covered.Body).To(ContainSubstring(`id="preview"`))
 			Expect(covered.Body).To(ContainSubstring("Privacy mode: lens covered"))
 			Expect(covered.Body).NotTo(ContainSubstring(`id="preview-img"`))
 			Expect(covered.Body).NotTo(ContainSubstring(`id="snapshot-btn"`))
 
-			live := specPost(server, "/api/track", "")
+			live := specPost(server, "/ui/track", "")
 			Expect(live.Status).To(Equal(http.StatusOK))
 			Expect(live.Body).To(ContainSubstring(`<img src="/api/stream" id="preview-img"`))
 			Expect(live.Body).NotTo(ContainSubstring("Privacy mode: lens covered"))
@@ -110,14 +110,14 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			enabled := specPost(server, "/api/gesture", "")
+			enabled := specPost(server, "/ui/gesture", "")
 			Expect(enabled.Status).To(Equal(http.StatusOK))
 			Expect(enabled.Body).To(ContainSubstring(toastGestureToggled))
 
 			status := specStatusJSON(server)
 			Expect(status.Gesture).To(BeTrue())
 
-			disabled := specPost(server, "/api/gesture", "")
+			disabled := specPost(server, "/ui/gesture", "")
 			Expect(disabled.Status).To(Equal(http.StatusOK))
 
 			status = specStatusJSON(server)
@@ -129,14 +129,14 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			off := specPost(server, "/api/auto", "")
+			off := specPost(server, "/ui/auto", "")
 			Expect(off.Status).To(Equal(http.StatusOK))
 			Expect(off.Body).To(ContainSubstring(toastAutoToggled))
 
 			status := specStatusJSON(server)
 			Expect(status.Auto).To(Equal(pixy.AutoOff))
 
-			on := specPost(server, "/api/auto", "")
+			on := specPost(server, "/ui/auto", "")
 			Expect(on.Status).To(Equal(http.StatusOK))
 
 			status = specStatusJSON(server)
@@ -151,7 +151,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 				server := specWebServer(daemon)
 
-				patch := specPost(server, "/api/audio/"+mode, "")
+				patch := specPost(server, "/ui/audio/"+mode, "")
 
 				Expect(patch.Status).To(Equal(http.StatusOK))
 				Expect(patch.Body).To(ContainSubstring("Audio: " + string(want)))
@@ -169,7 +169,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/audio/blorp", "")
+			patch := specPost(server, "/ui/audio/blorp", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("error-banner"))
@@ -186,7 +186,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/ptz/pan", `{"pan":120}`)
+			patch := specPost(server, "/ui/ptz/pan", `{"pan":120}`)
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("datastar-patch-signals"))
@@ -199,7 +199,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator, withCaptureV4L2(&calls))
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/ptz/pan", `{"pan":999}`)
+			patch := specPost(server, "/ui/ptz/pan", `{"pan":999}`)
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			// V4L2 stores degrees as 3600 control units per degree.
@@ -221,8 +221,8 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				Expect(response.Status).To(Equal(http.StatusBadRequest))
 				Expect(response.Body).To(ContainSubstring(message))
 			},
-			Entry("an unknown axis", "/api/ptz/wheel", "{}", "invalid axis"),
-			Entry("a non-JSON body", "/api/ptz/pan", "not-json", "invalid signals"),
+			Entry("an unknown axis", "/ui/ptz/wheel", "{}", "invalid axis"),
+			Entry("a non-JSON body", "/ui/ptz/pan", "not-json", "invalid signals"),
 		)
 	})
 
@@ -233,7 +233,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 				server := specWebServer(daemon)
 
-				patch := specPost(server, "/api/speed/"+axis, `{"`+signal+`":7}`)
+				patch := specPost(server, "/ui/speed/"+axis, `{"`+signal+`":7}`)
 
 				Expect(patch.Status).To(Equal(http.StatusOK))
 				Expect(patch.Body).To(ContainSubstring(toastSpeedChanged))
@@ -251,7 +251,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			response := specPost(server, "/api/speed/pan", `{"speedPan":"fast"}`)
+			response := specPost(server, "/ui/speed/pan", `{"speedPan":"fast"}`)
 
 			Expect(response.Status).To(Equal(http.StatusBadRequest))
 			Expect(response.Body).To(ContainSubstring("invalid signals"))
@@ -265,14 +265,14 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, simulator)
 				server := specWebServer(daemon)
 
-				patch := specPost(server, "/api/tracking/"+variant, "")
+				patch := specPost(server, "/ui/tracking/"+variant, "")
 
 				Expect(patch.Status).To(Equal(http.StatusOK))
 				Expect(patch.Body).To(ContainSubstring("datastar-patch-elements"))
 
 				panel := specGet(server, "/panel")
 
-				marker := `class="segment active" data-on:click="@post(&#39;/api/tracking/` + variant + `&#39;)"`
+				marker := `class="segment active" data-on:click="@post(&#39;/ui/tracking/` + variant + `&#39;)"`
 				Expect(panel.Body).To(ContainSubstring(marker))
 			},
 			Entry("none", "none"),
@@ -286,7 +286,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredTracking, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/tracking/sideways", "")
+			patch := specPost(server, "/ui/tracking/sideways", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("error-banner"))
@@ -306,7 +306,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 
 			daemon.ptzCache.Set(pixy.PTZValues{Pan: specPan, Tilt: specTilt, Zoom: specZoom}, ptzCacheTTL)
 
-			patch := specPost(server, "/api/tracking/face", "")
+			patch := specPost(server, "/ui/tracking/face", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("datastar-patch-elements"))
@@ -322,14 +322,14 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			saved := specPost(server, "/api/preset/save/desk", "")
+			saved := specPost(server, "/ui/preset/save/desk", "")
 			Expect(saved.Status).To(Equal(http.StatusOK))
 
 			panel := specGet(server, "/panel")
-			Expect(panel.Body).To(ContainSubstring("/api/preset/load/desk"))
+			Expect(panel.Body).To(ContainSubstring("/ui/preset/load/desk"))
 
-			next := specPost(server, "/api/audio/nc", "")
-			Expect(next.Body).To(ContainSubstring("/api/preset/load/desk"))
+			next := specPost(server, "/ui/audio/nc", "")
+			Expect(next.Body).To(ContainSubstring("/ui/preset/load/desk"))
 		})
 
 		DescribeTable("rejects an ill-formed name with the validation status and stores nothing",
@@ -338,7 +338,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 				server := specWebServer(daemon)
 
-				response := specPost(server, "/api/preset/save/"+url.PathEscape(name), "")
+				response := specPost(server, "/ui/preset/save/"+url.PathEscape(name), "")
 
 				validation := pixy.ValidatePresetName(name)
 				Expect(validation).NotTo(Succeed())
@@ -359,13 +359,13 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			server := specWebServer(daemon)
 
 			for i := range pixy.MaxPresets {
-				response := specPost(server, "/api/preset/save/spot-"+fmt.Sprintf("%02d", i), "")
+				response := specPost(server, "/ui/preset/save/spot-"+fmt.Sprintf("%02d", i), "")
 
 				Expect(response.Status).To(Equal(http.StatusOK))
 				Expect(response.Body).NotTo(ContainSubstring("error-banner"))
 			}
 
-			overflow := specPost(server, "/api/preset/save/overflow", "")
+			overflow := specPost(server, "/ui/preset/save/overflow", "")
 
 			Expect(overflow.Status).To(Equal(http.StatusOK))
 			Expect(overflow.Body).To(ContainSubstring("error-banner"))
@@ -382,10 +382,10 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			saved := specPost(server, "/api/preset/save/desk", "")
+			saved := specPost(server, "/ui/preset/save/desk", "")
 			Expect(saved.Status).To(Equal(http.StatusOK))
 
-			loaded := specPost(server, "/api/preset/load/desk", "")
+			loaded := specPost(server, "/ui/preset/load/desk", "")
 
 			Expect(loaded.Status).To(Equal(http.StatusOK))
 			Expect(loaded.Body).To(ContainSubstring("datastar-patch-elements"))
@@ -397,10 +397,10 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			saved := specPost(server, "/api/preset/save/desk", "")
+			saved := specPost(server, "/ui/preset/save/desk", "")
 			Expect(saved.Status).To(Equal(http.StatusOK))
 
-			deleted := specPost(server, "/api/preset/delete/desk", "")
+			deleted := specPost(server, "/ui/preset/delete/desk", "")
 			Expect(deleted.Status).To(Equal(http.StatusOK))
 
 			panel := specGet(server, "/panel")
@@ -412,7 +412,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/preset/delete/ghost", "")
+			patch := specPost(server, "/ui/preset/delete/ghost", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("error-banner"))
@@ -424,7 +424,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulator)
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/preset/pull", "")
+			patch := specPost(server, "/ui/preset/pull", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("datastar-patch-elements"))
@@ -454,17 +454,17 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 				status := specStatusJSON(server)
 				Expect(status.Camera).To(Equal(pixy.StateIdle))
 			},
-			Entry("tracking", "/api/track", toastTrackingEnabled),
-			Entry("idle", "/api/idle", toastCameraIdle),
-			Entry("privacy", "/api/privacy", toastPrivacyOn),
-			Entry("toggle privacy", "/api/toggle-privacy", ""),
+			Entry("tracking", "/ui/track", toastTrackingEnabled),
+			Entry("idle", "/ui/idle", toastCameraIdle),
+			Entry("privacy", "/ui/privacy", toastPrivacyOn),
+			Entry("toggle privacy", "/ui/toggle-privacy", ""),
 		)
 
 		It("answers a preset save with the device-not-found error banner", func() {
 			daemon := newSpecDaemon(pixy.DesiredIdle, "", "")
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/preset/save/desk", "")
+			patch := specPost(server, "/ui/preset/save/desk", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("error-banner"))
@@ -481,7 +481,7 @@ var _ = Describe("Action endpoints driven by the web UI", func() {
 			})
 			server := specWebServer(daemon)
 
-			patch := specPost(server, "/api/preset/push/desk", "")
+			patch := specPost(server, "/ui/preset/push/desk", "")
 
 			Expect(patch.Status).To(Equal(http.StatusOK))
 			Expect(patch.Body).To(ContainSubstring("error-banner"))

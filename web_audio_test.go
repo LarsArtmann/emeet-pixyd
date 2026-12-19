@@ -20,7 +20,7 @@ func TestWeb_AudioWithValidModes(t *testing.T) {
 
 			server := newTestWebServer(t, daemon)
 
-			resp := post(t, server.URL+"/api/audio/"+mode, "application/json", strings.NewReader("{}"))
+			resp := post(t, server.URL+"/ui/audio/"+mode, "application/json", strings.NewReader("{}"))
 
 			defer resp.Body.Close()
 
@@ -34,7 +34,7 @@ func TestWeb_AudioInvalidMode(t *testing.T) {
 	daemon := newIntegrationDaemon(t)
 	server := newTestWebServer(t, daemon)
 
-	resp := post(t, server.URL+"/api/audio/blorp", "application/json", strings.NewReader("{}"))
+	resp := post(t, server.URL+"/ui/audio/blorp", "application/json", strings.NewReader("{}"))
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusOK)
@@ -49,9 +49,9 @@ func TestWeb_PTZEndpoint(t *testing.T) {
 		body   string
 		status int
 	}{
-		{"/api/ptz/", "", http.StatusBadRequest},
-		{"/api/ptz/pan", "", http.StatusBadRequest},
-		{"/api/ptz/pan", `{"pan":10}`, http.StatusOK},
+		{"/ui/ptz/", "", http.StatusBadRequest},
+		{"/ui/ptz/pan", "", http.StatusBadRequest},
+		{"/ui/ptz/pan", `{"pan":10}`, http.StatusOK},
 	}
 	for _, tc := range tests {
 		t.Run(tc.path, func(t *testing.T) {
@@ -70,25 +70,25 @@ func TestWeb_POSTEndpointsRejectGET(t *testing.T) {
 	t.Parallel()
 	_, server := newOfflineWebServer(t)
 	endpoints := []string{
-		"/api/track",
+		"/ui/track",
 
-		"/api/idle",
+		"/ui/idle",
 
-		"/api/privacy",
+		"/ui/privacy",
 
-		"/api/toggle-privacy",
+		"/ui/toggle-privacy",
 
-		"/api/audio/nc",
+		"/ui/audio/nc",
 
-		"/api/gesture",
+		"/ui/gesture",
 
-		"/api/auto",
+		"/ui/auto",
 
-		"/api/center",
+		"/ui/center",
 
-		"/api/sync",
+		"/ui/sync",
 
-		"/api/probe",
+		"/ui/probe",
 	}
 	assertEndpointsReturnNonOK(t, server.URL, "GET", endpoints)
 }

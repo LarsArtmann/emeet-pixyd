@@ -62,7 +62,7 @@ func TestWeb_AutoToggleOff(t *testing.T) {
 	t.Parallel()
 	daemon, server := newOfflineWebServer(t)
 
-	postOK(t, server.URL+"/api/auto")
+	postOK(t, server.URL+"/ui/auto")
 
 	if isAuto := readAutoMode(daemon); !isAuto.IsOff() {
 		t.Errorf("expected auto=off after toggle, got %q", isAuto)
@@ -75,7 +75,7 @@ func TestWeb_AutoToggleOn(t *testing.T) {
 	daemon.state.AutoMode = pixy.AutoOff
 	server := newTestWebServer(t, daemon)
 
-	postOK(t, server.URL+"/api/auto")
+	postOK(t, server.URL+"/ui/auto")
 
 	if isAuto := readAutoMode(daemon); isAuto.IsOff() {
 		t.Errorf("expected auto!=off after toggle, got %q", isAuto)
@@ -86,13 +86,13 @@ func TestWeb_AutoToggleRoundTrip(t *testing.T) {
 	t.Parallel()
 	daemon, server := newOfflineWebServer(t)
 
-	postOK(t, server.URL+"/api/auto")
+	postOK(t, server.URL+"/ui/auto")
 
 	if !readAutoMode(daemon).IsOff() {
 		t.Fatal("first toggle should turn auto off")
 	}
 
-	postOK(t, server.URL+"/api/auto")
+	postOK(t, server.URL+"/ui/auto")
 
 	if readAutoMode(daemon).IsOff() {
 		t.Fatal("second toggle should turn auto back on")
@@ -101,47 +101,47 @@ func TestWeb_AutoToggleRoundTrip(t *testing.T) {
 
 func TestWeb_GestureToggleEndpoint(t *testing.T) {
 	t.Parallel()
-	testWebEndpointReturnsOK(t, "/api/gesture")
+	testWebEndpointReturnsOK(t, "/ui/gesture")
 }
 
 func TestWeb_GestureToggleReturnsPanel(t *testing.T) {
 	t.Parallel()
 	_, server := newOfflineWebServer(t)
 
-	body := postOK(t, server.URL+"/api/gesture")
+	body := postOK(t, server.URL+"/ui/gesture")
 	assertContains(t, body, "status-panel", "gesture response is panel fragment")
 }
 
 func TestWeb_TrackEndpointNoDevice(t *testing.T) {
 	t.Parallel()
-	testWebEndpointReturnsOK(t, "/api/track")
+	testWebEndpointReturnsOK(t, "/ui/track")
 }
 
 func TestWeb_IdleEndpointNoDevice(t *testing.T) {
 	t.Parallel()
-	testWebEndpointReturnsOK(t, "/api/idle")
+	testWebEndpointReturnsOK(t, "/ui/idle")
 }
 
 func TestWeb_PrivacyEndpointNoDevice(t *testing.T) {
 	t.Parallel()
-	testWebEndpointReturnsOK(t, "/api/privacy")
+	testWebEndpointReturnsOK(t, "/ui/privacy")
 }
 
 func TestWeb_TogglePrivacyEndpointNoDevice(t *testing.T) {
 	t.Parallel()
-	testWebEndpointReturnsOK(t, "/api/toggle-privacy")
+	testWebEndpointReturnsOK(t, "/ui/toggle-privacy")
 }
 
 func TestWeb_CenterEndpointNoDevice(t *testing.T) {
 	t.Parallel()
-	testWebEndpointReturnsOK(t, "/api/center")
+	testWebEndpointReturnsOK(t, "/ui/center")
 }
 
 func TestWeb_ProbeEndpoint(t *testing.T) {
 	t.Parallel()
 	_, server := newOfflineWebServer(t)
 
-	body := postOK(t, server.URL+"/api/probe")
+	body := postOK(t, server.URL+"/ui/probe")
 	assertContains(t, body, "status-panel", "probe returns panel")
 }
 
@@ -152,15 +152,15 @@ func TestWeb_IndexContainsCameraButtons(t *testing.T) {
 	html := getPage(t, server.URL+"/", http.StatusOK)
 
 	for _, endpoint := range []string{
-		`/api/track`,
-		`/api/idle`,
-		`/api/privacy`,
-		`/api/audio/nc`,
-		`/api/gesture`,
-		`/api/auto`,
-		`/api/center`,
-		`/api/sync`,
-		`/api/probe`,
+		`/ui/track`,
+		`/ui/idle`,
+		`/ui/privacy`,
+		`/ui/audio/nc`,
+		`/ui/gesture`,
+		`/ui/auto`,
+		`/ui/center`,
+		`/ui/sync`,
+		`/ui/probe`,
 	} {
 		if !strings.Contains(html, endpoint) {
 			t.Errorf("index HTML missing endpoint %q", endpoint)
@@ -208,7 +208,7 @@ func TestWeb_PanelShowsPresetsWhenOnline(t *testing.T) {
 	assertPages(t, server.URL, []pageExpectation{{
 		name: "panel lists presets", path: "/panel", status: http.StatusOK,
 		contains: []string{
-			"preset-section", "preset-chip", "/api/preset/load/home", "/api/preset/delete/wide",
+			"preset-section", "preset-chip", "/ui/preset/load/home", "/ui/preset/delete/wide",
 			"preset-name-input", "3/16",
 		},
 	}})
@@ -222,7 +222,7 @@ func TestWeb_PresetSaveRejectsInvalidName(t *testing.T) {
 
 	longName := strings.Repeat("a", pixy.MaxPresetNameLength+1)
 
-	resp := post(t, srv.URL+"/api/preset/save/"+longName, "application/json", nil)
+	resp := post(t, srv.URL+"/ui/preset/save/"+longName, "application/json", nil)
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusBadRequest)
@@ -242,7 +242,7 @@ func TestWeb_PresetActionRejectsInvalidName(t *testing.T) {
 
 	for verb := range verbs {
 		for _, name := range badNames {
-			resp := post(t, srv.URL+"/api/preset/"+verb+"/"+name, "application/json", nil)
+			resp := post(t, srv.URL+"/ui/preset/"+verb+"/"+name, "application/json", nil)
 			assertStatusCode(t, resp, http.StatusBadRequest)
 			resp.Body.Close()
 		}
@@ -264,7 +264,7 @@ func TestWeb_PresetActionAcceptsValidName(t *testing.T) {
 	srv := newTestWebServer(t, d)
 
 	for _, verb := range []string{"load", "delete", "push"} {
-		resp := post(t, srv.URL+"/api/preset/"+verb+"/testpreset", "application/json", strings.NewReader("{}"))
+		resp := post(t, srv.URL+"/ui/preset/"+verb+"/testpreset", "application/json", strings.NewReader("{}"))
 		assertStatusCode(t, resp, http.StatusOK)
 		resp.Body.Close()
 	}
@@ -285,7 +285,7 @@ func TestWeb_PresetSaveLoadDelete(t *testing.T) {
 	srv := newTestWebServer(t, d)
 
 	// Save
-	resp := post(t, srv.URL+"/api/preset/save/testpreset", "application/json", strings.NewReader("{}"))
+	resp := post(t, srv.URL+"/ui/preset/save/testpreset", "application/json", strings.NewReader("{}"))
 	resp.Body.Close()
 	assertStatusCode(t, resp, http.StatusOK)
 
@@ -294,16 +294,16 @@ func TestWeb_PresetSaveLoadDelete(t *testing.T) {
 	d.mu.RUnlock()
 
 	if !exists {
-		t.Fatal("preset not saved in daemon state after POST /api/preset/save")
+		t.Fatal("preset not saved in daemon state after POST /ui/preset/save")
 	}
 
 	// Load
-	resp = post(t, srv.URL+"/api/preset/load/testpreset", "application/json", strings.NewReader("{}"))
+	resp = post(t, srv.URL+"/ui/preset/load/testpreset", "application/json", strings.NewReader("{}"))
 	resp.Body.Close()
 	assertStatusCode(t, resp, http.StatusOK)
 
 	// Delete
-	resp = post(t, srv.URL+"/api/preset/delete/testpreset", "application/json", strings.NewReader("{}"))
+	resp = post(t, srv.URL+"/ui/preset/delete/testpreset", "application/json", strings.NewReader("{}"))
 	resp.Body.Close()
 	assertStatusCode(t, resp, http.StatusOK)
 
@@ -312,6 +312,6 @@ func TestWeb_PresetSaveLoadDelete(t *testing.T) {
 	d.mu.RUnlock()
 
 	if exists {
-		t.Error("preset should be deleted from daemon state after POST /api/preset/delete")
+		t.Error("preset should be deleted from daemon state after POST /ui/preset/delete")
 	}
 }

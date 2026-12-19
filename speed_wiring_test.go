@@ -259,7 +259,7 @@ func TestTrackingVariant_PersistedAcrossRestart(t *testing.T) {
 	server := newTestWebServer(t, second)
 
 	body := getPanelBody(t, server)
-	if !strings.Contains(body, "/api/tracking/fullbody") {
+	if !strings.Contains(body, "/ui/tracking/fullbody") {
 		t.Error("panel does not render the fullbody variant segment")
 	}
 }
@@ -275,7 +275,7 @@ func TestWebPresetPushEndpoint(t *testing.T) {
 
 	server := newTestWebServer(t, d)
 
-	resp := post(t, server.URL+"/api/preset/push/home", "", nil)
+	resp := post(t, server.URL+"/ui/preset/push/home", "", nil)
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusOK)
@@ -301,7 +301,7 @@ func TestWebPresetChip_RendersConfirmedPush(t *testing.T) {
 
 	assertContainsAll(t, body, []string{
 		"preset-chip-push",
-		"/api/preset/push/desk",
+		"/ui/preset/push/desk",
 		"confirm(",
 		"The camera will physically move",
 		`aria-label="Push preset desk to camera hardware slot"`,

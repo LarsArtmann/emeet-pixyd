@@ -27,14 +27,14 @@ func TestDatastarTest_PanelPatchTargetsStatusPanel(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/ui/events", nil)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
 
 	resp, err := server.Client().Do(req)
 	if err != nil {
-		t.Fatalf("GET /api/events: %v", err)
+		t.Fatalf("GET /ui/events: %v", err)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
@@ -80,7 +80,7 @@ func TestDatastarTest_SignalPatch(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	resp := doSSE(t, ctx, server, http.MethodPost, "/api/ptz/pan", strings.NewReader(`{"pan":50}`))
+	resp := doSSE(t, ctx, server, http.MethodPost, "/ui/ptz/pan", strings.NewReader(`{"pan":50}`))
 
 	defer func() { _ = resp.Body.Close() }()
 
@@ -123,7 +123,7 @@ func TestDatastarTest_ToastScript(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	events := collectPostEvents(t, ctx, server, "/api/sync")
+	events := collectPostEvents(t, ctx, server, "/ui/sync")
 	if len(events) < 2 {
 		t.Fatalf("events = %d, want panel patch + script; got %s", len(events), datastartest.EventsString(events))
 	}

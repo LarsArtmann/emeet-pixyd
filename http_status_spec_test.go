@@ -63,7 +63,7 @@ func specEventStream(server *httptest.Server) (*http.Response, <-chan string) {
 	DeferCleanup(cancelStream)
 
 	request, requestErr := http.NewRequestWithContext(
-		streamCtx, http.MethodGet, server.URL+"/api/events", nil,
+		streamCtx, http.MethodGet, server.URL+"/ui/events", nil,
 	)
 	Expect(requestErr).NotTo(HaveOccurred())
 
@@ -333,7 +333,7 @@ var _ = Describe("Status, health and static endpoints", func() {
 			daemon := newSpecDaemon(pixy.DesiredPrivacy, "", "")
 			server := specWebServer(daemon)
 
-			response := specGet(server, "/api/track")
+			response := specGet(server, "/ui/track")
 			Expect(response.Status).To(Equal(http.StatusMethodNotAllowed))
 			Expect(response.Header.Get("Allow")).To(ContainSubstring(http.MethodPost))
 		})
@@ -342,7 +342,7 @@ var _ = Describe("Status, health and static endpoints", func() {
 			daemon := newSpecDaemon(pixy.DesiredPrivacy, "", "")
 			server := specWebServer(daemon)
 
-			response := specPost(server, "/api/ptz/", "{}")
+			response := specPost(server, "/ui/ptz/", "{}")
 			Expect(response.Status).To(Equal(http.StatusBadRequest))
 			Expect(response.Body).To(ContainSubstring("missing axis"))
 		})

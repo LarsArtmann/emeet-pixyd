@@ -112,7 +112,7 @@ var _ = Describe("Web control panel", func() {
 		It("boots the live-update stream over server-sent events", func() {
 			html := renderPage(onlineStatus())
 
-			Expect(html).To(ContainSubstring(`data-init="@get('/api/events', {openWhenHidden: true})"`))
+			Expect(html).To(ContainSubstring(`data-init="@get('/ui/events', {openWhenHidden: true})"`))
 		})
 
 		It("loads the versioned DataStar client, app script and stylesheet", func() {
@@ -338,9 +338,9 @@ var _ = Describe("Web control panel", func() {
 			html := renderPanel(onlineStatus())
 
 			Expect(strings.Count(html, `class="mode-card`)).To(Equal(modeCardTotal))
-			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/track&#39;)"`))
-			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/idle&#39;)"`))
-			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/privacy&#39;)"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/ui/track&#39;)"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/ui/idle&#39;)"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/ui/privacy&#39;)"`))
 		})
 
 		DescribeTable("activates exactly the card matching the camera mode",
@@ -428,17 +428,17 @@ var _ = Describe("Web control panel", func() {
 
 				Expect(html).To(ContainSubstring(want))
 			},
-			Entry("none", pixy.TrackNone, `class="segment active" data-on:click="@post(&#39;/api/tracking/none&#39;)"`),
-			Entry("face", pixy.TrackFace, `class="segment active" data-on:click="@post(&#39;/api/tracking/face&#39;)"`),
+			Entry("none", pixy.TrackNone, `class="segment active" data-on:click="@post(&#39;/ui/tracking/none&#39;)"`),
+			Entry("face", pixy.TrackFace, `class="segment active" data-on:click="@post(&#39;/ui/tracking/face&#39;)"`),
 			Entry(
 				"half body",
 				pixy.TrackHalfBody,
-				`class="segment active" data-on:click="@post(&#39;/api/tracking/halfbody&#39;)"`,
+				`class="segment active" data-on:click="@post(&#39;/ui/tracking/halfbody&#39;)"`,
 			),
 			Entry(
 				"full body",
 				pixy.TrackFullBody,
-				`class="segment active" data-on:click="@post(&#39;/api/tracking/fullbody&#39;)"`,
+				`class="segment active" data-on:click="@post(&#39;/ui/tracking/fullbody&#39;)"`,
 			),
 		)
 
@@ -455,13 +455,13 @@ var _ = Describe("Web control panel", func() {
 			Entry(
 				"noise cancellation",
 				pixy.AudioNC,
-				`class="segment active" data-on:click="@post(&#39;/api/audio/nc&#39;)"`,
+				`class="segment active" data-on:click="@post(&#39;/ui/audio/nc&#39;)"`,
 			),
-			Entry("live", pixy.AudioLive, `class="segment active" data-on:click="@post(&#39;/api/audio/live&#39;)"`),
+			Entry("live", pixy.AudioLive, `class="segment active" data-on:click="@post(&#39;/ui/audio/live&#39;)"`),
 			Entry(
 				"original",
 				pixy.AudioOriginal,
-				`class="segment active" data-on:click="@post(&#39;/api/audio/org&#39;)"`,
+				`class="segment active" data-on:click="@post(&#39;/ui/audio/org&#39;)"`,
 			),
 		)
 
@@ -476,10 +476,10 @@ var _ = Describe("Web control panel", func() {
 				Expect(html).To(ContainSubstring(ariaWant))
 			},
 			Entry("on", true,
-				`class="toggle on" data-on:click="@post('/api/gesture')"`,
+				`class="toggle on" data-on:click="@post('/ui/gesture')"`,
 				`aria-labelledby="gesture-label" role="switch" aria-checked="true"`),
 			Entry("off", false,
-				`class="toggle" data-on:click="@post('/api/gesture')"`,
+				`class="toggle" data-on:click="@post('/ui/gesture')"`,
 				`aria-labelledby="gesture-label" role="switch" aria-checked="false"`),
 		)
 
@@ -519,30 +519,30 @@ var _ = Describe("Web control panel", func() {
 			},
 			Entry("off", pixy.AutoOff,
 				[]string{
-					`class="toggle" data-on:click="@post('/api/auto')"`,
+					`class="toggle" data-on:click="@post('/ui/auto')"`,
 					`aria-labelledby="auto-label" role="switch" aria-checked="false"`,
 				},
 				[]string{
 					`Auto Mode <span class="badge-mini">`,
-					`class="toggle on" data-on:click="@post('/api/auto')"`,
+					`class="toggle on" data-on:click="@post('/ui/auto')"`,
 				}),
 			Entry("full", pixy.AutoFull,
 				[]string{
-					`class="toggle on" data-on:click="@post('/api/auto')"`,
+					`class="toggle on" data-on:click="@post('/ui/auto')"`,
 					`aria-labelledby="auto-label" role="switch" aria-checked="true"`,
 					`Auto Mode <span class="badge-mini">full</span>`,
 				},
 				[]string{`aria-labelledby="auto-label" role="switch" aria-checked="false"`}),
 			Entry("tracking-only", pixy.AutoTrackingOnly,
 				[]string{
-					`class="toggle on" data-on:click="@post('/api/auto')"`,
+					`class="toggle on" data-on:click="@post('/ui/auto')"`,
 					`aria-labelledby="auto-label" role="switch" aria-checked="true"`,
 					`Auto Mode <span class="badge-mini">tracking-only</span>`,
 				},
 				[]string{`aria-labelledby="auto-label" role="switch" aria-checked="false"`}),
 			Entry("privacy-only", pixy.AutoPrivacyOnly,
 				[]string{
-					`class="toggle on" data-on:click="@post('/api/auto')"`,
+					`class="toggle on" data-on:click="@post('/ui/auto')"`,
 					`aria-labelledby="auto-label" role="switch" aria-checked="true"`,
 					`Auto Mode <span class="badge-mini">privacy-only</span>`,
 				},
@@ -615,7 +615,7 @@ var _ = Describe("Web control panel", func() {
 			It("offers the center camera action", func() {
 				html := renderPanel(onlineStatus())
 
-				Expect(html).To(ContainSubstring(`data-on:click="@post('/api/center')"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post('/ui/center')"`))
 				Expect(html).To(ContainSubstring(`aria-label="Center camera">Center<span class="kbd">C</span>`))
 			})
 		})
@@ -672,9 +672,9 @@ var _ = Describe("Web control panel", func() {
 
 				Expect(html).To(ContainSubstring(`<span class="preset-count">2/16</span>`))
 				Expect(html).To(ContainSubstring(`<option value="Balcony"></option>`))
-				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/preset/load/Balcony&#39;)"`))
-				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/preset/load/Desk shelf&#39;)"`))
-				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/api/preset/delete/Balcony&#39;)"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/ui/preset/load/Balcony&#39;)"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/ui/preset/load/Desk shelf&#39;)"`))
+				Expect(html).To(ContainSubstring(`data-on:click="@post(&#39;/ui/preset/delete/Balcony&#39;)"`))
 			})
 
 			It("marks the collection as full at the preset limit", func() {
@@ -698,9 +698,9 @@ var _ = Describe("Web control panel", func() {
 		It("offers the state sync and device probe actions", func() {
 			html := renderPanel(onlineStatus())
 
-			Expect(html).To(ContainSubstring(`data-on:click="@post('/api/sync')"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post('/ui/sync')"`))
 			Expect(html).To(ContainSubstring(`aria-label="Sync state">Sync</button>`))
-			Expect(html).To(ContainSubstring(`data-on:click="@post('/api/probe')"`))
+			Expect(html).To(ContainSubstring(`data-on:click="@post('/ui/probe')"`))
 			Expect(html).To(ContainSubstring(`aria-label="Probe devices">Probe</button>`))
 		})
 

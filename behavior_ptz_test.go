@@ -179,7 +179,7 @@ func TestBehavior_PTZWebSliderReflectsUserInput(t *testing.T) {
 	server := newTestWebServer(t, d)
 
 	// When user sets pan to 50 via the web interface
-	resp, body := postPTZSignals(t, server, "/api/ptz/pan", "50")
+	resp, body := postPTZSignals(t, server, "/ui/ptz/pan", "50")
 	resp.Body.Close()
 
 	// Then the response contains a signal patch (not full panel HTML)
@@ -205,7 +205,7 @@ func TestBehavior_PTZWebSliderShowsErrorOnFailure(t *testing.T) {
 	server := newTestWebServer(t, d)
 
 	// When user tries to set pan
-	resp, html := postPTZSignals(t, server, "/api/ptz/pan", "50")
+	resp, html := postPTZSignals(t, server, "/ui/ptz/pan", "50")
 	defer resp.Body.Close()
 
 	assertHTTPStatusOK(t, resp)
@@ -252,7 +252,7 @@ func TestBehavior_PTZWebReachesV4L2Camera(t *testing.T) {
 			defer server.Close()
 
 			// When user sets the axis value via the web slider
-			resp, html := postPTZSignals(t, server, "/api/ptz/"+tc.axis, tc.value)
+			resp, html := postPTZSignals(t, server, "/ui/ptz/"+tc.axis, tc.value)
 			resp.Body.Close()
 
 			// Then the HTTP response is OK and contains the signal patch

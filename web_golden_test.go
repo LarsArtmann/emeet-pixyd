@@ -38,9 +38,9 @@ func TestWebPanelGolden_Tracking(t *testing.T) {
 		`slider-tilt`,
 		`slider-zoom`,
 		`ptz-radar`,
-		`/api/center`,
-		`/api/sync`,
-		`/api/probe`,
+		`/ui/center`,
+		`/ui/sync`,
+		`/ui/probe`,
 		`role="switch"`,
 		`data-on:click`,
 	})
@@ -199,8 +199,8 @@ func TestWebPanelGolden_PresetsRendered(t *testing.T) {
 		"preset-chips",
 		"home",
 		"desk",
-		`/api/preset/load/`,
-		`/api/preset/delete/`,
+		`/ui/preset/load/`,
+		`/ui/preset/delete/`,
 	})
 }
 

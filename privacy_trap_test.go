@@ -267,7 +267,7 @@ func TestSetTracking_PrivacyWriteNeverReasserts(t *testing.T) {
 }
 
 // TestHandleCommand_TrackDuringTrapSchedulesReassert covers the full command
-// routing: the web UI's POST /api/track lands in handleCommand, whose
+// routing: the web UI's POST /ui/track lands in handleCommand, whose
 // hidMu-scoped write must not deadlock against the re-assert goroutine taking
 // hidMu afterwards.
 //

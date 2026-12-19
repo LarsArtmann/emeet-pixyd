@@ -18,19 +18,19 @@ import (
 	"github.com/starfederation/datastar-go/datastar"
 )
 
-// openSSEStream opens a GET connection to /api/events on the given server
+// openSSEStream opens a GET connection to /ui/events on the given server
 // and registers a cleanup hook to close the body.
 func openSSEStream(t *testing.T, server *httptest.Server) *http.Response {
 	t.Helper()
 
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/api/events", nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/ui/events", nil)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
 
 	resp, err := server.Client().Do(req)
 	if err != nil {
-		t.Fatalf("GET /api/events: %v", err)
+		t.Fatalf("GET /ui/events: %v", err)
 	}
 
 	t.Cleanup(func() { _ = resp.Body.Close() })
@@ -84,7 +84,7 @@ func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 	defer cancel()
 
 	// POST to PTZ endpoint with valid signals — should get patch-signals, not patch-elements.
-	resp := doSSE(t, ctx, server, http.MethodPost, "/api/ptz/pan", strings.NewReader(`{"pan":50}`))
+	resp := doSSE(t, ctx, server, http.MethodPost, "/ui/ptz/pan", strings.NewReader(`{"pan":50}`))
 
 	defer resp.Body.Close()
 
@@ -276,14 +276,14 @@ func TestSSEEndpoint_ChangeBetweenSnapshotAndLoopIsDelivered(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/ui/events", nil)
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
 
 	resp, err := server.Client().Do(req)
 	if err != nil {
-		t.Fatalf("GET /api/events: %v", err)
+		t.Fatalf("GET /ui/events: %v", err)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
@@ -534,7 +534,7 @@ func TestHandlePTZ_ErrorReturnsFullPanelPatch(t *testing.T) {
 	server := newTestWebServer(t, d)
 
 	req, err := http.NewRequestWithContext(
-		t.Context(), http.MethodPost, server.URL+"/api/ptz/pan", strings.NewReader(`{"pan":50}`),
+		t.Context(), http.MethodPost, server.URL+"/ui/ptz/pan", strings.NewReader(`{"pan":50}`),
 	)
 	if err != nil {
 		t.Fatalf("create request: %v", err)
@@ -544,7 +544,7 @@ func TestHandlePTZ_ErrorReturnsFullPanelPatch(t *testing.T) {
 
 	resp, err := server.Client().Do(req)
 	if err != nil {
-		t.Fatalf("POST /api/ptz/pan: %v", err)
+		t.Fatalf("POST /ui/ptz/pan: %v", err)
 	}
 
 	defer func() { _ = resp.Body.Close() }()
@@ -575,7 +575,7 @@ func TestHandlePTZ_InvalidAxisReturns400(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := newTestWebServer(t, d)
 
-	resp := doSSE(t, t.Context(), server, http.MethodPost, "/api/ptz/invalid", strings.NewReader(`{}`))
+	resp := doSSE(t, t.Context(), server, http.MethodPost, "/ui/ptz/invalid", strings.NewReader(`{}`))
 
 	defer func() { _ = resp.Body.Close() }()
 

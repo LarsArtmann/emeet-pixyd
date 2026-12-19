@@ -107,7 +107,7 @@ func TestMiddlewareStack_SecurityHeadersExact(t *testing.T) {
 		path   string
 	}{
 		{"get status", http.MethodGet, "/api/status"},
-		{"post track", http.MethodPost, "/api/track"},
+		{"post track", http.MethodPost, "/ui/track"},
 	}
 
 	for _, tt := range tests {
@@ -239,7 +239,7 @@ func TestMiddlewareStack_Recovery(t *testing.T) {
 		req := httptest.NewRequestWithContext(
 			context.Background(),
 			http.MethodPost,
-			"/api/track",
+			"/ui/track",
 			nil,
 		)
 		rec := httptest.NewRecorder()

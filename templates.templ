@@ -88,7 +88,7 @@ templ page(s webStatus) {
 			<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b8def' stroke-width='1.5'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='4.5'/%3E%3Ccircle cx='12' cy='12' r='1.5' fill='%235b8def' stroke='none'/%3E%3C/svg%3E"/>
 			<link rel="stylesheet" href={ fmt.Sprintf("/static/style.css?v=%s", s.Version) }/>
 		</head>
-		<body data-init="@get('/api/events', {openWhenHidden: true})">
+		<body data-init="@get('/ui/events', {openWhenHidden: true})">
 			<main class="container">
 				<header>
 					<div class="brand">
@@ -187,9 +187,9 @@ templ statusPanel(s webStatus) {
 			</div>
 		}
 		<div class="mode-grid">
-			@cameraModeCard("track", "/api/track", "Track", "Follows movement", "T", s.Camera == pixy.StateTracking, s.Controllable)
-			@cameraModeCard("idle", "/api/idle", "Idle", "Standing by", "I", s.Camera == pixy.StateIdle, s.Controllable)
-			@cameraModeCard("privacy", "/api/privacy", "Privacy", "Lens covered", "P", s.Camera == pixy.StatePrivacy, s.Controllable)
+			@cameraModeCard("track", "/ui/track", "Track", "Follows movement", "T", s.Camera == pixy.StateTracking, s.Controllable)
+			@cameraModeCard("idle", "/ui/idle", "Idle", "Standing by", "I", s.Camera == pixy.StateIdle, s.Controllable)
+			@cameraModeCard("privacy", "/ui/privacy", "Privacy", "Lens covered", "P", s.Camera == pixy.StatePrivacy, s.Controllable)
 		</div>
 		if s.Controllable && s.Camera == pixy.StateTracking {
 			<div class="segmented tracking-variants" role="group" aria-label="Tracking variant">
@@ -218,7 +218,7 @@ templ statusPanel(s webStatus) {
 						</div>
 						<button
 							class={ "toggle", templ.KV("on", s.Gesture) }
-							data-on:click="@post('/api/gesture')"
+							data-on:click="@post('/ui/gesture')"
 							data-indicator="loading"
 							data-class:btn-loading="$loading"
 							aria-labelledby="gesture-label"
@@ -249,7 +249,7 @@ templ statusPanel(s webStatus) {
 						</div>
 						<button
 							class={ "toggle", templ.KV("on", !s.Auto.IsOff()) }
-							data-on:click="@post('/api/auto')"
+							data-on:click="@post('/ui/auto')"
 							data-indicator="loading"
 							data-class:btn-loading="$loading"
 							aria-labelledby="auto-label"
@@ -287,7 +287,7 @@ templ statusPanel(s webStatus) {
 							</div>
 						</div>
 						<div class="spacer"></div>
-						<button class="btn" data-on:click="@post('/api/center')" data-indicator="loading" data-class:btn-loading="$loading" aria-label="Center camera">Center<span class="kbd">C</span></button>
+						<button class="btn" data-on:click="@post('/ui/center')" data-indicator="loading" data-class:btn-loading="$loading" aria-label="Center camera">Center<span class="kbd">C</span></button>
 						@presetSection(s.PresetNames)
 					</div>
 				} else {
@@ -300,8 +300,8 @@ templ statusPanel(s webStatus) {
 		</div>
 		<div class="footer-bar">
 			<div class="footer-actions">
-				<button class="btn btn-ghost" data-on:click="@post('/api/sync')" data-indicator="loading" data-class:btn-loading="$loading" aria-label="Sync state">Sync</button>
-				<button class="btn btn-ghost" data-on:click="@post('/api/probe')" data-indicator="loading" data-class:btn-loading="$loading" aria-label="Probe devices">Probe</button>
+				<button class="btn btn-ghost" data-on:click="@post('/ui/sync')" data-indicator="loading" data-class:btn-loading="$loading" aria-label="Sync state">Sync</button>
+				<button class="btn btn-ghost" data-on:click="@post('/ui/probe')" data-indicator="loading" data-class:btn-loading="$loading" aria-label="Probe devices">Probe</button>
 			</div>
 			if s.Model != "" {
 				<span class="last-synced footer-model">{ s.Model }</span>
@@ -364,7 +364,7 @@ templ cameraModeCard(mode string, endpoint string, name string, desc string, sho
 templ audioSegment(mode string, label string, active bool, enabled bool) {
 	<button
 		class={ "segment", templ.KV("active", active) }
-		data-on:click={ fmt.Sprintf("@post('/api/audio/%s')", mode) }
+		data-on:click={ fmt.Sprintf("@post('/ui/audio/%s')", mode) }
 		data-indicator="loading"
 		data-class:btn-loading="$loading"
 		aria-label={ label }
@@ -379,7 +379,7 @@ templ audioSegment(mode string, label string, active bool, enabled bool) {
 templ trackingSegment(variant, label string, active bool) {
 	<button
 		class={ "segment", templ.KV("active", active) }
-		data-on:click={ fmt.Sprintf("@post('/api/tracking/%s')", variant) }
+		data-on:click={ fmt.Sprintf("@post('/ui/tracking/%s')", variant) }
 		data-indicator="loading"
 		data-class:btn-loading="$loading"
 	>
@@ -428,7 +428,7 @@ templ presetSection(names []string) {
 					type="button"
 					aria-label="Pull presets from camera hardware slots"
 					title="Pull hardware motor slots into presets (read-only)"
-					data-on:click="@post('/api/preset/pull')"
+					data-on:click="@post('/ui/preset/pull')"
 				>Pull</button>
 			</div>
 		</div>
@@ -450,7 +450,7 @@ templ presetSection(names []string) {
 				id="preset-save-btn"
 				type="button"
 				aria-label="Save preset"
-				data-on:click="$presetName.trim() && (@post('/api/preset/save/' + encodeURIComponent($presetName.trim())), $presetName = '')"
+				data-on:click="$presetName.trim() && (@post('/ui/preset/save/' + encodeURIComponent($presetName.trim())), $presetName = '')"
 			>Save</button>
 		</div>
 		if len(names) > 0 {
@@ -472,14 +472,14 @@ templ presetChip(name string) {
 	<div class="preset-chip">
 		<button
 			class="preset-chip-load"
-			data-on:click={ fmt.Sprintf("@post('/api/preset/load/%s')", name) }
+			data-on:click={ fmt.Sprintf("@post('/ui/preset/load/%s')", name) }
 			aria-label={ fmt.Sprintf("Load preset %s", name) }
 		>
 			{ name }
 		</button>
 		<button
 			class="preset-chip-push"
-			data-on:click={ fmt.Sprintf("confirm('Push preset %q to the camera? The camera will physically move.') && @post('/api/preset/push/%s')", name, name) }
+			data-on:click={ fmt.Sprintf("confirm('Push preset %q to the camera? The camera will physically move.') && @post('/ui/preset/push/%s')", name, name) }
 			aria-label={ fmt.Sprintf("Push preset %s to camera hardware slot", name) }
 			title="Push to camera hardware slot (moves the camera)"
 		>
@@ -487,7 +487,7 @@ templ presetChip(name string) {
 		</button>
 		<button
 			class="preset-chip-delete"
-			data-on:click={ fmt.Sprintf("@post('/api/preset/delete/%s')", name) }
+			data-on:click={ fmt.Sprintf("@post('/ui/preset/delete/%s')", name) }
 			aria-label={ fmt.Sprintf("Delete preset %s", name) }
 		>
 			&times;
@@ -511,7 +511,7 @@ templ ptzSlider(label, axis string, min, max, value int, unit string) {
 			value={ fmt.Sprintf("%d", value) }
 			data-bind={ axis }
 			data-on:input={ fmt.Sprintf("$%s = Number(evt.target.value)", axis) }
-			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/api/ptz/%s')", axis) }
+			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/ui/ptz/%s')", axis) }
 		/>
 		<span class="slider-value" id={ "val-" + axis } data-text={ fmt.Sprintf("$%s + '%s'", axis, unit) }>{ fmt.Sprintf("%d%s", value, unit) }</span>
 	</div>
@@ -561,7 +561,7 @@ templ speedSlider(label, axis, signal, value string) {
 			value={ value }
 			data-bind={ signal }
 			data-on:input={ fmt.Sprintf("$%s = Number(evt.target.value)", signal) }
-			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/api/speed/%s')", axis) }
+			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/ui/speed/%s')", axis) }
 		/>
 		<span class="slider-value" id={ "speed-val-" + axis } data-text={ fmt.Sprintf("$%s", signal) }>{ value }</span>
 	</div>

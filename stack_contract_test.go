@@ -90,7 +90,7 @@ func TestStackContract_SSEStream(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := startStackServer(t, d)
 
-	resp := getThroughStack(t, server, "/api/events")
+	resp := getThroughStack(t, server, "/ui/events")
 	t.Cleanup(func() { _ = resp.Body.Close() })
 
 	if resp.StatusCode != http.StatusOK {
