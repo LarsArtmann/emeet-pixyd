@@ -84,8 +84,8 @@ var (
 	// errPresetNotFound is returned when a preset command names a preset that
 	// does not exist. Its HTTP status is the resource semantics (404), not the
 	// family default, so the JSON API answers like any other missing resource.
-	errPresetNotFound error = errorfamily.NewRejection("preset.not_found", "preset not found").
-					WithHTTPStatus(http.StatusNotFound)
+	errPresetNotFound error = errorfamily.NewRejection("preset.not_found", respPresetNotFound).
+				WithHTTPStatus(http.StatusNotFound)
 	// errNoHardwareSlot is returned when a preset maps to no hardware motor slot.
 	errNoHardwareSlot error = errorfamily.NewRejection(
 		"preset.no_hardware_slot",

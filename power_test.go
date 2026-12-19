@@ -258,8 +258,8 @@ func TestPresetPush_UnknownPreset(t *testing.T) {
 	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
 
 	result := d.handleCommand(t.Context(), "preset push nope")
-	if !result.IsError() || result.String() != errorPrefix+respPresetNotFound {
-		t.Errorf("push unknown = %q, want %q", result.String(), respPresetNotFound)
+	if want := errorPrefix + "preset push nope: [rejection:preset.not_found] " + respPresetNotFound; !result.IsError() || result.String() != want {
+		t.Errorf("push unknown = %q, want %q", result.String(), want)
 	}
 }
 
