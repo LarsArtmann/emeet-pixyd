@@ -518,7 +518,7 @@ func TestAPI_FailedCommandAnswersProblem(t *testing.T) {
 	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
 
 	problem := requireProblem(t, callAPI(t, server, http.MethodPost, "/api/track", nil, ""),
-		http.StatusServiceUnavailable, "device.set_state_nodevice", "infrastructure")
+		http.StatusServiceUnavailable, "device.not_found", "infrastructure")
 
 	if !strings.HasPrefix(problem.Detail, "track tracking: ") {
 		t.Errorf("detail = %q, want the operation label followed by the cause", problem.Detail)

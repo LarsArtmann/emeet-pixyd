@@ -28,7 +28,7 @@ type Problem struct {
 	Title  string              `json:"title" doc:"Short, human-readable summary of the problem type: the HTTP status text."`
 	Status int                 `json:"status" doc:"HTTP status code of this response."`
 	Detail string              `json:"detail" doc:"Human-readable explanation specific to this occurrence."`
-	Code   string              `json:"code,omitempty" doc:"Machine-readable error code of the failure (<area>.<snake_case>); absent when the failure has none."`
+	Code   string              `json:"code,omitempty" doc:"Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none."`
 	Family string              `json:"family,omitempty" doc:"Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration."`
 	Errors []*huma.ErrorDetail `json:"errors,omitempty" doc:"The individual request violations, when the request was rejected before it reached the daemon."`
 }
@@ -122,10 +122,42 @@ func newProblem(status int, detail string, cause error, violations []error) *Pro
 		Title:  http.StatusText(status),
 		Status: status,
 		Detail: detail,
-		Code:   errorfamily.Code(cause),
+		Code:   failureCode(cause),
 		Family: errorfamily.Classify(cause).String(),
 		Errors: problemDetails(violations),
 	}
+}
+
+// failureCode is the code of the underlying failure: the deepest coded error
+// in the chain. A client then sees the cause (`pixy.not_connected`), not the
+// call site that reported it (`motor.set_nodevice`).
+func failureCode(err error) string {
+	code := ""
+
+	for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+		if deeper := errorfamily.Code(cause); deeper != "" {
+			code = deeper
+		}
+	}
+
+	return code
+}
+
+// offlineProblem is the Problem for a failed command while the camera is
+// offline. Every command that needs the missing device then reports the same
+// code, `device.not_found`, whatever call site noticed the absence; other
+// failures (a rejected name, an unknown preset) keep their own code.
+func offlineProblem(daemon *Daemon, result CommandResult) *Problem {
+	problem := commandProblem(result)
+
+	if daemon.snapshot().Online || problem.Status != http.StatusServiceUnavailable {
+		return problem
+	}
+
+	problem.Code = failureCode(errDeviceNotFound)
+	problem.Family = errorfamily.Classify(errDeviceNotFound).String()
+
+	return problem
 }
 
 // commandProblem turns a failed command into the error body. Status, code and
