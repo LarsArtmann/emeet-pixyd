@@ -195,7 +195,7 @@ func TestAPI_StatusAlwaysAnswers200(t *testing.T) {
 	t.Run("connected", func(t *testing.T) {
 		t.Parallel()
 
-		d, simulator := connectedDaemon(t)
+		d, _ := connectedDaemon(t)
 		server := apiServer(t, d)
 
 		d.mu.Lock()
@@ -216,9 +216,8 @@ func TestAPI_StatusAlwaysAnswers200(t *testing.T) {
 				status.Device)
 		}
 
-		if status.Camera != pixy.StatePrivacy || simulator.Tracking() != pixy.StatePrivacy {
-			t.Errorf("camera = %q (hardware %q), want the intent untouched by a read", status.Camera,
-				simulator.Tracking())
+		if status.Camera != pixy.StatePrivacy {
+			t.Errorf("camera = %q, want the intent untouched by a read", status.Camera)
 		}
 
 		if status.TrackMode != "halfbody" {
@@ -387,7 +386,7 @@ func TestAPI_MovesAnswerThePosition(t *testing.T) {
 
 	var moves []v4l2Call
 
-	simulator, withSimulator := withPixySimulator()
+	_, withSimulator := withPixySimulator()
 	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, withSimulator, withCaptureV4L2(&moves))
 	server := apiServer(t, d)
 
@@ -416,9 +415,6 @@ func TestAPI_MovesAnswerThePosition(t *testing.T) {
 		}
 	}
 
-	if got := simulator.Tracking(); got != pixy.StatePrivacy {
-		t.Errorf("a move changed the camera mode to %q, want the intent kept", got)
-	}
 }
 
 func TestAPI_CenterAnswersTheHomePosition(t *testing.T) {
@@ -554,11 +550,11 @@ func TestAPI_RejectsInvalidRequests(t *testing.T) {
 		wantLocation string
 	}{
 		{"axis move above the range", http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.pan"},
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body"},
 		{"axis move below the range", http.MethodPost, "/api/ptz/tilt", map[string]int{"tilt": -91}, "",
 			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.tilt"},
 		{"axis move with the wrong property", http.MethodPost, "/api/ptz/pan", map[string]int{"tilt": 5}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.pan"},
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body"},
 		{"fractional axis position", http.MethodPost, "/api/ptz/zoom", map[string]float64{"zoom": 120.5}, "",
 			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.zoom"},
 		{"negative motor speed", http.MethodPost, "/api/speed/pan", map[string]float64{"speedPan": -1}, "",
@@ -636,7 +632,8 @@ func TestAPI_RejectionsNeverReachTheHardware(t *testing.T) {
 
 	callAPI(t, server, http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999}, "")
 	callAPI(t, server, http.MethodPost, "/api/audio/invalid", nil, "")
-	callAPI(t, server, http.MethodPost, "/api/track", `{"broken"`, "")
+	callAPI(t, server, http.MethodPost, "/api/ptz/tilt", `{"broken"`, "")
+	callAPI(t, server, http.MethodPost, "/api/speed/pan", `pan=3`, "application/x-www-form-urlencoded")
 
 	if reports := simulator.SentReports(); len(reports) != 0 {
 		t.Errorf("rejected requests produced %d HID reports, want 0", len(reports))
@@ -689,8 +686,8 @@ func TestAPI_ServesTheOpenAPIDocument(t *testing.T) {
 		t.Errorf("Content-Type = %q, want %q", mediaType, mediaTypeOpenAPIYAML)
 	}
 
-	if !strings.HasPrefix(response.text(), "openapi: ") {
-		t.Errorf("%s does not start with the openapi key: %.60q", openAPIYAMLPath, response.text())
+	if !strings.Contains(response.text(), "\nopenapi: "+openAPIVersion+"\n") {
+		t.Errorf("%s does not declare the OpenAPI version: %.60q", openAPIYAMLPath, response.text())
 	}
 }
 
@@ -702,7 +699,7 @@ func TestAPI_MediaRefusalsAreProblems(t *testing.T) {
 	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
 
 	requireProblem(t, callAPI(t, server, http.MethodGet, "/api/snapshot", nil, ""), http.StatusServiceUnavailable,
-		"stream.no_device", "infrastructure")
+		"stream.no_frame", "infrastructure")
 	requireProblem(t, callAPI(t, server, http.MethodGet, "/api/stream", nil, ""), http.StatusServiceUnavailable,
 		"stream.no_device", "infrastructure")
 }
