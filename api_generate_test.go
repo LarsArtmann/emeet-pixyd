@@ -1,4 +1,4 @@
-//go:build generate
+//go:build apicontract
 
 package main
 
@@ -12,8 +12,9 @@ import (
 
 // TestGenerate_APIContract regenerates the committed OpenAPI document and the
 // generated sections of the HTTP API reference page. It is compiled only with
-// the `generate` tag, so it runs under `go generate ./...` and never in a
-// normal test run.
+// the `apicontract` tag, so it runs under `go generate` and never in a normal
+// test run. (The `generate` tag would not do: go generate sets it for the
+// generator's own file scan, and go test ignores it.)
 func TestGenerate_APIContract(t *testing.T) {
 	jsonBody, yamlBody, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
