@@ -92,8 +92,6 @@ nfpms:
           - ffmpeg
           - wireplumber
           - libnotify-bin
-        fields:
-          Bugs: https://github.com/LarsArtmann/emeet-pixyd/issues
       rpm:
         recommends:
           - /usr/bin/v4l2-ctl
@@ -106,6 +104,9 @@ nfpms:
           - ffmpeg
           - wireplumber
           - libnotify
+    deb:
+      fields:
+        Bugs: https://github.com/LarsArtmann/emeet-pixyd/issues
     archlinux:
       packager: Lars Artmann <git@lars.software>
 
