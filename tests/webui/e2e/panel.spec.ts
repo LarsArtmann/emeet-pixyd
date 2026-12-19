@@ -21,9 +21,9 @@ const PAN_STEP = 5;
 const UNAVAILABLE_IN_THE_SIMULATION = /\/(?:favicon\.ico|api\/stream)(?:\?|$)/u;
 
 const MODES = {
-  Idle: { camera: "idle", endpoint: "/api/idle" },
-  Privacy: { camera: "privacy", endpoint: "/api/privacy" },
-  Track: { camera: "tracking", endpoint: "/api/track" },
+  Idle: { camera: "idle", endpoint: "/ui/idle" },
+  Privacy: { camera: "privacy", endpoint: "/ui/privacy" },
+  Track: { camera: "tracking", endpoint: "/ui/track" },
 } as const;
 type ModeName = keyof typeof MODES;
 
@@ -146,7 +146,7 @@ test.describe("Web control panel", () => {
     await pressModeKey(page, "p", "Privacy");
   });
 
-  test("offers the tracking variants while tracking and posts /api/tracking/face for Face", async ({ page }) => {
+  test("offers the tracking variants while tracking and posts /ui/tracking/face for Face", async ({ page }) => {
     await page.goto("/");
     await chooseMode(page, "Track");
 
@@ -155,7 +155,7 @@ test.describe("Web control panel", () => {
     await expect(variants.getByRole("button")).toHaveCount(4);
 
     const face = variants.getByRole("button", { exact: true, name: "Face" });
-    const posted = postResponse(page, "/api/tracking/face");
+    const posted = postResponse(page, "/ui/tracking/face");
     await face.click();
 
     const response = await posted;
@@ -185,7 +185,7 @@ test.describe("Web control panel", () => {
     const pan = page.locator("#slider-pan");
     const resting = Number(await pan.inputValue());
 
-    const posted = postRequest(page, "/api/ptz/pan");
+    const posted = postRequest(page, "/ui/ptz/pan");
     await page.keyboard.press("ArrowRight");
 
     await expect(pan).toHaveValue(String(resting + PAN_STEP));
@@ -200,7 +200,7 @@ test.describe("Web control panel", () => {
     expect(["true", "false"]).toContain(before);
     const after = before !== "true";
 
-    const posted = postResponse(page, "/api/gesture");
+    const posted = postResponse(page, "/ui/gesture");
     await gesture.click();
 
     const response = await posted;
@@ -239,14 +239,14 @@ test.describe("Web control panel", () => {
     await expect(page.locator("#shortcut-legend")).toBeHidden();
     await pressModeKey(page, "p", "Privacy");
 
-    const panPosted = postResponse(page, "/api/ptz/pan");
+    const panPosted = postResponse(page, "/ui/ptz/pan");
     await page.keyboard.press("ArrowRight");
     const panResponse = await panPosted;
     expect(panResponse.ok()).toBe(true);
 
     const gesture = page.getByRole("switch", { name: "Gesture Control" });
     const wasChecked = await gesture.getAttribute("aria-checked");
-    const gesturePosted = postResponse(page, "/api/gesture");
+    const gesturePosted = postResponse(page, "/ui/gesture");
     await gesture.click();
     const gestureResponse = await gesturePosted;
     expect(gestureResponse.ok()).toBe(true);
@@ -284,7 +284,7 @@ test.describe("Web control panel", () => {
     const banner = page.getByRole("alert").filter({ hasText: "Connection lost" });
     await expect(banner).toBeHidden();
 
-    await page.route("**/api/events*", (route) => route.abort());
+    await page.route("**/ui/events*", (route) => route.abort());
     await page.reload();
 
     await expect(banner).toBeVisible();
