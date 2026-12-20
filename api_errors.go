@@ -143,14 +143,16 @@ func failureCode(err error) string {
 	return code
 }
 
-// offlineProblem is the Problem for a failed command while the camera is
-// offline. Every command that needs the missing device then reports the same
-// code, `device.not_found`, whatever call site noticed the absence; other
-// failures (a rejected name, an unknown preset) keep their own code.
-func offlineProblem(daemon *Daemon, result CommandResult) *Problem {
+// absentDeviceProblem is the Problem for a failed command while the camera
+// cannot take commands: no video node, or no HID node. Every command that
+// needs the missing device then reports the same code, `device.not_found`,
+// whatever call site noticed the absence; other failures (a rejected name, an
+// unknown preset, a present device that stopped answering) keep their own.
+func absentDeviceProblem(daemon *Daemon, result CommandResult) *Problem {
 	problem := commandProblem(result)
+	presence := daemon.snapshot()
 
-	if daemon.snapshot().Online || problem.Status != http.StatusServiceUnavailable {
+	if presence.Online && presence.Controllable || problem.Status != http.StatusServiceUnavailable {
 		return problem
 	}
 

@@ -846,7 +846,7 @@ func (r *webRoutes) allowedMethods(path string) []string {
 func (s *webServer) act(ctx context.Context, command string, moved bool) (*actionOutput, error) {
 	result := s.daemon.handleCommand(ctx, command)
 	if result.IsError() {
-		return nil, offlineProblem(s.daemon, result)
+		return nil, absentDeviceProblem(s.daemon, result)
 	}
 
 	body := Action{Message: result.Message, Status: s.status(ctx)}

@@ -516,17 +516,36 @@ func TestAPI_Presets(t *testing.T) {
 func TestAPI_FailedCommandAnswersProblem(t *testing.T) {
 	t.Parallel()
 
-	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
+	// Both shapes of an absent camera report one code, whichever call site
+	// noticed it: no device at all, and a video node without its HID node.
+	for _, tc := range []struct {
+		name   string
+		video  string
+		hidraw string
+	}{
+		{"camera unplugged", "", ""},
+		{"video node without the HID node", testVideoDev, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	problem := requireProblem(t, callAPI(t, server, http.MethodPost, "/api/track", nil, ""),
-		http.StatusServiceUnavailable, "device.not_found", "infrastructure")
+			server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, tc.video, tc.hidraw))
 
-	if !strings.HasPrefix(problem.Detail, "track tracking: ") {
-		t.Errorf("detail = %q, want the operation label followed by the cause", problem.Detail)
-	}
+			problem := requireProblem(t, callAPI(t, server, http.MethodPost, "/api/track", nil, ""),
+				http.StatusServiceUnavailable, "device.not_found", "infrastructure")
 
-	if strings.Contains(problem.Detail, "[") {
-		t.Errorf("detail = %q repeats the bracketed code the body already carries", problem.Detail)
+			if !strings.HasPrefix(problem.Detail, "track tracking: ") {
+				t.Errorf("detail = %q, want the operation label followed by the cause", problem.Detail)
+			}
+
+			if strings.Contains(problem.Detail, "[") {
+				t.Errorf("detail = %q repeats the bracketed code the body already carries", problem.Detail)
+			}
+
+			// Another call site, the same code.
+			requireProblem(t, callAPI(t, server, http.MethodPost, "/api/sync", nil, ""),
+				http.StatusServiceUnavailable, "device.not_found", "infrastructure")
+		})
 	}
 }
 
