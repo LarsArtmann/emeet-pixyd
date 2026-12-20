@@ -419,7 +419,9 @@ func (d *Daemon) adoptSecondaryStateLocked(
 // whether the hardware already matches. The write is idempotent.
 //
 // LOCK CONTRACT: caller holds d.hidMu.
-func (d *Daemon) reassertCameraModeLocked(ctx context.Context) error {
+func (d *Daemon) reassertCameraModeLocked(
+	ctx context.Context,
+) error { //nolint:erraudit // family-inheriting wraps; a per-function error type would add no errors.AsType consumer
 	d.mu.RLock()
 	mode := d.state.Camera.CameraState()
 	d.mu.RUnlock()

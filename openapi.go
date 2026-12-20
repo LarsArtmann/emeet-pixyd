@@ -164,7 +164,7 @@ func orderedMemberNames(members map[string]jsontext.Value) []string {
 	return append(ordered, rest...)
 }
 
-func renderError(err error) error {
+func renderError(err error) error { //nolint:erraudit // family-inheriting errorfamily.Wrapf; no errors.AsType consumer
 	return errorfamily.Wrapf(err, errorfamily.Classify(err), "openapi.render", "render the OpenAPI document")
 }
 

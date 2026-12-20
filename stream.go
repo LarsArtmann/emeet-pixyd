@@ -166,7 +166,10 @@ func (s *webServer) handleStream(
 					// A write wedged on a slow client never observes the
 					// context or the privacy flag: with WriteTimeout disabled
 					// server-wide, only a past deadline aborts it in place.
-					_ = controller.SetWriteDeadline(time.Now())
+					if deadlineErr := controller.SetWriteDeadline(time.Now()); deadlineErr != nil {
+						// The wedged write then ends with the client only.
+						slog.Debug("stream privacy abort: set write deadline failed", "err", deadlineErr)
+					}
 
 					cancelStream()
 

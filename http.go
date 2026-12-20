@@ -29,7 +29,7 @@ func writeJSON(
 			err,
 			errorfamily.Classify(err),
 			"http.encode_json",
-			"encode JSON response (status %d)",
+			"encode "+contentType+" response (status %d)",
 			status,
 		)
 	}
