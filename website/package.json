@@ -54,7 +54,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/space-grotesk": "^5.3.1",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "happy-dom": "^21.0.4",
     "html-validate": "^11.29.0",
     "typescript": "~7.0.2",

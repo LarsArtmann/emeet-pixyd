@@ -910,8 +910,8 @@
   .\[infrastructure\:stream\.in_use\] {
     infrastructure: stream.in use;
   }
-  .\[infrastructure\:stream\.no_frame\] {
-    infrastructure: stream.no frame;
+  .\[infrastructure\:stream\.privacy\] {
+    infrastructure: stream.privacy;
   }
   .\[level\:u8\] {
     level: u8;
@@ -919,8 +919,8 @@
   .\[mode\:u8\] {
     mode: u8;
   }
-  .\[rejection\:preset\.name_invalid\] {
-    rejection: preset.name invalid;
+  .\[rejection\:preset\.not_found\] {
+    rejection: preset.not found;
   }
   .\[rejection\:ptz\.value_invalid\] {
     rejection: ptz.value invalid;
