@@ -121,10 +121,12 @@ test.describe("on this page", () => {
   test("activating a table of contents entry scrolls the heading into view and updates the URL hash", async ({ page }) => {
     await page.goto(INSTALLATION);
 
-    const entry = page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Run the daemon" });
+    const entry = page
+      .getByRole("navigation", { name: "On this page" })
+      .getByRole("link", { name: "Install", exact: true });
     await entry.click();
-    await expect(page).toHaveURL(/\/getting-started\/installation\/#run-the-daemon$/);
-    await expect(page.locator("#run-the-daemon")).toBeInViewport();
+    await expect(page).toHaveURL(/\/getting-started\/installation\/#install$/);
+    await expect(page.locator("#install")).toBeInViewport();
   });
 });
 
