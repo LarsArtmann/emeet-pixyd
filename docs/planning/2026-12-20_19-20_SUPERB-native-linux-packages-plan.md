@@ -47,6 +47,7 @@ Lintian is not in nixpkgs and no container runtime runs here, so the checks belo
 | `W: debian-changelog-line-too-long`                     | a line of the latest entry from 80 columns                                                                       | `TestPackaging_ChangelogNotesFitLintianWidth`                                                               |
 | `W: appstream-metadata-validation-failed`               | `appstreamcli validate-tree` fails                                                                              | not met: validation passes in `--pedantic` mode                                                            |
 | `W: bad-whatis-entry`, `groff-message`                  | `lexgrog` or `man --warnings` complains about the page                                                          | not met locally: both silent on the `.1.gz` archives                                                        |
+| `W: package-contains-timestamped-gzip`                  | a `.gz` in the package stores a time after the changelog entry                                                 | not met: `gzip -n` leaves the manual pages' timestamp at zero and nfpm writes the changelog without one; both headers read `00 00 00 00` |
 
 ## Decisions
 
