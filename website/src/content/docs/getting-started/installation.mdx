@@ -1,52 +1,101 @@
 ---
 title: Installation
-description: Install emeet-pixyd with prebuilt binaries, the NixOS module, or from source
+description: Install emeet-pixyd from a native package, with the NixOS module, or from source
 ---
 
-import { CardGrid, Card, Tabs, TabItem } from "@astrojs/starlight/components";
+import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-emeet-pixyd runs on Linux (x86_64 + aarch64) and requires an EMEET PIXY dual-camera AI webcam (USB `328f:00c0`), PIXY 2K (`328f:0118`), or Piko Dual (`328f:0101`, experimental). See [Supported Devices](/getting-started/supported-devices/) for the full compatibility matrix, including which other EMEET webcams are recognized.
+emeet-pixyd runs on Linux (x86_64, aarch64, and 32-bit armv7) and requires an EMEET PIXY dual-camera AI webcam (USB `328f:00c0`), PIXY 2K (`328f:0118`), or Piko Dual (`328f:0101`, experimental). See [Supported Devices](/getting-started/supported-devices/) for the full compatibility matrix, including which other EMEET webcams are recognized.
 
 ## Prerequisites
 
-- **Linux** (x86_64 or aarch64): the daemon uses Linux-specific APIs (`/proc`, netlink, V4L2, hidraw)
+- **Linux** (x86_64, aarch64, or armv7): the daemon uses Linux-specific APIs (`/proc`, netlink, V4L2, hidraw)
 - **EMEET PIXY** webcam connected via USB
 - **Go 1.27+** (only for building from source)
 
-## Download a Release
+## Install
 
-Every release ships static linux binaries (amd64 + arm64) with checksums. No runtime installs needed:
-
-```bash
-wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz
-wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt
-sha256sum -c checksums.txt --ignore-missing
-tar -xzf emeet-pixyd_linux_amd64.tar.gz
-install -Dm 755 emeet-pixyd ~/.local/bin/emeet-pixyd
-```
-
-Make sure `~/.local/bin` is on your `PATH` (it is by default on most desktop distributions).
-
-Replace `amd64` with `arm64` on aarch64.
-
-### Verify the download
-
-The checksums file is keylessly signed with cosign via GitHub OIDC:
-
-```bash
-wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt.bundle.json
-cosign verify-blob checksums.txt \
-  --bundle checksums.txt.bundle.json \
-  --certificate-identity-regexp '^https://github\.com/LarsArtmann/emeet-pixyd/\.github/workflows/release\.yml@refs/tags/' \
-  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
-```
-
-Releases also carry SLSA build provenance over `checksums.txt` (which transitively covers every tarball); the attestation is on each release page.
-
-## Run the daemon
+Pick one of three paths. A **native package** is the shortest one on Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, and their derivatives: one install brings the daemon, the udev rules, and the systemd user service. On **NixOS** the module does the same declaratively. The **manual tarball** works everywhere else, or when you want to place every file yourself.
 
 <Tabs>
-  <TabItem label="NixOS (recommended)">
+  <TabItem label="Native package (.deb, .rpm, pacman)">
+
+### Native package (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch)
+
+Find your architecture, then take the matching file from the [latest release](https://github.com/LarsArtmann/emeet-pixyd/releases/latest):
+
+```bash
+uname -m
+```
+
+| `uname -m` | Release file             | Machines                                                                  |
+| ---------- | ------------------------ | ------------------------------------------------------------------------- |
+| `x86_64`   | `emeet-pixyd_linux_amd64` | desktops and laptops (Intel, AMD)                                         |
+| `aarch64`  | `emeet-pixyd_linux_arm64` | Raspberry Pi 3 (64-bit OS), Pi 4, Pi 5, Zero 2 W (64-bit OS), ARM laptops |
+| `armv7l`   | `emeet-pixyd_linux_armv7` | Raspberry Pi 2, Pi 3, Zero 2 W on a 32-bit OS                             |
+
+Each comes in three formats: `.deb` (Debian family), `.rpm` (Fedora family), and `.pkg.tar.zst` (Arch family). Arch Linux itself is 64-bit; the armv7 Arch package exists for 32-bit Arch derivatives and is untested. A Raspberry Pi 1 or the original Zero (ARMv6) has no prebuilt file: [build from source](#build-from-source) with `GOARM=6`.
+
+Download and install with your package manager (the arm64 Raspberry Pi serves as the example; use your own file name):
+
+```bash
+base="https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download"
+
+# Debian, Ubuntu, Raspberry Pi OS, Mint, ...
+curl -fLO "$base/emeet-pixyd_linux_arm64.deb"
+sudo apt install ./emeet-pixyd_linux_arm64.deb
+
+# Fedora, RHEL, openSUSE
+curl -fLO "$base/emeet-pixyd_linux_arm64.rpm"
+sudo dnf install ./emeet-pixyd_linux_arm64.rpm
+
+# Arch Linux, Manjaro, ...
+curl -fLO "$base/emeet-pixyd_linux_arm64.pkg.tar.zst"
+sudo pacman -U ./emeet-pixyd_linux_arm64.pkg.tar.zst
+```
+
+The package puts four things on your machine:
+
+- `/usr/bin/emeet-pixyd`, plus the `emeet-pixy` symlink for short
+- `/usr/lib/udev/rules.d/70-emeet-pixy.rules`: the same two udev rules the NixOS module ships. The install and remove scripts reload them, so no replug is needed.
+- `/usr/lib/systemd/user/emeet-pixyd.service`: the unit the manual path below shows
+- The README and the license under `/usr/share`
+
+It also recommends the helper tools listed under [Other distributions](#other-distributions-manual-tarball) and your package manager installs them with it; declining recommended packages is fine, a missing tool only disables its feature and is reported at startup.
+
+Start the service once, as the desktop user who runs the calls:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now emeet-pixyd.service
+emeet-pixy --version
+emeet-pixyd status
+```
+
+The web UI now answers on [127.0.0.1:8090](http://127.0.0.1:8090).
+
+:::note[How well the packages are tested]
+CI installs and removes the `.deb` on every change (Ubuntu runner) and reads it with lintian, Debian's policy checker. The `.rpm` and Arch packages get metadata and file-layout checks in CI, but no Fedora or Arch install run exists yet. If one misbehaves, open an issue at [github.com/LarsArtmann/emeet-pixyd/issues](https://github.com/LarsArtmann/emeet-pixyd/issues) with your distribution and the output of `emeet-pixyd device`.
+:::
+
+#### Upgrade and uninstall
+
+```bash
+# Debian family: download the new .deb, then
+sudo apt install ./emeet-pixyd_linux_arm64.deb
+sudo apt remove emeet-pixyd
+
+# Fedora family
+sudo dnf install ./emeet-pixyd_linux_arm64.rpm
+sudo dnf remove emeet-pixyd
+
+# Arch family
+sudo pacman -U ./emeet-pixyd_linux_arm64.pkg.tar.zst
+sudo pacman -R emeet-pixyd
+```
+
+  </TabItem>
+  <TabItem label="NixOS module">
 
 ### NixOS (recommended)
 
@@ -81,31 +130,60 @@ That's it. The module installs:
 - All runtime dependencies in PATH (`v4l-utils`, `wireplumber`, `libnotify`, `ffmpeg`)
 - A tmpfiles.d entry for `/run/emeet-pixyd`
 
-### Upgrade and uninstall
+#### Upgrade and uninstall
 
 - **Upgrade:** Update the flake input and rebuild your system
 - **Uninstall:** Set `hardware.emeet-pixy.enable = false` (or remove the module) and rebuild
 
-</TabItem>
+  </TabItem>
+  <TabItem label="Other distributions (manual tarball)">
 
-<TabItem label="Other distributions (Arch, Fedora, Ubuntu, and friends)">
+### Other distributions (manual tarball)
 
-### Other distributions (Arch, Fedora, Ubuntu, and friends)
-
-These steps are derived from the NixOS module (`modules/nixos.nix`) and checked with `systemd-analyze --user verify`, but they are tested on NixOS only until a non-NixOS report lands. If a step fails, open an issue at [github.com/LarsArtmann/emeet-pixyd/issues](https://github.com/LarsArtmann/emeet-pixyd/issues) with your distribution and the output of `emeet-pixyd device`.
+The native package assembles the same files for you; follow this path when you prefer to place them yourself or your distribution is neither Debian, Fedora, nor Arch family. The udev rules and the unit are the ones the NixOS module ships, and the unit is checked with `systemd-analyze --user verify` in CI. If a step fails, open an issue at [github.com/LarsArtmann/emeet-pixyd/issues](https://github.com/LarsArtmann/emeet-pixyd/issues) with your distribution and the output of `emeet-pixyd device`.
 
 The daemon shells out to these helpers and checks for them at startup:
 
-| Tool          | Comes with                 | What it enables                    | If it is missing                    |
-| ------------- | -------------------------- | ---------------------------------- | ----------------------------------- |
-| `v4l2-ctl`    | `v4l-utils`                | pan/tilt/zoom control              | PTZ control unavailable             |
-| `ffmpeg`      | `ffmpeg`                   | MJPEG preview in the web UI        | MJPEG streaming unavailable         |
-| `wpctl`       | `wireplumber` (PipeWire)   | switching the default source       | PipeWire source switching unavailable |
-| `notify-send` | `libnotify`                | desktop call notifications         | desktop notifications unavailable   |
+| Tool          | Comes with                 | What it enables                      | If it is missing                      |
+| ------------- | -------------------------- | ------------------------------------ | ------------------------------------- |
+| `v4l2-ctl`    | `v4l-utils`                | pan/tilt/zoom control                | PTZ control unavailable               |
+| `ffmpeg`      | `ffmpeg`                   | MJPEG preview in the web UI          | MJPEG streaming unavailable           |
+| `wpctl`       | `wireplumber` (PipeWire)   | switching the default source         | PipeWire source switching unavailable |
+| `notify-send` | `libnotify`                | desktop call notifications           | desktop notifications unavailable     |
 
 Install them with your distribution's package manager. Every miss is reported at startup and shows up as an `extdep:<binary>` reason in `/api/health`, `/api/status`, and the web panel banner; installing the tool and restarting the service clears it.
 
-#### 1. Device access
+#### 1. Download the binary
+
+Every release ships static Linux binaries (amd64, arm64, armv7) as tarballs with checksums. No runtime installs needed:
+
+```bash
+wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz
+wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+tar -xzf emeet-pixyd_linux_amd64.tar.gz
+install -Dm 755 emeet-pixyd ~/.local/bin/emeet-pixyd
+```
+
+Make sure `~/.local/bin` is on your `PATH` (it is by default on most desktop distributions).
+
+Replace `amd64` with `arm64` on aarch64, or with `armv7` on a 32-bit ARM system such as a Raspberry Pi 2 or 3 running Raspberry Pi OS (32-bit). A Raspberry Pi 1 or the original Zero (ARMv6) needs a [source build](#build-from-source) with `GOARM=6`.
+
+#### Verify the download
+
+The checksums file is keylessly signed with cosign via GitHub OIDC:
+
+```bash
+wget https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/checksums.txt.bundle.json
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.bundle.json \
+  --certificate-identity-regexp '^https://github\.com/LarsArtmann/emeet-pixyd/\.github/workflows/release\.yml@refs/tags/' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+```
+
+Releases also carry SLSA build provenance over `checksums.txt` (which transitively covers every tarball and package); the attestation is on each release page.
+
+#### 2. Device access
 
 Create `/etc/udev/rules.d/70-emeet-pixy.rules` (the same two rules the NixOS module ships):
 
@@ -123,7 +201,7 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 Unplug and replug the camera; `ls -l /dev/hidraw*` must show group `video` for the PIXY nodes. If permission problems persist, see [Troubleshooting](/troubleshooting/).
 
-#### 2. systemd user service
+#### 3. systemd user service
 
 Create `~/.config/systemd/user/emeet-pixyd.service`:
 
@@ -160,7 +238,7 @@ This unit is the NixOS module's service adapted for a plain user session: the st
 The daemon never needs root: it talks to the camera through the udev rules above and keeps its socket and state under your runtime directory.
 :::
 
-#### 3. Start
+#### 4. Start
 
 ```bash
 systemctl --user daemon-reload
@@ -171,12 +249,16 @@ emeet-pixyd status
 
 Logs follow with `journalctl --user -u emeet-pixyd -f`; the other environment variables are listed in the [Configuration](/guides/configuration/) guide.
 
-### Upgrade and uninstall
+#### Upgrade and uninstall
 
 - **Upgrade:** Download and verify the new tarball, replace `~/.local/bin/emeet-pixyd`, then `systemctl --user restart emeet-pixyd.service`
 - **Uninstall:** `systemctl --user disable --now emeet-pixyd.service`, delete `~/.config/systemd/user/emeet-pixyd.service` and `/etc/udev/rules.d/70-emeet-pixy.rules`, run `systemctl --user daemon-reload` and `sudo udevadm control --reload-rules`, delete `~/.local/bin/emeet-pixyd`
 
-The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and either bring their own user unit (the one above works as-is) or enable the NixOS module through NixOS.
+#### With the Nix package manager on any distribution
+
+`nix profile install github:LarsArtmann/emeet-pixyd` puts `emeet-pixyd` and `emeet-pixy` on your PATH without a service or udev rules. Follow steps 2 to 4 above and point the unit's `ExecStart` at `%h/.nix-profile/bin/emeet-pixyd`.
+
+The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and bring their own user unit (the one above works as-is), or enable the NixOS module through NixOS.
 
   </TabItem>
 </Tabs>
@@ -190,7 +272,7 @@ nix build    # or: go build -o emeet-pixyd .
 ```
 
 :::note[Building from source]
-If building with `go build` directly, run `templ generate` first if you've modified any `.templ` files. The Nix build compiles the committed generated files as-is, so it never regenerates them.
+If building with `go build` directly, run `templ generate` first if you've modified any `.templ` files. The Nix build compiles the committed generated files as-is, so it never regenerates them. For a machine without a prebuilt file, cross-compile with `GOOS=linux GOARCH=arm GOARM=6 go build -o emeet-pixyd .` (replace the `GOARM` value with `7` for armv7, or use `GOARCH=arm64`).
 :::
 
 ## Verify Installation
