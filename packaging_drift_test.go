@@ -366,12 +366,13 @@ func TestPackaging_ManPageArchivesMeetDebianPolicy(t *testing.T) {
 	}
 
 	outputDir := t.TempDir()
-	script := exec.CommandContext(t.Context(), manPageCompressHook, manPageSourceDir, outputDir) //nolint:gosec // the hook is this repository's own script
+	script := exec.CommandContext(t.Context(), manPageCompressHook, manPageSourceDir, outputDir)
 	if output, err := script.CombinedOutput(); err != nil {
 		t.Fatalf("%s failed: %v\n%s", manPageCompressHook, err, output)
 	}
 
 	config := readRegistryFile(t, goreleaserConfig)
+
 	pages, err := filepath.Glob(filepath.Join(manPageSourceDir, manPageSourceGlob))
 	if err != nil {
 		t.Fatalf("%s: list manual pages: %v", manPageSourceDir, err)
