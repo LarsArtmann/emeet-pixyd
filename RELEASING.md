@@ -56,13 +56,23 @@ tooltip, web panel footer.
    `<release>` line in
    `packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml`. A release that
    adds or changes commands also updates `packaging/man/emeet-pixyd.1`
-   (`TestPackaging_ManPageListsEveryCommand` fails otherwise). Check the
-   metadata and the manual page with the tools CI uses:
+   (`TestPackaging_ManPageListsEveryCommand` fails otherwise). The packages
+   ship the manual pages as `gzip -9n` archives: GoReleaser's before hook runs
+   `scripts/compress-man-pages.sh` into the ignored `packaging/man/dist/`, so
+   edit only the `.1` sources. Check the metadata and the manual page with the
+   tools CI uses:
    ```bash
    nix shell nixpkgs#appstream -c appstreamcli validate --no-net --pedantic \
      packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml
    nix shell nixpkgs#groff -c groff -man -ww -Tutf8 packaging/man/emeet-pixyd.1 > /dev/null
    ```
+   While `packaging/changelog.yaml` holds a single entry,
+   `packaging/debian/lintian-overrides` also carries the
+   `initial-upload-closes-no-bugs` line (the packages are never uploaded to
+   Debian, so there is no bug to close); drop that line with the second entry.
+   Keep every note short enough for a changelog line under 80 columns.
+   `TestPackaging_InitialUploadOverrideTracksTheEntries` and
+   `TestPackaging_ChangelogNotesFitLintianWidth` fail the build otherwise.
 2. **Read the notes the release page will show** —
    `scripts/release-notes.sh CHANGELOG.md X.Y.Z` prints exactly what
    `release.yml` hands to GoReleaser as `--release-notes`. A tag without a
@@ -287,9 +297,17 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   validate job.
 - **A `.deb` must satisfy lintian at warning level** — the validate job runs
   `lintian --fail-on warning`: symlinks are relative (`emeet-pixy ->
-  emeet-pixyd`), the binary ships with a `changelog.Debian.gz` and manual
-  pages, and the only override is `statically-linked-binary` in
-  `packaging/debian/lintian-overrides` (a static Go binary is the point).
+  emeet-pixyd`), the binary ships with a `changelog.Debian.gz`, and the
+  overrides in `packaging/debian/lintian-overrides` are
+  `statically-linked-binary` (a static Go binary is the point) and, while the
+  package changelog has one entry, `initial-upload-closes-no-bugs`.
+- **Manual pages ship as `gzip -9n` archives** — lintian reports
+  `uncompressed-manual-page` and `poor-compression-in-manual-page` as errors
+  (Debian Policy 12.1). GoReleaser's `before` hook runs
+  `scripts/compress-man-pages.sh`, which writes the ignored
+  `packaging/man/dist/` from the `packaging/man/*.1` sources;
+  `TestPackaging_ManPageArchivesMeetDebianPolicy` runs the hook and checks
+  the archives' header and content.
 - **A dated heading is a public announcement** — the website renders every
   dated `CHANGELOG.md` section (changelog page and feed) on its next deploy;
   date a section only in the commit that immediately precedes its tag.
