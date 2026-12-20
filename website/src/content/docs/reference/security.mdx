@@ -154,8 +154,9 @@ bind address is loopback and why loopback is the intended boundary.
 :::caution[Reverse proxy]
 If you expose the UI beyond loopback, the proxy in front of it must
 authenticate clients and should forward only the paths you need. With debug
-mode off the routes are the static assets, `/`, `/panel`, the `/api/*` GET
-and POST endpoints, and `/metrics`. With `EMEET_PIXYD_DEBUG` on, the
+mode off the routes are the static assets, `/`, `/panel`, the panel's `/ui/*`
+endpoints, the `/api/*` GET and POST endpoints, `/openapi.json` and
+`/openapi.yaml`, and `/metrics`. With `EMEET_PIXYD_DEBUG` on, the
 `/debug/pprof/*` endpoints are added; do not expose those.
 :::
 

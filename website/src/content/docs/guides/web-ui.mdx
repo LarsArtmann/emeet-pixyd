@@ -44,7 +44,9 @@ Three buttons inside a segmented container:
 | `live` | Live         | Raw audio, no processing          |
 | `org`  | Original     | Original mode (shorthand: `org`)  |
 
-Clicking a segment POSTs to `/api/audio/{mode}`.
+Clicking a segment POSTs to `/ui/audio/{mode}`, the panel's own transport. To
+switch the mode from a script or another program, call `POST /api/audio/{mode}`
+of the [HTTP API](/reference/http-api/), which answers JSON.
 
 ## PTZ Control
 

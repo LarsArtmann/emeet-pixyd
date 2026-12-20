@@ -90,7 +90,7 @@ All external interactions (HID, v4l2, PipeWire, notifications) are function fiel
 
 ## API Endpoints
 
-The web server exposes a small loopback-only HTTP API: the DataStar web UI, a Server-Sent Events stream, `GET /api/status` and `GET /api/health` for widgets and probes, POST actions for every camera command, a JPEG snapshot and an MJPEG stream, and Prometheus metrics at `/metrics`. The complete route table, the `/api/status` field contract and the error format live once, in the [HTTP API reference](/reference/http-api/).
+The web server exposes a small loopback-only HTTP surface: the DataStar web UI with its own `/ui/*` transport (Server-Sent Events), the JSON API under `/api/*` (`GET /api/status` and `GET /api/health` for widgets and probes, a POST action for every camera command, a JPEG snapshot and an MJPEG stream), and Prometheus metrics at `/metrics`. The JSON API is generated from the code with Huma and published as an OpenAPI 3.1 document at `/openapi.json` and `/openapi.yaml`; the complete route table, the `/api/status` field contract and the error format live once, in the [HTTP API reference](/reference/http-api/).
 
 :::caution[No authentication, loopback only]
 The HTTP API has no authentication and exposes full webcam control, which is why the daemon binds to `127.0.0.1` by design. For anything beyond localhost, put an authenticating reverse proxy in front (see [Security](/reference/security/)).
