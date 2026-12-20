@@ -4,11 +4,16 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -213,5 +218,195 @@ func TestHandleSnapshot_WithFrame(t *testing.T) {
 	cc := resp.Header.Get("Cache-Control")
 	if cc != "no-store" {
 		t.Errorf("Cache-Control = %q, want no-store", cc)
+	}
+}
+
+// stalledWriter is the client end of a wedged stream: its first Write blocks
+// until SetWriteDeadline hands it a deadline, and it fails like the transport
+// does once that deadline is in the past. With the server-wide WriteTimeout
+// disabled, this is the only thing that can end a stalled stream write.
+type stalledWriter struct {
+	header http.Header
+
+	writeEntered chan struct{}
+	enterOnce    sync.Once
+	abortWrite   chan struct{}
+	abortOnce    sync.Once
+
+	mu       sync.Mutex
+	status   int
+	deadline time.Time
+	writeErr error
+}
+
+func newStalledWriter() *stalledWriter {
+	return &stalledWriter{
+		header:       make(http.Header),
+		writeEntered: make(chan struct{}),
+		abortWrite:   make(chan struct{}),
+	}
+}
+
+func (w *stalledWriter) Header() http.Header { return w.header }
+
+func (w *stalledWriter) WriteHeader(status int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.status = status
+}
+
+// Write wedges the stream pump the way a slow client does and reports the
+// transport failure a past write deadline produces.
+func (w *stalledWriter) Write(_ []byte) (int, error) {
+	w.enterOnce.Do(func() { close(w.writeEntered) })
+
+	<-w.abortWrite
+
+	err := fmt.Errorf("stalled stream write aborted: %w", os.ErrDeadlineExceeded)
+
+	w.mu.Lock()
+	w.writeErr = err
+	w.mu.Unlock()
+
+	return 0, err
+}
+
+func (w *stalledWriter) Flush() {}
+
+// SetWriteDeadline unblocks the wedged Write and records when it was set, so
+// the test can tell a past privacy deadline from any other release.
+func (w *stalledWriter) SetWriteDeadline(deadline time.Time) error {
+	w.mu.Lock()
+	w.deadline = deadline
+	w.mu.Unlock()
+
+	w.abortOnce.Do(func() { close(w.abortWrite) })
+
+	return nil
+}
+
+func (w *stalledWriter) writeEnteredStream() <-chan struct{} { return w.writeEntered }
+
+func (w *stalledWriter) streamStatus() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.status
+}
+
+func (w *stalledWriter) writeDeadline() time.Time {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.deadline
+}
+
+func (w *stalledWriter) stalledWriteError() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.writeErr
+}
+
+// fakeFFmpegPidfileScript is the stalled-writer stand-in: like fakeFFmpegScript
+// it prints one minimal JPEG frame and then idles until killed, but it first
+// records its shell PID, so the test can assert the handler reaped it.
+func fakeFFmpegPidfileScript(pidFile string) string {
+	return `#!/bin/sh
+echo $$ > ` + pidFile + `
+printf '\377\330\377\340\003\030\120\057\377\331'
+while :; do sleep 1; done
+`
+}
+
+// withPidfileFakeFFmpeg puts the pidfile-recording scripted ffmpeg first on
+// PATH, so the privacy-abort test runs without a real ffmpeg or /dev/video0.
+func withPidfileFakeFFmpeg(t *testing.T, pidFile string) {
+	t.Helper()
+
+	binDir := t.TempDir()
+	scriptPath := filepath.Join(binDir, ffmpegBin)
+
+	writeErr := os.WriteFile(scriptPath, []byte(fakeFFmpegPidfileScript(pidFile)), 0o700)
+	if writeErr != nil {
+		t.Fatalf("write pidfile fake ffmpeg: %v", writeErr)
+	}
+
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestHandleStream_PrivacyChangeUnblocksStalledWriter pins the privacy abort
+// for a stream wedged on a slow client: with the server-wide WriteTimeout
+// disabled, a mid-stream privacy flip must set a past write deadline that
+// aborts the stalled write in place, return the handler with the stream
+// semaphore released, and reap the ffmpeg behind the stream.
+func TestHandleStream_PrivacyChangeUnblocksStalledWriter(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
+	pidFile := filepath.Join(t.TempDir(), "fake-ffmpeg.pid")
+	withPidfileFakeFFmpeg(t, pidFile)
+
+	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	webSrv := &webServer{daemon: d}
+
+	writer := newStalledWriter()
+
+	handlerDone := make(chan struct{})
+	go func() {
+		defer close(handlerDone)
+
+		request := httptest.NewRequest(http.MethodGet, "/api/stream", http.NoBody)
+		webSrv.handleStream(writer, request)
+	}()
+
+	// The stalled write proves the handler got as far as streaming: ffmpeg is
+	// up, the broadcaster subscription is in place, and the pump is wedged in
+	// its first part write.
+	select {
+	case <-writer.writeEnteredStream():
+	case <-time.After(2 * time.Second):
+		t.Fatal("stream never reached its first stalled write")
+	}
+
+	d.mu.Lock()
+	d.state.Camera = pixy.DesiredPrivacy
+	d.mu.Unlock()
+	d.broadcastStateChanged()
+
+	select {
+	case <-handlerDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("privacy broadcast did not unblock the stalled stream handler")
+	}
+
+	if status := writer.streamStatus(); status != http.StatusOK {
+		t.Errorf("stream status before the stall = %d, want %d", status, http.StatusOK)
+	}
+
+	if writeErr := writer.stalledWriteError(); !errors.Is(writeErr, os.ErrDeadlineExceeded) {
+		t.Errorf("stalled write error = %v, want os.ErrDeadlineExceeded", writeErr)
+	}
+
+	if deadline := writer.writeDeadline(); deadline.IsZero() || deadline.After(time.Now()) {
+		t.Errorf("write deadline = %v, want the past deadline the privacy abort set", deadline)
+	}
+
+	select {
+	case <-d.streamSema:
+		t.Error("stream semaphore held after the privacy abort")
+	default:
+	}
+
+	pidData, readErr := os.ReadFile(pidFile)
+	if readErr != nil {
+		t.Fatalf("read fake ffmpeg pid file: %v", readErr)
+	}
+
+	pid, parseErr := strconv.Atoi(strings.TrimSpace(string(pidData)))
+	if parseErr != nil {
+		t.Fatalf("parse fake ffmpeg pid %q: %v", pidData, parseErr)
+	}
+
+	if probeErr := syscall.Kill(pid, 0); !errors.Is(probeErr, syscall.ESRCH) {
+		t.Errorf("fake ffmpeg pid %d outlived the privacy abort: %v", pid, probeErr)
 	}
 }
