@@ -15,8 +15,8 @@
 | 1. Build armv7 (`GOARM=7`) beside amd64 and arm64                                                        | DONE   | `dist/emeet-pixyd_linux_armv7.tar.gz`; `TestGoreleaser_*` pins the targets                                    |
 | 2. Put the module's provisioning into package files (`packaging/`): udev rules, systemd user unit, scripts | DONE   | `TestPackaging_RulesFileIsTheNixOSModuleRules`, `TestPackaging_UnitIsTheInstallGuideUnit`, `…UnitDefaultsMatchDaemonDefaults` |
 | 3. Build `.deb`, `.rpm` and Arch packages from them (`.goreleaser.yaml` `nfpms`)                         | DONE   | `GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign` exit 0; 9 packages per snapshot  |
-| 4. Satisfy the distribution tooling: lintian at warning level, manual pages, AppStream metadata, changelog | DONE   | every finding of the last CI lintian run has a fix (table below); `appstreamcli validate --pedantic` passes; `groff -man -ww` is silent |
-| 5. Pin the packages to the tree so they cannot drift                                                     | DONE   | `TestPackaging_ManPageListsEveryCommand`, `…ManPageListsEveryEnvironmentVariable`, `…ReleaseFactsMatchTheChangelog`, `…MetaInfoMatchesUdevRules` (each proven to fail on a planted defect) |
+| 4. Satisfy the distribution tooling: lintian at warning level, manual pages, AppStream metadata, changelog | WRITTEN | every finding of the last CI lintian run has a fix (table below), and the tags the new files meet were read in lintian's own source (2.122 to 2.144); `appstreamcli validate --pedantic` passes; `groff -man -ww` is silent. The lintian run itself is pending in CI (see Open) |
+| 5. Pin the packages to the tree so they cannot drift                                                     | DONE   | `TestPackaging_ManPageListsEveryCommand`, `…ManPageListsEveryEnvironmentVariable`, `…ManPageArchivesMeetDebianPolicy`, `…ReleaseFactsMatchTheChangelog`, `…MetaInfoMatchesUdevRules`, `…ChangelogNotesFitLintianWidth`, `…InitialUploadOverrideTracksTheEntries` (the release-fact pin was proven to fail on a planted defect) |
 | 6. Let CI prove the install on every push                                                                | WRITTEN | `go-test.yml` validate job: apt install and remove, `appstreamcli`, `man`, lintian `--fail-on warning`, rpm and Arch inspection, arm binaries under qemu. The job has not run on these commits (see Open) |
 | 7. Let the release smoke job repeat it on the published files                                            | WRITTEN | `release.yml` smoke job: checksums, the `.deb`, man page, metainfo, changelog version, arm binaries under qemu |
 | 8. Make the path findable: install guide, landing page, hero                                             | DONE   | website battery green in a scratch build: 26 pages, drift guards, `html-validate`, 182 unit tests, 38 browser checks |
@@ -34,6 +34,20 @@
 | `W: appstream-metadata-missing-modalias-provide`    | three `<modalias type="usb">` lines in the metainfo, pinned to the udev rules         |
 | `W: absolute-symlink-in-top-level-folder`           | `emeet-pixy -> emeet-pixyd` (relative)                                                 |
 
+### Tags the first fixes would have met (read in lintian's source, 2.122 to 2.144)
+
+Lintian is not in nixpkgs and no container runtime runs here, so the checks below were read instead of run (`lib/Lintian/Check/Debian/Changelog.pm`, `Documentation/Manual.pm`, `Udev.pm`, `tags/<letter>/<tag>.tag`).
+
+| Tag and severity                                        | Condition                                                                                                        | What the packages do now                                                                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `E: uncompressed-manual-page`, `E: poor-compression-in-manual-page` | a manual page that is not a `gzip -9n` archive                                                              | `scripts/compress-man-pages.sh` (GoReleaser `before` hook) writes `packaging/man/dist/*.1.gz` for all three formats |
+| `W: wrong-name-for-changelog-of-native-package`         | a version without a Debian revision makes the package native, and native packages ship `changelog.gz`           | `release: 1` in the `nfpms` block: deb `X.Y.Z-1`, rpm release 1, Arch `pkgver X.Y.Z-1`                     |
+| `W: changelog-not-compressed-with-max-compression`      | the changelog is not gzip at level 9                                                                            | not met: nfpm writes `changelog.Debian.gz` with `gzip.BestCompression` (line 542 of `deb/deb.go`)         |
+| `W: initial-upload-closes-no-bugs`                      | one changelog entry in revision 1 and no `Closes`                                                               | an override line in `packaging/debian/lintian-overrides`; a Go pin removes it with the second entry       |
+| `W: debian-changelog-line-too-long`                     | a line of the latest entry from 80 columns                                                                       | `TestPackaging_ChangelogNotesFitLintianWidth`                                                               |
+| `W: appstream-metadata-validation-failed`               | `appstreamcli validate-tree` fails                                                                              | not met: validation passes in `--pedantic` mode                                                            |
+| `W: bad-whatis-entry`, `groff-message`                  | `lexgrog` or `man --warnings` complains about the page                                                          | not met locally: both silent on the `.1.gz` archives                                                        |
+
 ## Decisions
 
 - **GoReleaser `nfpms` for `.deb`, `.rpm` and Arch.** One source tree, three formats, built on the tag that already publishes the tarballs. Alpine is not built: without a systemd user session the unit is useless there; it is a candidate when someone asks.
@@ -42,6 +56,9 @@
 - **The package changelog is curated, like the release notes.** `packaging/changelog.yaml` carries user-facing notes per release, and `TestPackaging_ReleaseFactsMatchTheChangelog` fails the tag's `verify` job when a release forgets its entry.
 - **Docs and website land before the release that publishes the files.** The website and the install guide already describe the packages. The hero never links an asset the latest release lacks: until the next tag, its armv7 button leads to the build instructions (`landing.spec.ts`, "download button").
 - **A Home Manager module is deferred, not dropped.** It is the right next Nix step for non-NixOS users (TODO_LIST #373).
+- **`release: 1` in the `nfpms` block.** Without it the deb version has no Debian revision, which reads as a Debian-native package, and lintian then wants `changelog.gz` instead of the `changelog.Debian.gz` nfpm writes. With it the deb is `X.Y.Z-1`, the rpm release is 1 and Arch's `pkgver` is `X.Y.Z-1`; the package changelog entries are named `<X.Y.Z>-1` and the release smoke check greps that form.
+- **Manual pages are compressed at package time, not committed as archives.** The `.1` sources stay reviewable text; `scripts/compress-man-pages.sh` produces the `gzip -9n` archives GoReleaser packages, and a Go test runs the hook and checks the header (no name, no timestamp, maximum compression) against the source page.
+- **One lintian override is temporary.** `initial-upload-closes-no-bugs` applies to a first upload to Debian, which never happens here; the line stays exactly as long as the package changelog has one entry, and a Go test says so.
 
 ## Verification log (2026-12-20)
 
@@ -55,7 +72,10 @@
 | `actionlint` and `dprint check` on both workflows and the config                                 | exit 0                                                                 |
 | Go drift pins (`TestPackaging_*`, `TestGoreleaser_*`, `TestWebsiteDocs_*`, `TestFeaturesSummary`) | pass; the release-fact pin fails on a planted stale date               |
 | Website: build, `tsc --noEmit`, CSP patch, `html-validate`, drift guards, vitest, Playwright      | 26 pages; exit 0; 25/26 patched; exit 0; OK (173 and 898 checked); 182 passed; 38 passed |
-| Whole-module lint, race tests, hermetic format check                                             | see the summary of the session that closed this plan                    |
+| Whole-module lint, race tests, hermetic format check                                             | `golangci-lint run ./...` 0 issues; `go test -race -count=1 ./...` exit 0; `nix build .#checks.x86_64-linux.format --no-link` exit 0 |
+| Snapshot with `release: 1`                                                                    | exit 0; deb `Version: 0.7.0~SNAPSHOT-<sha>-1`; `changelog.Debian.gz` opens with `emeet-pixyd (0.7.0-1) unstable; urgency=medium`; rpm changelog `Lars Artmann <git@lars.software> - 0.7.0-1`; Arch `pkgver = 0.7.0-1` |
+| Release smoke check, run locally against the built changelog                                  | matches `v0.7.0`, `v0.8.0` and `v0.8.0-rc1`; rejects a version the changelog lacks                              |
+| Compressed manual pages in the snapshot                                                        | `file`: `gzip compressed data, max compression`; header `1f 8b 08 00 00 00 00 00 02 03`; `.1.gz` listed in every deb, rpm and Arch package; `lexgrog` and `man --warnings` silent on the archives |
 
 ## Errata found while executing
 
@@ -65,6 +85,8 @@
 - The landing page scrolled sideways at 390 px: the longer package command in the install card widened the grid track. The card carries `min-w-0`; the command scrolls inside its box.
 - The hero sent a 64-bit ARM visitor without client hints (a `Linux aarch64` user agent) to the amd64 file, because `aarch64` does not match `/arm/i`. Found by the new browser test; Android and Apple Silicon user agents count as 64-bit now.
 - `cmd | head -n 1 | grep -q` under `set -euo pipefail` fails a workflow step with 141 when the early-exit reader cuts the writer. The package assertions capture into a variable and match with a here-string.
+- The release smoke check grepped the changelog for `(X.Y.Z)`, which the `X.Y.Z-1` entries made fail on every tag; it matches the revision now, and the fix was proven against stable, rc and absent versions.
+- Uncompressed manual pages would have failed the validate job as lintian errors, not as the warnings the earlier findings suggested. Nothing local could say so (lintian is in no package set here), so the check's source was read before the next push.
 
 ## Open after this plan
 
@@ -72,4 +94,5 @@
 - TODO_LIST #373: Home Manager module.
 - TODO_LIST #374: cut the next release, so the published assets match the website and the install guide.
 - TODO_LIST #375: report the MDX mis-slice upstream.
-- The CI `validate` job and the website workflow have not run on these commits: they exist only locally until the branch is pushed.
+- The CI `validate` job and the website workflow have not run on these commits: they exist only locally until the branch is pushed. The last pushed commit (`ded639f`) failed on lintian findings, a `golines` finding in the OpenAPI work and the MDX build; every cause is fixed in the tree, none re-run in CI.
+- Lintian on the final files is reasoned from its source, not observed. The first CI run after the push is the proof; if it reports a tag from the table above, the condition column names the check to read.
