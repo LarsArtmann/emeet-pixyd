@@ -162,12 +162,13 @@ camera's intelligence underneath it.
 | **Web UI**             | Dark-themed DataStar control panel with live MJPEG preview, PTZ sliders, and toast notifications |
 | **Waybar integration** | JSON output for a custom Waybar module                                                           |
 | **Status API**         | `GET /api/status` JSON for Quickshell / DankMaterialShell bar widgets                            |
+| **JSON API**           | Every camera command as JSON under `/api`, published as an OpenAPI 3.1 contract for code generation and contract tests |
 | **Hotplug**            | Netlink uevent listener detects USB plug/unplug, auto-re-probes                                  |
 | **Prometheus metrics** | OTel-based metrics at `/metrics` for monitoring                                                  |
 | **NixOS module**       | Systemd user service, udev rules, tmpfiles.d, two lines to enable                                |
 | **Native packages**    | `.deb`, `.rpm`, and Arch packages for amd64, arm64, and armv7 (Raspberry Pi 2 and newer): daemon, udev rules, and the systemd user unit in one install |
 
-The full HTTP route table and the `GET /api/status` field contract are documented in the [HTTP API reference](https://emeet-pixyd.lars.software/reference/http-api/).
+The JSON API is published as an OpenAPI 3.1 document (`GET /openapi.json` or `/openapi.yaml`), so a typed client can be generated from it; the route table, the `GET /api/status` field contract and the error format are documented in the [HTTP API reference](https://emeet-pixyd.lars.software/reference/http-api/).
 
 ## Quick Start
 
