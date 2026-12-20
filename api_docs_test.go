@@ -174,9 +174,22 @@ func success(status string) bool {
 	return strings.HasPrefix(status, "2")
 }
 
-// tableCell makes a document string safe inside a Markdown table cell.
+// tableCell makes a document string safe inside a Markdown table cell: a
+// pipe is escaped, newlines collapse, and outside a code span the characters
+// MDX reads as markup (a tag, an expression, an entity) become entities.
 func tableCell(text string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(text, "|", "\\|"), "\n", " ")
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "|", "\\|"), "\n", " ")
+
+	parts := strings.Split(text, "`")
+	for index := 0; index < len(parts); index += 2 {
+		outside := parts[index]
+		outside = strings.ReplaceAll(outside, "&", "&amp;")
+		outside = strings.ReplaceAll(outside, "<", "&lt;")
+		outside = strings.ReplaceAll(outside, "{", "&#123;")
+		parts[index] = strings.ReplaceAll(outside, "}", "&#125;")
+	}
+
+	return strings.Join(parts, "`")
 }
 
 // documentJSON decodes the document as generic JSON, the way a client sees it.

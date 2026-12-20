@@ -698,3 +698,71 @@ func TestOpenAPI_DeterministicRendering(t *testing.T) {
 		t.Error("unreachable")
 	}
 }
+
+// TestOpenAPI_ReferencePageIsMDXSafe keeps the generated sections valid MDX.
+// MDX reads "<" as a tag and "{" as an expression outside code, and a table
+// row with a stray pipe loses a column; either fails the website build.
+func TestOpenAPI_ReferencePageIsMDXSafe(t *testing.T) {
+	t.Parallel()
+
+	for _, section := range generatedSections(t) {
+		inFence := false
+		columns := -1
+
+		for _, line := range strings.Split(section.body, "\n") {
+			switch {
+			case strings.HasPrefix(line, "```"):
+				inFence = !inFence
+
+				continue
+			case inFence:
+				continue
+			case !strings.HasPrefix(line, "|"):
+				columns = -1
+			}
+
+			if strings.ContainsAny(outsideCode(line), "<{") {
+				t.Errorf("section %q carries MDX markup outside code: %s", section.name, line)
+			}
+
+			if !strings.HasPrefix(line, "|") {
+				continue
+			}
+
+			if count := unescapedPipes(line); columns < 0 {
+				columns = count
+			} else if count != columns {
+				t.Errorf("section %q: a table row has %d columns, its header %d: %s", section.name, count, columns, line)
+			}
+		}
+	}
+}
+
+// outsideCode removes the inline code spans of a line.
+func outsideCode(line string) string {
+	parts := strings.Split(line, "`")
+	kept := make([]string, 0, len(parts)/2+1)
+
+	for index := 0; index < len(parts); index += 2 {
+		kept = append(kept, parts[index])
+	}
+
+	return strings.Join(kept, "")
+}
+
+// unescapedPipes counts the cell separators of a table row.
+func unescapedPipes(line string) int {
+	count := 0
+
+	for index, character := range line {
+		if character != '|' {
+			continue
+		}
+
+		if index == 0 || line[index-1] != '\\' {
+			count++
+		}
+	}
+
+	return count
+}
