@@ -184,6 +184,12 @@ func commandErrors() []int {
 	}
 }
 
+// readErrors are the statuses of an operation that only reads daemon state:
+// the daemon failed internally (500).
+func readErrors() []int {
+	return []int{http.StatusInternalServerError}
+}
+
 // bodyErrors are commandErrors plus the unreadable body (400) and the wrong
 // content type (415).
 func bodyErrors() []int {
@@ -206,6 +212,7 @@ func registerStatusOperations(api huma.API, server *webServer) {
 				"so a client tells a stopped daemon (connection refused) from an offline camera (`online` false). "+
 				"Field names are a stable public interface: existing fields are never renamed or removed.",
 			[]string{tagStatus},
+			readErrors()...,
 		),
 		func(ctx context.Context, _ *struct{}) (*statusOutput, error) {
 			return &statusOutput{Body: server.status(ctx)}, nil
@@ -220,6 +227,7 @@ func registerStatusOperations(api huma.API, server *webServer) {
 				"`degraded` reports optional capabilities that are unavailable (a missing ffmpeg, v4l2-ctl, wpctl or notify-send). "+
 				"Use getStatus instead when the daemon itself must not be confused with the camera.",
 			[]string{tagStatus},
+			append(readErrors(), http.StatusServiceUnavailable)...,
 		),
 		func(_ context.Context, _ *struct{}) (*healthOutput, error) {
 			return server.health(), nil
@@ -470,6 +478,7 @@ func registerPresetOperations(api huma.API, server *webServer) {
 			http.MethodGet, "/api/preset", "getPresets", "List the saved presets",
 			"Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores.",
 			[]string{tagPresets},
+			readErrors()...,
 		),
 		func(_ context.Context, _ *struct{}) (*presetListOutput, error) {
 			return &presetListOutput{Body: server.presets()}, nil
