@@ -104,7 +104,7 @@ func humaProblem(status int, msg string, errs ...error) huma.StatusError { //nol
 
 // apiRequestFailure names the request-layer failure behind a status Huma
 // reports without an error value of its own.
-func apiRequestFailure(status int) error { //nolint:erraudit // returns declared sentinels; a concrete error type would add no consumer
+func apiRequestFailure(status int) error { //nolint:erraudit // returns declared sentinels; no errors.AsType consumer
 	switch status {
 	case http.StatusBadRequest:
 		return errAPIBadRequest

@@ -709,7 +709,7 @@ func TestOpenAPI_ReferencePageIsMDXSafe(t *testing.T) {
 		inFence := false
 		columns := -1
 
-		for _, line := range strings.Split(section.body, "\n") {
+		for line := range strings.SplitSeq(section.body, "\n") {
 			switch {
 			case strings.HasPrefix(line, "```"):
 				inFence = !inFence
@@ -732,7 +732,8 @@ func TestOpenAPI_ReferencePageIsMDXSafe(t *testing.T) {
 			if count := unescapedPipes(line); columns < 0 {
 				columns = count
 			} else if count != columns {
-				t.Errorf("section %q: a table row has %d columns, its header %d: %s", section.name, count, columns, line)
+				t.Errorf("section %q: a table row has %d columns, its header %d: %s", section.name, count,
+					columns, line)
 			}
 		}
 	}
