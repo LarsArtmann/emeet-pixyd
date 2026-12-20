@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"io"
@@ -663,7 +664,7 @@ func TestAPI_ServesTheOpenAPIDocument(t *testing.T) {
 	t.Parallel()
 
 	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
-	want, err := openAPIDocument().MarshalJSON()
+	want, _, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render the document: %v", err)
 	}
@@ -675,7 +676,7 @@ func TestAPI_ServesTheOpenAPIDocument(t *testing.T) {
 		t.Errorf("Content-Type = %q, want %q", mediaType, mediaTypeOpenAPIJSON)
 	}
 
-	if response.text() != string(want) {
+	if !bytes.Equal(response.body, want) {
 		t.Errorf("served %s differs from the rendered document", openAPIJSONPath)
 	}
 
