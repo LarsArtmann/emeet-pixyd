@@ -136,7 +136,7 @@ func apiConfig() huma.Config {
 			ExternalDocs: &huma.ExternalDocs{URL: apiDocsURL, Description: "HTTP API reference"},
 			Servers: []*huma.Server{{
 				URL:         "http://" + pixy.DefaultWebAddr,
-				Description: "The local daemon on its default listen address; WEB_ADDR changes it.",
+				Description: "The local daemon on its default listen address; EMEET_PIXYD_WEB_ADDR changes it.",
 			}},
 			Tags: []*huma.Tag{
 				{Name: tagStatus, Description: "What the daemon currently believes and observes."},
