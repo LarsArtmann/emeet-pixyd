@@ -41,6 +41,88 @@ The tables are generated from the document. Every listed error status carries
 the [Problem](#errors) body; the document also holds an example for each.
 
 {/* emeet-pixyd:api-endpoints:start */}
+
+### Status
+
+What the daemon currently believes and observes.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/health` | `getHealth` | Probe the daemon and the camera. Liveness probe. Answers 200 while the video node exists and 503 while the camera is offline; `degraded` reports optional capabilities that are unavailable (a missing ffmpeg, v4l2-ctl, wpctl or notify-send). Use getStatus instead when the daemon itself must not be confused with the camera. | `200`, `503`, `default` |
+| `GET` | `/api/status` | `getStatus` | Read the daemon status. The daemon's state and connectivity. Always answers 200 while the daemon runs, even with the camera unplugged, so a client tells a stopped daemon (connection refused) from an offline camera (`online` false). Field names are a stable public interface: existing fields are never renamed or removed. | `200`, `default` |
+
+### Camera
+
+Lens, tracking, audio and gesture control.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/audio/{mode}` | `setAudioMode` | Select the noise-cancellation mode. `nc` applies noise cancellation (the call default), `live` is tuned for streaming, `original` leaves the microphone untouched. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/gesture` | `toggleGesture` | Toggle hand-gesture control. Enables hand-gesture control when it is off and disables it when it is on. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/gesture-off` | `disableGesture` | Disable hand-gesture control. Stops the camera from reacting to hand gestures. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/gesture-on` | `enableGesture` | Enable hand-gesture control. Lets the camera be moved by hand gestures. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/idle` | `stopTracking` | Stop tracking. Stops following and leaves the lens open: the camera stays on but does not move. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/privacy` | `enablePrivacy` | Cover the lens. Closes the hardware shutter. While privacy is the intent, the snapshot and stream endpoints refuse to serve frames. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/toggle-privacy` | `togglePrivacy` | Switch between tracking and privacy. Starts tracking when privacy is the intent, otherwise covers the lens. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/track` | `startTracking` | Start face tracking. Opens the lens and makes the camera follow the selected tracking target (see setTrackingVariant). | `200`, `422`, `500`, `503` |
+| `POST` | `/api/tracking/{variant}` | `setTrackingVariant` | Select the tracking target. Chooses what the camera follows while tracking: `none` (it stays still), a `face`, a `halfbody` or a `fullbody`. The choice persists across daemon restarts. | `200`, `422`, `500`, `503` |
+
+### Automation
+
+Automatic camera management around calls.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/auto` | `toggleAutoMode` | Switch automatic management on or off. Selects `full` when automatic management is off, otherwise `off`. Use setAutoMode to select a strategy directly. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/auto/{mode}` | `setAutoMode` | Select the automatic management strategy. `off` never acts on its own. `full` enables tracking and noise cancellation when a call starts and covers the lens when it ends; `tracking-only` and `privacy-only` apply just that half. The strategy persists across daemon restarts. | `200`, `422`, `500`, `503` |
+
+### PTZ
+
+Motor position and speed of the three axes.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/center` | `centerCamera` | Move every axis to its home position. Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. Stops tracking first if it is active. | `200`, `422`, `500`, `503` |
+| `GET` | `/api/ptz` | `getPTZ` | Read the camera position. The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). Answers 503 while the camera is offline. | `200`, `500`, `503` |
+| `POST` | `/api/ptz/pan` | `setPan` | Move pan to an absolute position. Moves the head horizontally. Values outside the hardware range are rejected; compute a relative move client-side from getPTZ. | `200`, `400`, `415`, `422`, `500`, `503` |
+| `POST` | `/api/ptz/tilt` | `setTilt` | Move tilt to an absolute position. Moves the head vertically. At or below -85 degrees, while tracking or idle, the firmware covers the lens (the hardware privacy trap); the daemon re-asserts the camera mode once the head settles, so a mode command issued right after this move still lands. | `200`, `400`, `415`, `422`, `500`, `503` |
+| `POST` | `/api/ptz/zoom` | `setZoom` | Move zoom to an absolute position. Changes the zoom level in percent; 100 is the wide end. | `200`, `400`, `415`, `422`, `500`, `503` |
+| `POST` | `/api/speed/pan` | `setPanSpeed` | Set the pan motor speed. Writes the speed the pan motor uses for later moves; it is re-asserted after the camera re-appears. The unit is not hardware-verified. 0 keeps the firmware default for the axis. | `200`, `400`, `415`, `422`, `500`, `503` |
+| `POST` | `/api/speed/tilt` | `setTiltSpeed` | Set the tilt motor speed. Writes the speed the tilt motor uses for later moves; it is re-asserted after the camera re-appears. The unit is not hardware-verified. 0 keeps the firmware default for the axis. | `200`, `400`, `415`, `422`, `500`, `503` |
+| `POST` | `/api/speed/zoom` | `setZoomSpeed` | Set the zoom motor speed. Writes the speed the zoom motor uses for later moves; it is re-asserted after the camera re-appears. The unit is not hardware-verified. 0 keeps the firmware default for the axis. | `200`, `400`, `415`, `422`, `500`, `503` |
+
+### Presets
+
+Named positions and their hardware mirror.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/preset` | `getPresets` | List the saved presets. Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores. | `200`, `default` |
+| `POST` | `/api/preset/delete/{name}` | `deletePreset` | Delete a preset. Removes the preset. The camera does not move. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/load/{name}` | `loadPreset` | Move the camera to a preset. Moves every axis to the saved position and answers with the position the camera reports afterwards. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/pull` | `pullPresets` | Import the hardware slots as presets. Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/push/{name}` | `pushPreset` | Mirror a preset into a hardware slot. Moves the physical camera to the preset position and stores it in the camera's own motor-slot memory (slots follow the alphabetical preset order, at most 8). Answers 404 for an unknown preset and 400 when the preset maps to no slot. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/save/{name}` | `savePreset` | Save the current position as a preset. Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline. | `200`, `400`, `404`, `422`, `500`, `503` |
+
+### Maintenance
+
+Resynchronization and device discovery.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/probe` | `probeDevices` | Rescan for the camera. Scans the system for the camera again, for example after it was plugged in or switched on. Answers 200 even when nothing is found; `status.online` reports the outcome. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/sync` | `syncState` | Re-sync the daemon with the hardware. Re-asserts the believed camera mode onto the hardware and adopts the audio mode and the gesture setting from it. Safe to call at any time, for example after the camera re-appeared. | `200`, `422`, `500`, `503` |
+
+### Media
+
+The still frame, the live stream and the metrics; not JSON.
+
+| Method | Path | Operation | Description | Answers |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/snapshot` | `getSnapshot` | Capture a still frame. One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured. | `200`, `503` |
+| `GET` | `/api/stream` | `getStream` | Stream the live view. A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.ffmpeg_missing` when ffmpeg is not installed. | `200`, `503` |
+| `GET` | `/metrics` | `getMetrics` | Read the Prometheus metrics. Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics. | `200`, `503` |
+
 {/* emeet-pixyd:api-endpoints:end */}
 
 ## Actions
@@ -50,6 +132,35 @@ Every command answers an Action. `message` is the text the CLI prints,
 only on operations that move the camera. Captured from a simulated camera:
 
 {/* emeet-pixyd:api-example-action:start */}
+
+```json
+{
+  "message": "tracking on",
+  "status": {
+    "camera": "tracking",
+    "device": "/dev/video0",
+    "model": "",
+    "online": true,
+    "controllable": true,
+    "inCall": false,
+    "auto": "full",
+    "audio": "nc",
+    "gesture": false,
+    "battery": "87% (discharging)",
+    "batteryPercent": 87,
+    "version": "dev",
+    "degraded": false,
+    "trackMode": "face",
+    "speeds": {
+      "pan": 0.5
+    },
+    "presets": [
+      "desk"
+    ]
+  }
+}
+```
+
 {/* emeet-pixyd:api-example-action:end */}
 
 ## Status fields
@@ -62,11 +173,107 @@ runs, even with the camera unplugged, so a client tells a stopped daemon
 parsing error bodies.
 
 {/* emeet-pixyd:api-status:start */}
+
+### Status object
+
+The body of `GET /api/status` and the `status` member of every action.
+
+| Field | Type | Presence | Description |
+| --- | --- | --- | --- |
+| `camera` | string: `idle`, `tracking`, `privacy` | always | Desired camera mode (the user's intent). Connectivity is reported separately by online and controllable. |
+| `device` | string | always | Video device path of the camera (for example /dev/video0); empty while offline. |
+| `model` | string | always | Recognized model (PIXY, PIXY 2K, Piko Dual or a fixed-lens EMEET webcam); empty when no EMEET device is present. |
+| `online` | boolean | always | True while the video node exists, i.e. frames are possible. |
+| `controllable` | boolean | always | True while the HID node exists, i.e. vendor commands can be delivered. |
+| `inCall` | boolean | always | True while another process has the camera open. |
+| `auto` | string: `off`, `full`, `tracking-only`, `privacy-only` | always | Automatic camera-management strategy. |
+| `audio` | string: `nc`, `live`, `original` | always | Microphone noise-cancellation mode. |
+| `gesture` | boolean | always | True while hand-gesture control is enabled. |
+| `battery` | string | optional | Battery readout as the panel shows it (for example "80% (charging)"); absent when the device answered no battery query. |
+| `batteryPercent` | integer, 0 to 100 | optional | Battery charge in percent; absent when the device answered no battery query. |
+| `batteryCharging` | boolean | optional | True while the battery is charging; absent when the device answered no battery query. |
+| `version` | string | always | Version of the running daemon ("dev" for unreleased builds). |
+| `degraded` | boolean | always | True while an optional capability is unavailable; see reasons. |
+| `reasons` |  | optional | Why the daemon is degraded, one entry per unavailable capability; absent while everything is available. |
+| `unsupportedHint` | string | optional | Why a recognized EMEET device is not controllable (fixed-lens webcam or unknown product ID) and how to opt in; absent while nothing is recognized. |
+| `update` | object `UpdateInfo` | optional | Newer release found by the daily update check; absent while this is the newest release or before the first check. |
+| `trackMode` | string: `none`, `face`, `halfbody`, `fullbody` | always | Tracking target in effect: which subject the camera follows while tracking (face until it was set once). |
+| `speeds` | object `MotorSpeeds` | optional | Configured motor speeds; absent while no speed was ever set. |
+| `presets` |  | optional | Names of the saved presets, sorted; absent when none are saved. |
+
+### `speeds`
+
+Present only once a speed was set.
+
+| Field | Type | Presence | Description |
+| --- | --- | --- | --- |
+| `pan` | number, 0 to 10000 | optional | Speed of the pan motor; absent when none is configured. |
+| `tilt` | number, 0 to 10000 | optional | Speed of the tilt motor; absent when none is configured. |
+| `zoom` | number, 0 to 10000 | optional | Speed of the zoom motor; absent when none is configured. |
+
+### `update`
+
+Present only while a newer release was found.
+
+| Field | Type | Presence | Description |
+| --- | --- | --- | --- |
+| `version` | string | always | Git tag of the newer release, for example v0.8.0. |
+| `url` | string | always | Release page of the newer release. |
+
+### Position
+
+Pan and tilt in degrees, zoom in percent.
+
+| Field | Type | Presence | Description |
+| --- | --- | --- | --- |
+| `pan` | integer, -150 to 150 | always | Horizontal position in degrees; 0 is centered. |
+| `tilt` | integer, -90 to 90 | always | Vertical position in degrees; positive tilts up, 0 is level. |
+| `zoom` | integer, 100 to 150 | always | Zoom level in percent; 100 is the wide end. |
+
+### Problem
+
+The body of every error.
+
+| Field | Type | Presence | Description |
+| --- | --- | --- | --- |
+| `title` | string | always | Short, human-readable summary of the problem type: the HTTP status text. |
+| `status` | integer | always | HTTP status code of this response. |
+| `detail` | string | always | Human-readable explanation specific to this occurrence. |
+| `code` | string | optional | Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none. |
+| `family` | string | optional | Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration. |
+| `errors` |  | optional | The individual request violations, when the request was rejected before it reached the daemon. |
+
 {/* emeet-pixyd:api-status:end */}
 
 Captured from a simulated camera with one preset and a configured speed:
 
 {/* emeet-pixyd:api-example-status:start */}
+
+```json
+{
+  "camera": "privacy",
+  "device": "/dev/video0",
+  "model": "",
+  "online": true,
+  "controllable": true,
+  "inCall": false,
+  "auto": "full",
+  "audio": "nc",
+  "gesture": false,
+  "battery": "87% (discharging)",
+  "batteryPercent": 87,
+  "version": "dev",
+  "degraded": false,
+  "trackMode": "face",
+  "speeds": {
+    "pan": 0.5
+  },
+  "presets": [
+    "desk"
+  ]
+}
+```
+
 {/* emeet-pixyd:api-example-status:end */}
 
 ## Errors
@@ -78,6 +285,17 @@ every command that needs it reports the same code, whatever call site noticed
 the absence. Captured while the camera was unplugged:
 
 {/* emeet-pixyd:api-example-problem:start */}
+
+```json
+{
+  "title": "Service Unavailable",
+  "status": 503,
+  "detail": "track tracking: setDeviceState (no device): PIXY not connected",
+  "code": "device.not_found",
+  "family": "infrastructure"
+}
+```
+
 {/* emeet-pixyd:api-example-problem:end */}
 
 A request that violates the document lists every violation in `errors`, each
@@ -85,6 +303,24 @@ with the `location` of the offending value. Captured from a pan move beyond
 the hardware range:
 
 {/* emeet-pixyd:api-example-validation:start */}
+
+```json
+{
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "validation failed",
+  "code": "api.validation_failed",
+  "family": "rejection",
+  "errors": [
+    {
+      "message": "expected number <= 150",
+      "location": "body.pan",
+      "value": 999
+    }
+  ]
+}
+```
+
 {/* emeet-pixyd:api-example-validation:end */}
 
 | Status | Meaning                                       | Codes the status carries                                                              |

@@ -1,0 +1,2238 @@
+$schema: https://spec.openapis.org/oas/3.1/schema/2022-10-07
+openapi: 3.1.0
+info:
+  contact:
+    name: emeet-pixyd
+    url: https://emeet-pixyd.lars.software/reference/http-api/
+  description: |-
+    Control the EMEET PIXY dual-camera webcam through the local `emeet-pixyd` daemon.
+
+    - Every operation answers JSON, and request bodies are JSON (`Content-Type: application/json`).
+    - Every error is an RFC 9457 problem details document (`application/problem+json`) with a machine-readable `code` and `family`; a failed command never answers 2xx.
+    - The daemon listens on loopback and has no authentication: every process of the desktop user can control the camera. Expose it remotely only through an authenticating reverse proxy.
+    - The camera mode is the user's intent; `status.online` and `status.controllable` report whether hardware is present to act on it. A command that needs the missing device answers 503 with code `device.not_found`.
+    - `GET /api/snapshot`, `GET /api/stream` and `GET /metrics` are not JSON and are described here for completeness. The web panel's own transport under `/ui/*` is not a public interface.
+  license:
+    name: MIT
+  title: emeet-pixyd API
+  version: dev
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+servers:
+  - description: The local daemon on its default listen address; WEB_ADDR changes it.
+    url: http://127.0.0.1:8090
+tags:
+  - description: What the daemon currently believes and observes.
+    name: Status
+  - description: Lens, tracking, audio and gesture control.
+    name: Camera
+  - description: Automatic camera management around calls.
+    name: Automation
+  - description: Motor position and speed of the three axes.
+    name: PTZ
+  - description: Named positions and their hardware mirror.
+    name: Presets
+  - description: Resynchronization and device discovery.
+    name: Maintenance
+  - description: The still frame, the live stream and the metrics; not JSON.
+    name: Media
+externalDocs:
+  description: HTTP API reference
+  url: https://emeet-pixyd.lars.software/reference/http-api/
+paths:
+  /api/audio/{mode}:
+    post:
+      description: "`nc` applies noise cancellation (the call default), `live` is tuned for streaming, `original` leaves the microphone untouched."
+      operationId: setAudioMode
+      parameters:
+        - description: Noise-cancellation mode to select.
+          in: path
+          name: mode
+          required: true
+          schema:
+            description: Noise-cancellation mode to select.
+            enum:
+              - nc
+              - live
+              - original
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.mode
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "audio nc: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Select the noise-cancellation mode
+      tags:
+        - Camera
+  /api/auto:
+    post:
+      description: Selects `full` when automatic management is off, otherwise `off`. Use setAutoMode to select a strategy directly.
+      operationId: toggleAutoMode
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "auto: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Switch automatic management on or off
+      tags:
+        - Automation
+  /api/auto/{mode}:
+    post:
+      description: "`off` never acts on its own. `full` enables tracking and noise cancellation when a call starts and covers the lens when it ends; `tracking-only` and `privacy-only` apply just that half. The strategy persists across daemon restarts."
+      operationId: setAutoMode
+      parameters:
+        - description: Automatic camera-management strategy to select.
+          in: path
+          name: mode
+          required: true
+          schema:
+            description: Automatic camera-management strategy to select.
+            enum:
+              - "off"
+              - full
+              - tracking-only
+              - privacy-only
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.mode
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "auto nc: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Select the automatic management strategy
+      tags:
+        - Automation
+  /api/center:
+    post:
+      description: Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. Stops tracking first if it is active.
+      operationId: centerCamera
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "center: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Move every axis to its home position
+      tags:
+        - PTZ
+  /api/gesture:
+    post:
+      description: Enables hand-gesture control when it is off and disables it when it is on.
+      operationId: toggleGesture
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "gesture: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Toggle hand-gesture control
+      tags:
+        - Camera
+  /api/gesture-off:
+    post:
+      description: Stops the camera from reacting to hand gestures.
+      operationId: disableGesture
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "gesture-off: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Disable hand-gesture control
+      tags:
+        - Camera
+  /api/gesture-on:
+    post:
+      description: Lets the camera be moved by hand gestures.
+      operationId: enableGesture
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "gesture-on: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Enable hand-gesture control
+      tags:
+        - Camera
+  /api/health:
+    get:
+      description: Liveness probe. Answers 200 while the video node exists and 503 while the camera is offline; `degraded` reports optional capabilities that are unavailable (a missing ffmpeg, v4l2-ctl, wpctl or notify-send). Use getStatus instead when the daemon itself must not be confused with the camera.
+      operationId: getHealth
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: OK
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+          description: "The camera is offline: the video node is missing."
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Error
+      summary: Probe the daemon and the camera
+      tags:
+        - Status
+  /api/idle:
+    post:
+      description: "Stops following and leaves the lens open: the camera stays on but does not move."
+      operationId: stopTracking
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "idle: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Stop tracking
+      tags:
+        - Camera
+  /api/preset:
+    get:
+      description: Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores.
+      operationId: getPresets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresetList"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Error
+      summary: List the saved presets
+      tags:
+        - Presets
+  /api/preset/delete/{name}:
+    post:
+      description: Removes the preset. The camera does not move.
+      operationId: deletePreset
+      parameters:
+        - description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+          in: path
+          name: name
+          required: true
+          schema:
+            description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+            maxLength: 32
+            minLength: 1
+            pattern: ^\S+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: "preset delete desk: preset name \"bad/name\" contains an illegal character: invalid preset name"
+                code: preset.name_invalid
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "404":
+          content:
+            application/problem+json:
+              example:
+                title: Not Found
+                status: 404
+                detail: "preset delete desk: preset not found"
+                code: preset.not_found
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.name
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "preset delete desk: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Delete a preset
+      tags:
+        - Presets
+  /api/preset/load/{name}:
+    post:
+      description: Moves every axis to the saved position and answers with the position the camera reports afterwards.
+      operationId: loadPreset
+      parameters:
+        - description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+          in: path
+          name: name
+          required: true
+          schema:
+            description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+            maxLength: 32
+            minLength: 1
+            pattern: ^\S+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: "preset load desk: preset name \"bad/name\" contains an illegal character: invalid preset name"
+                code: preset.name_invalid
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "404":
+          content:
+            application/problem+json:
+              example:
+                title: Not Found
+                status: 404
+                detail: "preset load desk: preset not found"
+                code: preset.not_found
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.name
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "preset load desk: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Move the camera to a preset
+      tags:
+        - Presets
+  /api/preset/pull:
+    post:
+      description: Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep.
+      operationId: pullPresets
+      parameters:
+        - description: Sweep the hardware slots and report what would be stored, without storing anything.
+          explode: false
+          in: query
+          name: dryRun
+          schema:
+            description: Sweep the hardware slots and report what would be stored, without storing anything.
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: "preset pull: preset name \"bad/name\" contains an illegal character: invalid preset name"
+                code: preset.name_invalid
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "404":
+          content:
+            application/problem+json:
+              example:
+                title: Not Found
+                status: 404
+                detail: "preset pull: preset not found"
+                code: preset.not_found
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "preset pull: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Import the hardware slots as presets
+      tags:
+        - Presets
+  /api/preset/push/{name}:
+    post:
+      description: Moves the physical camera to the preset position and stores it in the camera's own motor-slot memory (slots follow the alphabetical preset order, at most 8). Answers 404 for an unknown preset and 400 when the preset maps to no slot.
+      operationId: pushPreset
+      parameters:
+        - description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+          in: path
+          name: name
+          required: true
+          schema:
+            description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+            maxLength: 32
+            minLength: 1
+            pattern: ^\S+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: "preset push desk: preset name \"bad/name\" contains an illegal character: invalid preset name"
+                code: preset.name_invalid
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "404":
+          content:
+            application/problem+json:
+              example:
+                title: Not Found
+                status: 404
+                detail: "preset push desk: preset not found"
+                code: preset.not_found
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.name
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "preset push desk: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Mirror a preset into a hardware slot
+      tags:
+        - Presets
+  /api/preset/save/{name}:
+    post:
+      description: Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline.
+      operationId: savePreset
+      parameters:
+        - description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+          in: path
+          name: name
+          required: true
+          schema:
+            description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
+            maxLength: 32
+            minLength: 1
+            pattern: ^\S+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: "preset save desk: preset name \"bad/name\" contains an illegal character: invalid preset name"
+                code: preset.name_invalid
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "404":
+          content:
+            application/problem+json:
+              example:
+                title: Not Found
+                status: 404
+                detail: "preset save desk: preset not found"
+                code: preset.not_found
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.name
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "preset save desk: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Save the current position as a preset
+      tags:
+        - Presets
+  /api/privacy:
+    post:
+      description: Closes the hardware shutter. While privacy is the intent, the snapshot and stream endpoints refuse to serve frames.
+      operationId: enablePrivacy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "privacy: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Cover the lens
+      tags:
+        - Camera
+  /api/probe:
+    post:
+      description: Scans the system for the camera again, for example after it was plugged in or switched on. Answers 200 even when nothing is found; `status.online` reports the outcome.
+      operationId: probeDevices
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "probe: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Rescan for the camera
+      tags:
+        - Maintenance
+  /api/ptz:
+    get:
+      description: The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). Answers 503 while the camera is offline.
+      operationId: getPTZ
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PTZPosition"
+          description: OK
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: the camera is offline; there is no position to read
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Read the camera position
+      tags:
+        - PTZ
+  /api/ptz/pan:
+    post:
+      description: Moves the head horizontally. Values outside the hardware range are rejected; compute a relative move client-side from getPTZ.
+      operationId: setPan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MovePan"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: request body is required
+                code: api.bad_request
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "415":
+          content:
+            application/problem+json:
+              example:
+                title: Unsupported Media Type
+                status: 415
+                detail: request body content type is not supported
+                code: api.unsupported_media_type
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "ptz pan: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Move pan to an absolute position
+      tags:
+        - PTZ
+  /api/ptz/tilt:
+    post:
+      description: Moves the head vertically. At or below -85 degrees, while tracking or idle, the firmware covers the lens (the hardware privacy trap); the daemon re-asserts the camera mode once the head settles, so a mode command issued right after this move still lands.
+      operationId: setTilt
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveTilt"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: request body is required
+                code: api.bad_request
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "415":
+          content:
+            application/problem+json:
+              example:
+                title: Unsupported Media Type
+                status: 415
+                detail: request body content type is not supported
+                code: api.unsupported_media_type
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "ptz tilt: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Move tilt to an absolute position
+      tags:
+        - PTZ
+  /api/ptz/zoom:
+    post:
+      description: Changes the zoom level in percent; 100 is the wide end.
+      operationId: setZoom
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveZoom"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: request body is required
+                code: api.bad_request
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "415":
+          content:
+            application/problem+json:
+              example:
+                title: Unsupported Media Type
+                status: 415
+                detail: request body content type is not supported
+                code: api.unsupported_media_type
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "ptz zoom: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Move zoom to an absolute position
+      tags:
+        - PTZ
+  /api/snapshot:
+    get:
+      description: One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured.
+      operationId: getSnapshot
+      responses:
+        "200":
+          content:
+            image/jpeg:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+          description: A single JPEG frame.
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: The frame cannot be served; the code names the reason.
+      summary: Capture a still frame
+      tags:
+        - Media
+  /api/speed/pan:
+    post:
+      description: Writes the speed the pan motor uses for later moves; it is re-asserted after the camera re-appears. The unit is not hardware-verified. 0 keeps the firmware default for the axis.
+      operationId: setPanSpeed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MotorSpeedPan"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: request body is required
+                code: api.bad_request
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "415":
+          content:
+            application/problem+json:
+              example:
+                title: Unsupported Media Type
+                status: 415
+                detail: request body content type is not supported
+                code: api.unsupported_media_type
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "speed pan: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Set the pan motor speed
+      tags:
+        - PTZ
+  /api/speed/tilt:
+    post:
+      description: Writes the speed the tilt motor uses for later moves; it is re-asserted after the camera re-appears. The unit is not hardware-verified. 0 keeps the firmware default for the axis.
+      operationId: setTiltSpeed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MotorSpeedTilt"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: request body is required
+                code: api.bad_request
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "415":
+          content:
+            application/problem+json:
+              example:
+                title: Unsupported Media Type
+                status: 415
+                detail: request body content type is not supported
+                code: api.unsupported_media_type
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "speed tilt: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Set the tilt motor speed
+      tags:
+        - PTZ
+  /api/speed/zoom:
+    post:
+      description: Writes the speed the zoom motor uses for later moves; it is re-asserted after the camera re-appears. The unit is not hardware-verified. 0 keeps the firmware default for the axis.
+      operationId: setZoomSpeed
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MotorSpeedZoom"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                title: Bad Request
+                status: 400
+                detail: request body is required
+                code: api.bad_request
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Bad Request
+        "415":
+          content:
+            application/problem+json:
+              example:
+                title: Unsupported Media Type
+                status: 415
+                detail: request body content type is not supported
+                code: api.unsupported_media_type
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "speed zoom: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Set the zoom motor speed
+      tags:
+        - PTZ
+  /api/status:
+    get:
+      description: "The daemon's state and connectivity. Always answers 200 while the daemon runs, even with the camera unplugged, so a client tells a stopped daemon (connection refused) from an offline camera (`online` false). Field names are a stable public interface: existing fields are never renamed or removed."
+      operationId: getStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+          description: OK
+        default:
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Error
+      summary: Read the daemon status
+      tags:
+        - Status
+  /api/stream:
+    get:
+      description: A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.ffmpeg_missing` when ffmpeg is not installed.
+      operationId: getStream
+      responses:
+        "200":
+          content:
+            multipart/x-mixed-replace:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+          description: A multipart/x-mixed-replace stream of JPEG frames.
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: The frame cannot be served; the code names the reason.
+      summary: Stream the live view
+      tags:
+        - Media
+  /api/sync:
+    post:
+      description: Re-asserts the believed camera mode onto the hardware and adopts the audio mode and the gesture setting from it. Safe to call at any time, for example after the camera re-appeared.
+      operationId: syncState
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "sync: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Re-sync the daemon with the hardware
+      tags:
+        - Maintenance
+  /api/toggle-privacy:
+    post:
+      description: Starts tracking when privacy is the intent, otherwise covers the lens.
+      operationId: togglePrivacy
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "toggle-privacy: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Switch between tracking and privacy
+      tags:
+        - Camera
+  /api/track:
+    post:
+      description: Opens the lens and makes the camera follow the selected tracking target (see setTrackingVariant).
+      operationId: startTracking
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "track: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Start face tracking
+      tags:
+        - Camera
+  /api/tracking/{variant}:
+    post:
+      description: "Chooses what the camera follows while tracking: `none` (it stays still), a `face`, a `halfbody` or a `fullbody`. The choice persists across daemon restarts."
+      operationId: setTrackingVariant
+      parameters:
+        - description: Tracking target to select.
+          in: path
+          name: variant
+          required: true
+          schema:
+            description: Tracking target to select.
+            enum:
+              - none
+              - face
+              - halfbody
+              - fullbody
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Action"
+          description: OK
+        "422":
+          content:
+            application/problem+json:
+              example:
+                title: Unprocessable Entity
+                status: 422
+                detail: validation failed
+                code: api.validation_failed
+                family: rejection
+                errors:
+                  - message: expected value to be one of the documented values
+                    location: path.variant
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "tracking face: device not found"
+                code: device.not_found
+                family: infrastructure
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Service Unavailable
+      summary: Select the tracking target
+      tags:
+        - Camera
+  /metrics:
+    get:
+      description: Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics.
+      operationId: getMetrics
+      responses:
+        "200":
+          content:
+            text/plain:
+              schema:
+                contentMediaType: application/octet-stream
+                format: binary
+                type: string
+          description: Prometheus exposition text.
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: The frame cannot be served; the code names the reason.
+      summary: Read the Prometheus metrics
+      tags:
+        - Media
+components:
+  schemas:
+    Action:
+      additionalProperties: false
+      properties:
+        message:
+          description: Human-readable outcome, the same text the CLI prints.
+          type: string
+        ptz:
+          $ref: "#/components/schemas/PTZPosition"
+          description: Camera position after the move; present only on operations that move the camera.
+        status:
+          $ref: "#/components/schemas/Status"
+          description: The daemon state after the command.
+      required:
+        - message
+        - status
+      type: object
+    ErrorDetail:
+      additionalProperties: false
+      properties:
+        location:
+          description: Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'
+          type: string
+        message:
+          description: Error message text
+          type: string
+        value:
+          description: The value at the given location
+      type: object
+    Health:
+      additionalProperties: false
+      properties:
+        camera:
+          description: Desired camera mode (the user's intent).
+          enum:
+            - idle
+            - tracking
+            - privacy
+          type: string
+        degraded:
+          description: True while an optional capability is unavailable; see reasons.
+          type: boolean
+        reasons:
+          description: Why the daemon is degraded, one entry per unavailable capability; absent while everything is available.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        status:
+          description: ok while the video node exists; offline answers 503.
+          enum:
+            - ok
+            - offline
+          type: string
+        version:
+          description: Version of the running daemon ("dev" for unreleased builds).
+          type: string
+      required:
+        - status
+        - camera
+        - version
+        - degraded
+      type: object
+    MotorSpeedPan:
+      additionalProperties: false
+      properties:
+        speedPan:
+          description: Motor speed for the pan axis. The unit is not hardware-verified; 0 clears the preference.
+          format: double
+          maximum: 10000
+          minimum: 0
+          type: number
+      required:
+        - speedPan
+      type: object
+    MotorSpeedTilt:
+      additionalProperties: false
+      properties:
+        speedTilt:
+          description: Motor speed for the tilt axis. The unit is not hardware-verified; 0 clears the preference.
+          format: double
+          maximum: 10000
+          minimum: 0
+          type: number
+      required:
+        - speedTilt
+      type: object
+    MotorSpeedZoom:
+      additionalProperties: false
+      properties:
+        speedZoom:
+          description: Motor speed for the zoom axis. The unit is not hardware-verified; 0 clears the preference.
+          format: double
+          maximum: 10000
+          minimum: 0
+          type: number
+      required:
+        - speedZoom
+      type: object
+    MotorSpeeds:
+      additionalProperties: false
+      properties:
+        pan:
+          description: Speed of the pan motor; absent when none is configured.
+          format: double
+          maximum: 10000
+          minimum: 0
+          type: number
+        tilt:
+          description: Speed of the tilt motor; absent when none is configured.
+          format: double
+          maximum: 10000
+          minimum: 0
+          type: number
+        zoom:
+          description: Speed of the zoom motor; absent when none is configured.
+          format: double
+          maximum: 10000
+          minimum: 0
+          type: number
+      type: object
+    MovePan:
+      additionalProperties: false
+      properties:
+        pan:
+          description: Target pan position in degrees; 0 is centered.
+          format: int64
+          maximum: 150
+          minimum: -150
+          type: integer
+      required:
+        - pan
+      type: object
+    MoveTilt:
+      additionalProperties: false
+      properties:
+        tilt:
+          description: Target tilt position in degrees; positive tilts up, 0 is level.
+          format: int64
+          maximum: 90
+          minimum: -90
+          type: integer
+      required:
+        - tilt
+      type: object
+    MoveZoom:
+      additionalProperties: false
+      properties:
+        zoom:
+          description: Target zoom level in percent; 100 is the wide end.
+          format: int64
+          maximum: 150
+          minimum: 100
+          type: integer
+      required:
+        - zoom
+      type: object
+    PTZPosition:
+      additionalProperties: false
+      properties:
+        pan:
+          description: Horizontal position in degrees; 0 is centered.
+          format: int64
+          maximum: 150
+          minimum: -150
+          type: integer
+        tilt:
+          description: Vertical position in degrees; positive tilts up, 0 is level.
+          format: int64
+          maximum: 90
+          minimum: -90
+          type: integer
+        zoom:
+          description: Zoom level in percent; 100 is the wide end.
+          format: int64
+          maximum: 150
+          minimum: 100
+          type: integer
+      required:
+        - pan
+        - tilt
+        - zoom
+      type: object
+    Preset:
+      additionalProperties: false
+      properties:
+        name:
+          description: The preset's name, unique among the saved presets.
+          type: string
+        position:
+          $ref: "#/components/schemas/PTZPosition"
+          description: The saved camera position.
+      required:
+        - name
+        - position
+      type: object
+    PresetList:
+      additionalProperties: false
+      properties:
+        limit:
+          description: Maximum number of presets the daemon stores.
+          format: int64
+          type: integer
+        presets:
+          description: The saved presets, sorted by name; an empty list when none are saved.
+          items:
+            $ref: "#/components/schemas/Preset"
+          type:
+            - array
+            - "null"
+      required:
+        - presets
+        - limit
+      type: object
+    Problem:
+      additionalProperties: false
+      properties:
+        code:
+          description: Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none.
+          type: string
+        detail:
+          description: Human-readable explanation specific to this occurrence.
+          type: string
+        errors:
+          description: The individual request violations, when the request was rejected before it reached the daemon.
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+          type:
+            - array
+            - "null"
+        family:
+          description: "Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration."
+          type: string
+        status:
+          description: HTTP status code of this response.
+          format: int64
+          type: integer
+        title:
+          description: "Short, human-readable summary of the problem type: the HTTP status text."
+          type: string
+      required:
+        - title
+        - status
+        - detail
+      type: object
+    Status:
+      additionalProperties: false
+      properties:
+        audio:
+          description: Microphone noise-cancellation mode.
+          enum:
+            - nc
+            - live
+            - original
+          type: string
+        auto:
+          description: Automatic camera-management strategy.
+          enum:
+            - "off"
+            - full
+            - tracking-only
+            - privacy-only
+          type: string
+        battery:
+          description: Battery readout as the panel shows it (for example "80% (charging)"); absent when the device answered no battery query.
+          type: string
+        batteryCharging:
+          description: True while the battery is charging; absent when the device answered no battery query.
+          type: boolean
+        batteryPercent:
+          description: Battery charge in percent; absent when the device answered no battery query.
+          format: int64
+          maximum: 100
+          minimum: 0
+          type: integer
+        camera:
+          description: Desired camera mode (the user's intent). Connectivity is reported separately by online and controllable.
+          enum:
+            - idle
+            - tracking
+            - privacy
+          type: string
+        controllable:
+          description: True while the HID node exists, i.e. vendor commands can be delivered.
+          type: boolean
+        degraded:
+          description: True while an optional capability is unavailable; see reasons.
+          type: boolean
+        device:
+          description: Video device path of the camera (for example /dev/video0); empty while offline.
+          type: string
+        gesture:
+          description: True while hand-gesture control is enabled.
+          type: boolean
+        inCall:
+          description: True while another process has the camera open.
+          type: boolean
+        model:
+          description: Recognized model (PIXY, PIXY 2K, Piko Dual or a fixed-lens EMEET webcam); empty when no EMEET device is present.
+          type: string
+        online:
+          description: True while the video node exists, i.e. frames are possible.
+          type: boolean
+        presets:
+          description: Names of the saved presets, sorted; absent when none are saved.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        reasons:
+          description: Why the daemon is degraded, one entry per unavailable capability; absent while everything is available.
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        speeds:
+          $ref: "#/components/schemas/MotorSpeeds"
+          description: Configured motor speeds; absent while no speed was ever set.
+        trackMode:
+          description: "Tracking target in effect: which subject the camera follows while tracking (face until it was set once)."
+          enum:
+            - none
+            - face
+            - halfbody
+            - fullbody
+          type: string
+        unsupportedHint:
+          description: Why a recognized EMEET device is not controllable (fixed-lens webcam or unknown product ID) and how to opt in; absent while nothing is recognized.
+          type: string
+        update:
+          $ref: "#/components/schemas/UpdateInfo"
+          description: Newer release found by the daily update check; absent while this is the newest release or before the first check.
+        version:
+          description: Version of the running daemon ("dev" for unreleased builds).
+          type: string
+      required:
+        - camera
+        - device
+        - model
+        - online
+        - controllable
+        - inCall
+        - auto
+        - audio
+        - gesture
+        - version
+        - degraded
+        - trackMode
+      type: object
+    UpdateInfo:
+      additionalProperties: false
+      properties:
+        url:
+          description: Release page of the newer release.
+          type: string
+        version:
+          description: Git tag of the newer release, for example v0.8.0.
+          type: string
+      required:
+        - version
+        - url
+      type: object
