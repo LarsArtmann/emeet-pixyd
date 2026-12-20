@@ -328,6 +328,63 @@ func TestAutoManage_DeviceAppearsRunsReconcile(t *testing.T) {
 	}
 }
 
+// TestAutoManage_PartialEnumeration pins M7 for BOTH partial enumeration
+// orders: whichever node the daemon started with, the tick's re-probe must
+// complete the pair (online + controllable) with exactly one probe call,
+// route the appearance through the reconcile path (lastSyncedAt set), and
+// leave the camera intent untouched.
+func TestAutoManage_PartialEnumeration(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		startVideo  string
+		startHidraw string
+	}{
+		{name: "video present, hidraw appears", startVideo: testVideoDev},
+		{name: "hidraw present, video appears", startHidraw: testHIDDev},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// The appeared HID node must accept the reconcile's report write:
+			// a plain file does, so no failed config-send triggers the
+			// breaker's extra re-probe (which would make this tick probe twice).
+			hidrawPath := filepath.Join(t.TempDir(), "hidraw0")
+			writeFakeFile(t, hidrawPath, "")
+
+			d := newTestDaemon(t, pixy.DesiredPrivacy, tc.startVideo, tc.startHidraw)
+
+			probes := 0
+			d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
+				probes++
+
+				return probeResult{VideoDev: testVideoDev, HidrawDev: hidrawPath}
+			}
+
+			d.autoManage(context.Background())
+
+			if probes != 1 {
+				t.Errorf("autoManage probed %d times, want 1", probes)
+			}
+
+			if p := d.presence(); !p.Online || !p.Controllable {
+				t.Errorf("presence after re-probe = %+v, want online+controllable", p)
+			}
+
+			if readLastSyncedAt(d).IsZero() {
+				t.Error("reconcile did not run after the missing node appeared (lastSyncedAt unset)")
+			}
+
+			if got := readCameraState(d); got != pixy.StatePrivacy {
+				t.Errorf("intent = %q, want %q (re-probe must not write intent)", got, pixy.StatePrivacy)
+			}
+		})
+	}
+}
+
 // TestSimulatorInFlightDetection guards the concurrency proof against being
 // vacuous: the high-water mark must rise on overlap and never fall back.
 func TestSimulatorInFlightDetection(t *testing.T) {
