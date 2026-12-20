@@ -41,8 +41,16 @@ func (v *documentValidator) validate(t *testing.T, response apiResult, method, s
 	t.Helper()
 
 	mediaType, _, _ := strings.Cut(response.header.Get("Content-Type"), ";")
-	pointer := jsonPointer("paths", specPath, strings.ToLower(method), "responses", strconv.Itoa(response.status), "content",
-		mediaType, "schema")
+	pointer := jsonPointer(
+		"paths",
+		specPath,
+		strings.ToLower(method),
+		"responses",
+		strconv.Itoa(response.status),
+		"content",
+		mediaType,
+		"schema",
+	)
 
 	if err := v.check(response, pointer); err != nil {
 		t.Errorf("%s %s: %v", method, specPath, err)
@@ -132,6 +140,7 @@ func requestBodyProperties(t *testing.T, document map[string]any, method, path s
 	paths, _ := document["paths"].(map[string]any)
 	item, _ := paths[path].(map[string]any)
 	operation, _ := item[strings.ToLower(method)].(map[string]any)
+
 	requestBody, _ := operation["requestBody"].(map[string]any)
 	if requestBody == nil {
 		return nil
@@ -323,7 +332,16 @@ func TestDocumentValidator_HasTeeth(t *testing.T) {
 	good := callAPI(t, server, http.MethodGet, "/api/status", nil, "")
 	validator := newDocumentValidator(t)
 
-	statusSchema := jsonPointer("paths", "/api/status", "get", "responses", "200", "content", "application/json", "schema")
+	statusSchema := jsonPointer(
+		"paths",
+		"/api/status",
+		"get",
+		"responses",
+		"200",
+		"content",
+		"application/json",
+		"schema",
+	)
 
 	if err := validator.check(good, statusSchema); err != nil {
 		t.Fatalf("the validator rejects the real status body: %v", err)

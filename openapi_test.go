@@ -35,7 +35,7 @@ const (
 
 // routePattern is the text of a route registration outside the route table:
 // a Handle or HandleFunc call on some value other than the table's own methods.
-var routePattern = regexp.MustCompile(`[\w.\[\]]+\.(Handle|HandleFunc)\(`) //nolint:gochecknoglobals // the one call shape that registers a route on a mux
+var routePattern = regexp.MustCompile(`[\w.\[\]]+\.(Handle|HandleFunc)\(`)
 
 // TestOpenAPI_IsAValidDocument validates the document against the official
 // OpenAPI 3.1 meta-schema, in both published editions, and every Schema Object
@@ -81,6 +81,7 @@ func TestOpenAPI_IsAValidDocument(t *testing.T) {
 		t.Parallel()
 
 		compiler := jsonschema.NewCompiler()
+
 		meta, err := compiler.Compile(jsonSchema2020Dialect)
 		if err != nil {
 			t.Fatalf("compile the JSON Schema meta-schema: %v", err)
@@ -192,6 +193,7 @@ func TestOpenAPI_DocumentHeader(t *testing.T) {
 	}
 
 	servers, _ := document["servers"].([]any)
+
 	server, _ := servers[0].(map[string]any)
 	if server == nil || server["url"] != "http://"+pixy.DefaultWebAddr {
 		t.Errorf("servers = %v, want the default listen address first", document["servers"])
@@ -227,6 +229,7 @@ func TestOpenAPI_EveryOperationIsComplete(t *testing.T) {
 	t.Parallel()
 
 	doc := openAPIDocument()
+
 	declared := map[string]bool{}
 	for _, tag := range doc.Tags {
 		declared[tag.Name] = true
@@ -301,7 +304,12 @@ func TestOpenAPI_EveryOperationIsComplete(t *testing.T) {
 			}
 
 			if example.Status != status || example.Code == "" || example.Title != http.StatusText(status) {
-				t.Errorf("%s error %d example = %+v, want a Problem with that status and a code", label, status, example)
+				t.Errorf(
+					"%s error %d example = %+v, want a Problem with that status and a code",
+					label,
+					status,
+					example,
+				)
 			}
 		}
 	}
@@ -397,7 +405,8 @@ func TestOpenAPI_SourceRegistersRoutesOnlyThroughTheSeam(t *testing.T) {
 
 	for _, entry := range entries {
 		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || filepath.Ext(name) != ".go" {
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") ||
+			filepath.Ext(name) != ".go" {
 			continue
 		}
 
@@ -411,7 +420,8 @@ func TestOpenAPI_SourceRegistersRoutesOnlyThroughTheSeam(t *testing.T) {
 				continue
 			}
 
-			if name == "api.go" && (strings.Contains(line, "r.mux.HandleFunc(") || strings.Contains(line, "r.mux.Handle(")) {
+			if name == "api.go" &&
+				(strings.Contains(line, "r.mux.HandleFunc(") || strings.Contains(line, "r.mux.Handle(")) {
 				continue
 			}
 
@@ -431,6 +441,7 @@ func TestOpenAPI_RangesMatchTheHardware(t *testing.T) {
 		t.Helper()
 
 		object, _ := schemas[schema]["properties"].(map[string]any)
+
 		named, _ := object[property].(map[string]any)
 		if named == nil {
 			t.Fatalf("schema %s has no property %s", schema, property)
@@ -504,8 +515,10 @@ func TestOpenAPI_EnumsMatchTheDomain(t *testing.T) {
 		actual []any
 		values []string
 	}{
-		{"Status.camera", enumOf(statusProperties["camera"]),
-			[]string{string(pixy.StateIdle), string(pixy.StateTracking), string(pixy.StatePrivacy)}},
+		{
+			"Status.camera", enumOf(statusProperties["camera"]),
+			[]string{string(pixy.StateIdle), string(pixy.StateTracking), string(pixy.StatePrivacy)},
+		},
 		{"Status.audio", enumOf(statusProperties["audio"]), audioModes},
 		{"Status.auto", enumOf(statusProperties["auto"]), autoModes},
 		{"Status.trackMode", enumOf(statusProperties["trackMode"]), trackingTargets},

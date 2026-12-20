@@ -64,6 +64,15 @@ tooltip, web panel footer.
    Gotcha: `--snapshot --skip=publish` does **NOT** skip signing (cosign runs
    locally only when installed; in CI the validate job must pass `--skip=sign`
    explicitly because cosign is only installed in the release job).
+
+   The snapshot also builds the native packages. Look at one of each format
+   before a tag (lintian, Debian's policy checker, is not in nixpkgs and runs
+   only in the CI validate job):
+   ```bash
+   nix shell nixpkgs#dpkg -c dpkg-deb -I dist/emeet-pixyd_linux_amd64.deb
+   nix shell nixpkgs#rpm -c rpm -qp --recommends dist/emeet-pixyd_linux_armv7.rpm
+   tar --use-compress-program=unzstd -xOf dist/emeet-pixyd_linux_arm64.pkg.tar.zst .PKGINFO
+   ```
 5. **`GOWORK=off goreleaser check`** — config lint.
 6. Optional but recommended: `GOWORK=off go test -race -count=1 ./...` locally
    (CI's `verify` job re-runs it at the tag).
@@ -102,13 +111,20 @@ A tag push triggers, in order:
 1. **`verify`** — `go vet` + `go test -race -count=1` at the tagged commit.
 2. **`release`** — `scripts/release-notes.sh` extracts the tag's `CHANGELOG.md`
    section (a missing section fails here, with nothing published); GoReleaser
-   builds linux amd64+arm64, archives (`README` + `LICENSE`), `checksums.txt`,
-   a keyless cosign bundle, and creates the GitHub Release with that section as
-   its body (header linked to the changelog at the tag, verify instructions in
-   the footer); then `attest-build-provenance` attests the two tarballs.
-3. **`smoke`** — downloads the just-published amd64 tarball, `sha256sum -c`
-   verifies it, runs `--version`, asserts it equals the tag. (A smoke failure is
-   a red X *after* a completed publish — benign, fix-forward.)
+   builds linux amd64, arm64, and armv7, archives (`README` + `LICENSE`), the
+   native `.deb`/`.rpm`/Arch packages for the same three architectures (built
+   from the udev rules, the user unit, and the maintainer script under
+   `packaging/`), `checksums.txt`, a keyless cosign bundle, and creates the
+   GitHub Release with that section as its body (header linked to the
+   changelog at the tag, install one-liners and verify instructions in the
+   footer); then `attest-build-provenance` attests every tarball and package
+   that `checksums.txt` lists.
+3. **`smoke`** — downloads the just-published amd64, arm64, and armv7 tarballs
+   and the amd64 `.deb`, `sha256sum -c` verifies them, runs the amd64
+   tarball's `--version`, installs the `.deb` with apt and checks the installed
+   `emeet-pixy --version`, and runs both arm binaries under qemu-user, each
+   asserted equal to the tag. (A smoke failure is a red X *after* a completed
+   publish — benign, fix-forward.)
 4. **`Nix`** — nix.yml also triggers on `v*` tags, proving the flake builds at
    the exact release commit.
 5. **`Website build`** — `website.yml` runs again when the `Release` run
@@ -120,7 +136,7 @@ A tag push triggers, in order:
 
 ```bash
 gh run watch <release-run-id>   # or gh run list --workflow release.yml
-gh release view v0.7.0          # assets: 2 tarballs, checksums.txt, .bundle.json; body = the CHANGELOG section
+gh release view v0.7.0          # from the first release with native packages on: 3 tarballs, 9 packages, checksums.txt, .bundle.json; body = the CHANGELOG section
 ```
 
 End-to-end proof (the `smoke` job automates the first half; do the signature
@@ -146,6 +162,13 @@ gh attestation verify emeet-pixyd_linux_amd64.tar.gz --repo LarsArtmann/emeet-pi
 gh attestation verify emeet-pixyd_linux_arm64.tar.gz --repo LarsArtmann/emeet-pixyd \
   --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
   --source-ref refs/tags/v0.7.0
+
+# Native packages: one per format, version and architecture as expected
+# (the smoke job does the real apt install on its runner)
+curl -fsSL -O "${base}/emeet-pixyd_linux_amd64.deb" -O "${base}/emeet-pixyd_linux_armv7.rpm"
+nix shell nixpkgs#dpkg -c dpkg-deb --field emeet-pixyd_linux_amd64.deb Version          # want: 0.7.0
+nix shell nixpkgs#rpm -c rpm -qp --queryformat '%{version} %{arch}\n' \
+  emeet-pixyd_linux_armv7.rpm                                                       # want: 0.7.0 armv7hl
 ```
 
 `gh attestation verify checksums.txt` answers 404 by design: the checksums file
@@ -153,8 +176,9 @@ is signed, not attested. The strict form (`--signer-workflow`, `--source-ref`)
 was proven against the published v0.6.0 attestation (the same command with
 `refs/tags/v0.5.0` fails).
 
-Archives are version-less (`emeet-pixyd_linux_amd64.tar.gz`), so stable
-`/releases/latest/download/…` URLs always work.
+Archives and native packages are version-less (`emeet-pixyd_linux_amd64.tar.gz`,
+`emeet-pixyd_linux_armv7.deb`), so stable `/releases/latest/download/…` URLs
+always work.
 
 ## 5. Mutability rules
 
@@ -187,8 +211,21 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   the cosign step; the validate job passes `--skip=sign` too.
 - **Linux-only by construction** — `GOOS=darwin go build ./...` fails on the
   Linux-only error-family wrappers (`undefined: Wrapf` in `internal/pixy`), the
-  uevent netlink listener, and hidraw. Linux amd64 + arm64 are the shipped
-  targets; there is intentionally no darwin build.
+  uevent netlink listener, and hidraw. Linux amd64, arm64, and armv7 are the
+  shipped targets; there is intentionally no darwin build.
+- **`nfpm` scripts are file paths, never inline text** — the three package
+  formats share `packaging/reload-udev.sh` (nfpm opens the file). Arch needs
+  `archlinux.scripts.postupgrade` set explicitly: pacman calls `post_upgrade`
+  on upgrades and `post_install` only on a fresh install.
+- **`.ConventionalExtension` carries the dot** — `{{ .ConventionalExtension }}`
+  already renders `.deb`, so a literal dot in front of it produces
+  `emeet-pixyd_linux_amd64..deb`.
+- **`overrides.<format>.fields` is not a key** — `goreleaser check` rejects it;
+  deb control fields live under the top-level `deb.fields`.
+- **lintian is not in nixpkgs** — the `.deb` policy check runs in the CI
+  validate job (Ubuntu runner). Locally, inspect with
+  `nix shell nixpkgs#dpkg nixpkgs#rpm` (`dpkg-deb -I`/`-c`/`-e`,
+  `rpm -qpi`/`-qp --recommends`).
 - **Single-tag assumption** — GoReleaser runs on tag pushes only and reads
   `GORELEASER_CURRENT_TAG` from that single tag; do not add multi-tag
   (changelog-per-module) setups here.
@@ -221,7 +258,7 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   regexp is pinned to THIS workflow path at tag refs.
 - **Provenance**: `actions/attest-build-provenance` with
   `subject-checksums: ./dist/checksums.txt` — the attestation's subjects are
-  the files that file lists (the two tarballs), which is why
+  the files that file lists (every tarball and native package), which is why
   `gh attestation verify <tarball>` works and
   `gh attestation verify checksums.txt` answers 404 (the checksums file is
   cosign-signed, not attested). Verify per §4.

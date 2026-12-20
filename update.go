@@ -47,7 +47,7 @@ const (
 // additive /api/status `update` object (omitted entirely when nil).
 type UpdateInfo struct {
 	Version string `json:"version" doc:"Git tag of the newer release, for example v0.8.0."`
-	URL     string `json:"url" doc:"Release page of the newer release."`
+	URL     string `json:"url"     doc:"Release page of the newer release."`
 }
 
 // updateState holds the update checker's last verdict. Guarded by its own

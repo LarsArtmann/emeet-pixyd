@@ -225,11 +225,11 @@ func renderStatusSection(schemas map[string]map[string]any) string {
 		title string
 		intro string
 	}{
-		{"Status", reflect.TypeOf(Status{}), "Status object", "The body of `GET /api/status` and the `status` member of every action."},
-		{"MotorSpeeds", reflect.TypeOf(MotorSpeeds{}), "`speeds`", "Present only once a speed was set."},
-		{"UpdateInfo", reflect.TypeOf(UpdateInfo{}), "`update`", "Present only while a newer release was found."},
-		{"PTZPosition", reflect.TypeOf(PTZPosition{}), "Position", "Pan and tilt in degrees, zoom in percent."},
-		{"Problem", reflect.TypeOf(Problem{}), "Problem", "The body of every error."},
+		{"Status", reflect.TypeFor[Status](), "Status object", "The body of `GET /api/status` and the `status` member of every action."},
+		{"MotorSpeeds", reflect.TypeFor[MotorSpeeds](), "`speeds`", "Present only once a speed was set."},
+		{"UpdateInfo", reflect.TypeFor[UpdateInfo](), "`update`", "Present only while a newer release was found."},
+		{"PTZPosition", reflect.TypeFor[PTZPosition](), "Position", "Pan and tilt in degrees, zoom in percent."},
+		{"Problem", reflect.TypeFor[Problem](), "Problem", "The body of every error."},
 	} {
 		fmt.Fprintf(&out, "### %s\n\n%s\n\n", part.title, part.intro)
 		out.WriteString(renderSchemaTable(schemas[part.name], part.typ))
@@ -250,10 +250,10 @@ func renderSchemaTable(schema map[string]any, typ reflect.Type) string {
 	out.WriteString("| Field | Type | Presence | Description |\n")
 	out.WriteString("| --- | --- | --- | --- |\n")
 
-	for i := range typ.NumField() {
-		field := typ.Field(i)
+	for field := range typ.Fields() {
+		field := field
 
-		name := strings.Split(field.Tag.Get("json"), ",")[0]
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "-" || name == "" {
 			continue
 		}
@@ -306,6 +306,7 @@ func propertyType(property map[string]any) string {
 	}
 
 	minimum, hasMin := property["minimum"].(float64)
+
 	maximum, hasMax := property["maximum"].(float64)
 	if hasMin && hasMax {
 		return fmt.Sprintf("%s, %v to %v", kind, minimum, maximum)
@@ -339,7 +340,10 @@ func generatedSections(t *testing.T) []generatedSection {
 		{apiExampleActionSection, jsonBlock(capturedExample(t, http.MethodPost, "/api/track", nil))},
 		{apiExampleStatusSection, jsonBlock(capturedExample(t, http.MethodGet, "/api/status", nil))},
 		{apiExampleProblemSection, jsonBlock(offlineExample(t))},
-		{apiExampleValidationSection, jsonBlock(capturedExample(t, http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999}))},
+		{
+			apiExampleValidationSection,
+			jsonBlock(capturedExample(t, http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999})),
+		},
 	}
 }
 

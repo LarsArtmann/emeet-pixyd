@@ -167,6 +167,7 @@ func (s *webServer) handleStream(
 					// context or the privacy flag: with WriteTimeout disabled
 					// server-wide, only a past deadline aborts it in place.
 					_ = controller.SetWriteDeadline(time.Now())
+
 					cancelStream()
 
 					return

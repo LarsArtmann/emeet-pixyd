@@ -340,7 +340,7 @@ func TestAPI_CommandsAnswerActions(t *testing.T) {
 	action(t, "/api/gesture", respGestureOn)
 
 	if !simulator.Gesture() {
-		t.Error("hardware gesture is off after on, toggle, toggle, want on")
+		t.Error("hardware gesture is off after on, toggle, want on")
 	}
 
 	action(t, "/api/gesture-off", respGestureOff)
@@ -349,11 +349,19 @@ func TestAPI_CommandsAnswerActions(t *testing.T) {
 		t.Errorf("auto after set = %q, want off", result.Status.Auto)
 	}
 
-	if result := action(t, "/api/auto", respAutoModePrefix+pixy.AutoFull.String()); result.Status.Auto != pixy.AutoFull {
+	if result := action(
+		t,
+		"/api/auto",
+		respAutoModePrefix+pixy.AutoFull.String(),
+	); result.Status.Auto != pixy.AutoFull {
 		t.Errorf("auto after toggle from off = %q, want full", result.Status.Auto)
 	}
 
-	if result := action(t, "/api/auto/tracking-only", respAutoModePrefix+pixy.AutoTrackingOnly.String()); result.Status.Auto != pixy.AutoTrackingOnly {
+	if result := action(
+		t,
+		"/api/auto/tracking-only",
+		respAutoModePrefix+pixy.AutoTrackingOnly.String(),
+	); result.Status.Auto != pixy.AutoTrackingOnly {
 		t.Errorf("auto after set = %q, want tracking-only", result.Status.Auto)
 	}
 
@@ -364,11 +372,16 @@ func TestAPI_CommandsAnswerActions(t *testing.T) {
 	action(t, "/api/privacy", respPrivacyOn)
 	action(t, "/api/toggle-privacy", respTrackingOn)
 	action(t, "/api/idle", respTrackingOff)
+
 	if synced := postAction(t, "/api/sync", nil); !strings.HasPrefix(synced.Message, "synced") {
 		t.Errorf("sync message = %q, want the synced report", synced.Message)
 	}
 
-	if result := postAction(t, "/api/speed/tilt", map[string]float64{"speedTilt": 1.5}); result.Message != "motor speed set: tilt 1.5" {
+	if result := postAction(
+		t,
+		"/api/speed/tilt",
+		map[string]float64{"speedTilt": 1.5},
+	); result.Message != "motor speed set: tilt 1.5" {
 		t.Errorf("speed message = %q, want the motor speed report", result.Message)
 	}
 
@@ -416,7 +429,6 @@ func TestAPI_MovesAnswerThePosition(t *testing.T) {
 			t.Errorf("%s: v4l2 call = %+v, want %+v", tc.path, moves[len(moves)-1:], []v4l2Call{tc.want})
 		}
 	}
-
 }
 
 func TestAPI_CenterAnswersTheHomePosition(t *testing.T) {
@@ -596,42 +608,95 @@ func TestAPI_RejectsInvalidRequests(t *testing.T) {
 		wantAllow    string
 		wantLocation string
 	}{
-		{"axis move above the range", http.MethodPost, "/api/ptz/pan", map[string]int{"pan": 999}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.pan"},
-		{"axis move below the range", http.MethodPost, "/api/ptz/tilt", map[string]int{"tilt": -91}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.tilt"},
-		{"axis move with the wrong property", http.MethodPost, "/api/ptz/pan", map[string]int{"tilt": 5}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body"},
-		{"fractional axis position", http.MethodPost, "/api/ptz/zoom", map[string]float64{"zoom": 120.5}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.zoom"},
-		{"negative motor speed", http.MethodPost, "/api/speed/pan", map[string]float64{"speedPan": -1}, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.speedPan"},
-		{"unknown audio mode", http.MethodPost, "/api/audio/invalid", nil, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.mode"},
-		{"audio shorthand the CLI accepts", http.MethodPost, "/api/audio/org", nil, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.mode"},
-		{"unknown tracking target", http.MethodPost, "/api/tracking/off", nil, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.variant"},
-		{"unknown auto mode", http.MethodPost, "/api/auto/sometimes", nil, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.mode"},
-		{"preset name with a space", http.MethodPost, "/api/preset/load/desk%20cam", nil, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.name"},
-		{"preset name too long", http.MethodPost, "/api/preset/save/0123456789012345678901234567890123456789", nil, "",
-			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.name"},
-		{"unknown axis", http.MethodPost, "/api/ptz/head", `{"head": 1}`, "",
-			http.StatusNotFound, "api.route_not_found", "", ""},
-		{"malformed JSON", http.MethodPost, "/api/ptz/pan", `{"pan":`, "",
-			http.StatusBadRequest, "api.bad_request", "", ""},
-		{"missing body", http.MethodPost, "/api/ptz/pan", nil, "",
-			http.StatusBadRequest, "api.bad_request", "", ""},
-		{"form-encoded body", http.MethodPost, "/api/ptz/pan", `pan=42`, "application/x-www-form-urlencoded",
-			http.StatusUnsupportedMediaType, "api.unsupported_media_type", "", ""},
-		{"GET on a command", http.MethodGet, "/api/track", nil, "",
-			http.StatusMethodNotAllowed, "api.method_not_allowed", http.MethodPost, ""},
-		{"POST on a read", http.MethodPost, "/api/status", nil, "",
-			http.StatusMethodNotAllowed, "api.method_not_allowed", http.MethodGet, ""},
-		{"unknown operation", http.MethodGet, "/api/teleport", nil, "",
-			http.StatusNotFound, "api.route_not_found", "", ""},
+		{
+			"axis move above the range", http.MethodPost, "/api/ptz/pan",
+			map[string]int{"pan": 999},
+			"",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.pan",
+		},
+		{
+			"axis move below the range", http.MethodPost, "/api/ptz/tilt",
+			map[string]int{"tilt": -91},
+			"",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.tilt",
+		},
+		{
+			"axis move with the wrong property", http.MethodPost, "/api/ptz/pan",
+			map[string]int{"tilt": 5},
+			"",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body",
+		},
+		{
+			"fractional axis position", http.MethodPost, "/api/ptz/zoom",
+			map[string]float64{"zoom": 120.5},
+			"",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.zoom",
+		},
+		{
+			"negative motor speed", http.MethodPost, "/api/speed/pan",
+			map[string]float64{"speedPan": -1},
+			"",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.speedPan",
+		},
+		{
+			"unknown audio mode", http.MethodPost, "/api/audio/invalid", nil, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.mode",
+		},
+		{
+			"audio shorthand the CLI accepts", http.MethodPost, "/api/audio/org", nil, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.mode",
+		},
+		{
+			"unknown tracking target", http.MethodPost, "/api/tracking/off", nil, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.variant",
+		},
+		{
+			"unknown auto mode", http.MethodPost, "/api/auto/sometimes", nil, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.mode",
+		},
+		{
+			"preset name with a space", http.MethodPost, "/api/preset/load/desk%20cam", nil, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "path.name",
+		},
+		{
+			"preset name too long",
+			http.MethodPost,
+			"/api/preset/save/0123456789012345678901234567890123456789",
+			nil,
+			"",
+			http.StatusUnprocessableEntity,
+			"api.validation_failed",
+			"",
+			"path.name",
+		},
+		{
+			"unknown axis", http.MethodPost, "/api/ptz/head", `{"head": 1}`, "",
+			http.StatusNotFound, "api.route_not_found", "", "",
+		},
+		{
+			"malformed JSON", http.MethodPost, "/api/ptz/pan", `{"pan":`, "",
+			http.StatusBadRequest, "api.bad_request", "", "",
+		},
+		{
+			"missing body", http.MethodPost, "/api/ptz/pan", nil, "",
+			http.StatusBadRequest, "api.bad_request", "", "",
+		},
+		{
+			"form-encoded body", http.MethodPost, "/api/ptz/pan", `pan=42`, "application/x-www-form-urlencoded",
+			http.StatusUnsupportedMediaType, "api.unsupported_media_type", "", "",
+		},
+		{
+			"GET on a command", http.MethodGet, "/api/track", nil, "",
+			http.StatusMethodNotAllowed, "api.method_not_allowed", http.MethodPost, "",
+		},
+		{
+			"POST on a read", http.MethodPost, "/api/status", nil, "",
+			http.StatusMethodNotAllowed, "api.method_not_allowed", http.MethodGet, "",
+		},
+		{
+			"unknown operation", http.MethodGet, "/api/teleport", nil, "",
+			http.StatusNotFound, "api.route_not_found", "", "",
+		},
 	}
 
 	for _, tc := range cases {
@@ -710,6 +775,7 @@ func TestAPI_ServesTheOpenAPIDocument(t *testing.T) {
 	t.Parallel()
 
 	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
+
 	want, _, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render the document: %v", err)

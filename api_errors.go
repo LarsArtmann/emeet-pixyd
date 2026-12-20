@@ -25,10 +25,10 @@ const (
 // carries the same code and family the CLI prints in square brackets, so a
 // client branches on `code` (or on the coarser `family`) and never on text.
 type Problem struct {
-	Title  string              `json:"title" doc:"Short, human-readable summary of the problem type: the HTTP status text."`
-	Status int                 `json:"status" doc:"HTTP status code of this response."`
-	Detail string              `json:"detail" doc:"Human-readable explanation specific to this occurrence."`
-	Code   string              `json:"code,omitempty" doc:"Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none."`
+	Title  string              `json:"title"            doc:"Short, human-readable summary of the problem type: the HTTP status text."`
+	Status int                 `json:"status"           doc:"HTTP status code of this response."`
+	Detail string              `json:"detail"           doc:"Human-readable explanation specific to this occurrence."`
+	Code   string              `json:"code,omitempty"   doc:"Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none."`
 	Family string              `json:"family,omitempty" doc:"Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration."`
 	Errors []*huma.ErrorDetail `json:"errors,omitempty" doc:"The individual request violations, when the request was rejected before it reached the daemon."`
 }
@@ -50,17 +50,40 @@ func (p *Problem) ContentType(_ string) string {
 // they classify what Huma reports while parsing and validating a request, and
 // what the fallback handler answers for an unknown operation.
 var (
-	errAPIBadRequest           error = errorfamily.NewRejection("api.bad_request", "the request could not be processed")
-	errAPIValidationFailed     error = errorfamily.NewRejection("api.validation_failed", "the request does not match the operation's schema")
-	errAPIBodyRequired         error = errorfamily.NewRejection("api.body_required", "the operation requires a request body")
-	errAPIUnsupportedMediaType error = errorfamily.NewRejection("api.unsupported_media_type", "the request body's content type is not supported")
-	errAPINotAcceptable        error = errorfamily.NewRejection("api.not_acceptable", "none of the accepted media types can be produced")
-	errAPIRequestBodyTooLarge  error = errorfamily.NewRejection("api.body_too_large", "the request body exceeds the size limit")
-	errAPIRequestTimeout       error = errorfamily.NewTransient("api.request_timeout", "reading the request body timed out")
-	errAPINotFound             error = errorfamily.NewRejection("api.route_not_found", "no API operation matches the request path").WithHTTPStatus(http.StatusNotFound)
-	errAPIMethodNotAllowed     error = errorfamily.NewRejection("api.method_not_allowed", "the method is not allowed for this operation").WithHTTPStatus(http.StatusMethodNotAllowed)
-	errAPIInternalServerError  error = errorfamily.NewOrchestration("api.internal", "an unexpected error occurred inside the daemon")
-	errAPICommandRefused       error = errorfamily.NewRejection("api.command_refused", "the command was refused")
+	errAPIBadRequest       error = errorfamily.NewRejection("api.bad_request", "the request could not be processed")
+	errAPIValidationFailed error = errorfamily.NewRejection(
+		"api.validation_failed",
+		"the request does not match the operation's schema",
+	)
+	errAPIBodyRequired error = errorfamily.NewRejection(
+		"api.body_required",
+		"the operation requires a request body",
+	)
+	errAPIUnsupportedMediaType error = errorfamily.NewRejection(
+		"api.unsupported_media_type",
+		"the request body's content type is not supported",
+	)
+	errAPINotAcceptable error = errorfamily.NewRejection(
+		"api.not_acceptable",
+		"none of the accepted media types can be produced",
+	)
+	errAPIRequestBodyTooLarge error = errorfamily.NewRejection(
+		"api.body_too_large",
+		"the request body exceeds the size limit",
+	)
+	errAPIRequestTimeout error = errorfamily.NewTransient(
+		"api.request_timeout",
+		"reading the request body timed out",
+	)
+	errAPINotFound error = errorfamily.NewRejection("api.route_not_found", "no API operation matches the request path").
+			WithHTTPStatus(http.StatusNotFound)
+	errAPIMethodNotAllowed error = errorfamily.NewRejection("api.method_not_allowed", "the method is not allowed for this operation").
+				WithHTTPStatus(http.StatusMethodNotAllowed)
+	errAPIInternalServerError error = errorfamily.NewOrchestration(
+		"api.internal",
+		"an unexpected error occurred inside the daemon",
+	)
+	errAPICommandRefused error = errorfamily.NewRejection("api.command_refused", "the command was refused")
 )
 
 // problemModelOnce installs the Problem as Huma's error model once per
@@ -77,7 +100,11 @@ func installProblemModel() {
 	})
 }
 
-func humaProblem(status int, msg string, errs ...error) huma.StatusError { //nolint:ireturn // huma.NewError's signature is fixed by the framework
+func humaProblem(
+	status int,
+	msg string,
+	errs ...error,
+) huma.StatusError { //nolint:ireturn // huma.NewError's signature is fixed by the framework
 	return newProblem(status, msg, apiRequestFailure(status), errs)
 }
 

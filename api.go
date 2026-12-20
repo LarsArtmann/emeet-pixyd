@@ -220,7 +220,10 @@ func registerStatusOperations(api huma.API, server *webServer) {
 	huma.Register[struct{}, statusOutput](
 		api,
 		operation(
-			http.MethodGet, "/api/status", "getStatus", "Read the daemon status",
+			http.MethodGet,
+			"/api/status",
+			"getStatus",
+			"Read the daemon status",
 			"The daemon's state and connectivity. Always answers 200 while the daemon runs, even with the camera unplugged, "+
 				"so a client tells a stopped daemon (connection refused) from an offline camera (`online` false). "+
 				"Field names are a stable public interface: existing fields are never renamed or removed.",
@@ -274,9 +277,12 @@ func documentOfflineHealth(api huma.API) {
 func registerCameraOperations(api huma.API, server *webServer) {
 	commands := []commandSpec{
 		{
-			path: "/api/track", id: "startTracking", summary: "Start face tracking",
+			path:        "/api/track",
+			id:          "startTracking",
+			summary:     "Start face tracking",
 			description: "Opens the lens and makes the camera follow the selected tracking target (see setTrackingVariant).",
-			tag:         tagCamera, command: cmdTrack,
+			tag:         tagCamera,
+			command:     cmdTrack,
 		},
 		{
 			path: "/api/idle", id: "stopTracking", summary: "Stop tracking",
@@ -284,9 +290,12 @@ func registerCameraOperations(api huma.API, server *webServer) {
 			tag:         tagCamera, command: cmdIdle,
 		},
 		{
-			path: "/api/privacy", id: "enablePrivacy", summary: "Cover the lens",
+			path:        "/api/privacy",
+			id:          "enablePrivacy",
+			summary:     "Cover the lens",
 			description: "Closes the hardware shutter. While privacy is the intent, the snapshot and stream endpoints refuse to serve frames.",
-			tag:         tagCamera, command: cmdPrivacy,
+			tag:         tagCamera,
+			command:     cmdPrivacy,
 		},
 		{
 			path: "/api/toggle-privacy", id: "togglePrivacy", summary: "Switch between tracking and privacy",
@@ -316,7 +325,9 @@ func registerCameraOperations(api huma.API, server *webServer) {
 			command: cmdToggleAuto,
 		},
 		{
-			path: "/api/sync", id: "syncState", summary: "Re-sync the daemon with the hardware",
+			path:    "/api/sync",
+			id:      "syncState",
+			summary: "Re-sync the daemon with the hardware",
 			description: "Re-asserts the believed camera mode onto the hardware and adopts the audio mode and the gesture setting " +
 				"from it. Safe to call at any time, for example after the camera re-appeared.",
 			tag:     tagMaintenance,
@@ -363,9 +374,13 @@ func registerParameterizedCommands(api huma.API, server *webServer) {
 	huma.Register[audioModeInput, actionOutput](
 		api,
 		operation(
-			http.MethodPost, "/api/audio/{mode}", "setAudioMode", "Select the noise-cancellation mode",
+			http.MethodPost,
+			"/api/audio/{mode}",
+			"setAudioMode",
+			"Select the noise-cancellation mode",
 			"`nc` applies noise cancellation (the call default), `live` is tuned for streaming, `original` leaves the microphone untouched.",
-			[]string{tagCamera}, commandErrors()...,
+			[]string{tagCamera},
+			commandErrors()...,
 		),
 		func(ctx context.Context, input *audioModeInput) (*actionOutput, error) {
 			return server.act(ctx, cmdAudio+" "+string(input.Mode), false)
@@ -375,10 +390,14 @@ func registerParameterizedCommands(api huma.API, server *webServer) {
 	huma.Register[trackingVariantInput, actionOutput](
 		api,
 		operation(
-			http.MethodPost, "/api/tracking/{variant}", "setTrackingVariant", "Select the tracking target",
+			http.MethodPost,
+			"/api/tracking/{variant}",
+			"setTrackingVariant",
+			"Select the tracking target",
 			"Chooses what the camera follows while tracking: `none` (it stays still), a `face`, a `halfbody` or a `fullbody`. "+
 				"The choice persists across daemon restarts.",
-			[]string{tagCamera}, commandErrors()...,
+			[]string{tagCamera},
+			commandErrors()...,
 		),
 		func(ctx context.Context, input *trackingVariantInput) (*actionOutput, error) {
 			return server.act(ctx, cmdTracking+" "+string(input.Variant), false)
@@ -388,10 +407,14 @@ func registerParameterizedCommands(api huma.API, server *webServer) {
 	huma.Register[autoModeInput, actionOutput](
 		api,
 		operation(
-			http.MethodPost, "/api/auto/{mode}", "setAutoMode", "Select the automatic management strategy",
+			http.MethodPost,
+			"/api/auto/{mode}",
+			"setAutoMode",
+			"Select the automatic management strategy",
 			"`off` never acts on its own. `full` enables tracking and noise cancellation when a call starts and covers the lens when it ends; "+
 				"`tracking-only` and `privacy-only` apply just that half. The strategy persists across daemon restarts.",
-			[]string{tagAutomation}, commandErrors()...,
+			[]string{tagAutomation},
+			commandErrors()...,
 		),
 		func(ctx context.Context, input *autoModeInput) (*actionOutput, error) {
 			return server.act(ctx, cmdAuto+" "+string(input.Mode), false)
@@ -427,20 +450,44 @@ func registerPTZOperations(api huma.API, server *webServer) {
 		moved:   true,
 	}, commandErrors())
 
-	registerMove(api, server, pixy.AxisPan, "setPan", "Move pan to an absolute position",
+	registerMove(
+		api,
+		server,
+		pixy.AxisPan,
+		"setPan",
+		"Move pan to an absolute position",
 		"Moves the head horizontally. Values outside the hardware range are rejected; compute a relative move client-side from getPTZ.",
-		func(body MovePan) int { return body.Pan })
-	registerMove(api, server, pixy.AxisTilt, "setTilt", "Move tilt to an absolute position",
+		func(body MovePan) int { return body.Pan },
+	)
+	registerMove(
+		api,
+		server,
+		pixy.AxisTilt,
+		"setTilt",
+		"Move tilt to an absolute position",
 		"Moves the head vertically. At or below -85 degrees, while tracking or idle, the firmware covers the lens (the hardware privacy trap); "+
 			"the daemon re-asserts the camera mode once the head settles, so a mode command issued right after this move still lands.",
-		func(body MoveTilt) int { return body.Tilt })
+		func(body MoveTilt) int { return body.Tilt },
+	)
 	registerMove(api, server, pixy.AxisZoom, "setZoom", "Move zoom to an absolute position",
 		"Changes the zoom level in percent; 100 is the wide end.",
 		func(body MoveZoom) int { return body.Zoom })
 
 	registerSpeed(api, server, pixy.AxisPan, "setPanSpeed", func(body MotorSpeedPan) float64 { return body.SpeedPan })
-	registerSpeed(api, server, pixy.AxisTilt, "setTiltSpeed", func(body MotorSpeedTilt) float64 { return body.SpeedTilt })
-	registerSpeed(api, server, pixy.AxisZoom, "setZoomSpeed", func(body MotorSpeedZoom) float64 { return body.SpeedZoom })
+	registerSpeed(
+		api,
+		server,
+		pixy.AxisTilt,
+		"setTiltSpeed",
+		func(body MotorSpeedTilt) float64 { return body.SpeedTilt },
+	)
+	registerSpeed(
+		api,
+		server,
+		pixy.AxisZoom,
+		"setZoomSpeed",
+		func(body MotorSpeedZoom) float64 { return body.SpeedZoom },
+	)
 }
 
 // registerMove declares one absolute move. The body property is named after
@@ -454,7 +501,14 @@ func registerMove[B any](
 ) {
 	huma.Register[bodyInput[B], actionOutput](
 		api,
-		operation(http.MethodPost, "/api/ptz/"+string(axis), id, summary, description, []string{tagPTZ}, bodyErrors()...),
+		operation(
+			http.MethodPost,
+			"/api/ptz/"+string(axis),
+			id,
+			summary,
+			description,
+			[]string{tagPTZ},
+			bodyErrors()...),
 		func(ctx context.Context, input *bodyInput[B]) (*actionOutput, error) {
 			return server.act(ctx, string(axis)+" "+strconv.Itoa(value(input.Body)), true)
 		},
@@ -471,10 +525,16 @@ func registerSpeed[B any](api huma.API, server *webServer, axis pixy.Axis, id st
 	huma.Register[bodyInput[B], actionOutput](
 		api,
 		operation(
-			http.MethodPost, "/api/speed/"+string(axis), id, "Set the "+string(axis)+" motor speed",
-			"Writes the speed the "+string(axis)+" motor uses for later moves; it is re-asserted after the camera re-appears. "+
+			http.MethodPost,
+			"/api/speed/"+string(axis),
+			id,
+			"Set the "+string(axis)+" motor speed",
+			"Writes the speed the "+string(
+				axis,
+			)+" motor uses for later moves; it is re-asserted after the camera re-appears. "+
 				"The unit is not hardware-verified. 0 keeps the firmware default for the axis.",
-			[]string{tagPTZ}, bodyErrors()...,
+			[]string{tagPTZ},
+			bodyErrors()...,
 		),
 		func(ctx context.Context, input *bodyInput[B]) (*actionOutput, error) {
 			return server.act(ctx, cmdSpeed+" "+string(axis)+" "+speed(input.Body), false)
@@ -488,7 +548,10 @@ func registerPresetOperations(api huma.API, server *webServer) {
 	huma.Register[struct{}, presetListOutput](
 		api,
 		operation(
-			http.MethodGet, "/api/preset", "getPresets", "List the saved presets",
+			http.MethodGet,
+			"/api/preset",
+			"getPresets",
+			"List the saved presets",
 			"Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores.",
 			[]string{tagPresets},
 			readErrors()...,
@@ -501,7 +564,9 @@ func registerPresetOperations(api huma.API, server *webServer) {
 	presets := []presetCommand{
 		{
 			command: commandSpec{
-				path: "/api/preset/save/{name}", id: "savePreset", summary: "Save the current position as a preset",
+				path:    "/api/preset/save/{name}",
+				id:      "savePreset",
+				summary: "Save the current position as a preset",
 				description: "Stores the camera's current position under the name. An existing preset of that name is replaced. " +
 					"Answers 503 while the camera is offline.",
 				tag:     tagPresets,
@@ -510,7 +575,9 @@ func registerPresetOperations(api huma.API, server *webServer) {
 		},
 		{
 			command: commandSpec{
-				path: "/api/preset/load/{name}", id: "loadPreset", summary: "Move the camera to a preset",
+				path:        "/api/preset/load/{name}",
+				id:          "loadPreset",
+				summary:     "Move the camera to a preset",
 				description: "Moves every axis to the saved position and answers with the position the camera reports afterwards.",
 				tag:         tagPresets,
 				command:     cmdPreset + " " + presetLoad + " ",
@@ -527,7 +594,9 @@ func registerPresetOperations(api huma.API, server *webServer) {
 		},
 		{
 			command: commandSpec{
-				path: "/api/preset/push/{name}", id: "pushPreset", summary: "Mirror a preset into a hardware slot",
+				path:    "/api/preset/push/{name}",
+				id:      "pushPreset",
+				summary: "Mirror a preset into a hardware slot",
 				description: "Moves the physical camera to the preset position and stores it in the camera's own motor-slot memory " +
 					"(slots follow the alphabetical preset order, at most 8). Answers 404 for an unknown preset and 400 when " +
 					"the preset maps to no slot.",
@@ -571,7 +640,14 @@ type presetCommand struct {
 func registerPresetCommand(api huma.API, server *webServer, cmd commandSpec, moved bool) {
 	huma.Register[presetNameInput, actionOutput](
 		api,
-		operation(http.MethodPost, cmd.path, cmd.id, cmd.summary, cmd.description, []string{cmd.tag}, presetErrors()...),
+		operation(
+			http.MethodPost,
+			cmd.path,
+			cmd.id,
+			cmd.summary,
+			cmd.description,
+			[]string{cmd.tag},
+			presetErrors()...),
 		func(ctx context.Context, input *presetNameInput) (*actionOutput, error) {
 			return server.act(ctx, cmd.command+input.Name, moved)
 		},
@@ -587,11 +663,17 @@ func describeMediaOperations(api huma.API) {
 			"`stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured.",
 		"image/jpeg", "A single JPEG frame.")
 
-	describeMediaOperation(api, "getStream", "/api/stream", "Stream the live view",
+	describeMediaOperation(
+		api,
+		"getStream",
+		"/api/stream",
+		"Stream the live view",
 		"A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, "+
 			"`stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and "+
 			"`stream.ffmpeg_missing` when ffmpeg is not installed.",
-		"multipart/x-mixed-replace", "A multipart/x-mixed-replace stream of JPEG frames.")
+		"multipart/x-mixed-replace",
+		"A multipart/x-mixed-replace stream of JPEG frames.",
+	)
 
 	describeMediaOperation(api, "getMetrics", "/metrics", "Read the Prometheus metrics",
 		"Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics.",
@@ -618,7 +700,9 @@ func describeMediaOperation(
 			},
 			strconv.Itoa(http.StatusServiceUnavailable): {
 				Description: "The frame cannot be served; the code names the reason.",
-				Content:     map[string]*huma.MediaType{problemContentType: {Schema: &huma.Schema{Ref: problemSchemaRef}}},
+				Content: map[string]*huma.MediaType{
+					problemContentType: {Schema: &huma.Schema{Ref: problemSchemaRef}},
+				},
 			},
 		},
 	})
@@ -763,8 +847,8 @@ func bodySchema(api huma.API, op *huma.Operation) *huma.Schema {
 //nolint:gochecknoglobals // the fixed labels of a rendered document
 var exampleLabels = map[string]string{
 	"startTracking":      "track tracking",
-	"stopTracking":       "idle idle",
-	"enablePrivacy":      "privacy privacy",
+	"stopTracking":       "idle",
+	"enablePrivacy":      "privacy",
 	"togglePrivacy":      "toggle-privacy tracking",
 	"toggleGesture":      "toggle-gesture enable=false",
 	"enableGesture":      "gesture-on enable=true",
@@ -939,6 +1023,7 @@ func (s *webServer) readPosition(ctx context.Context) PTZPosition {
 
 func (s *webServer) presets() PresetList {
 	d := s.daemon
+
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 

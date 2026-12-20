@@ -623,7 +623,13 @@ func (d *Daemon) handlePresetPush(ctx context.Context, name string) CommandResul
 
 	if slot == 0 || slot > maxHardwarePresetSlots {
 		return errResult(
-			fmt.Sprintf("%s %s: no hardware slot for %q (slots 1..%d)", cmdPreset, presetPush, name, maxHardwarePresetSlots),
+			fmt.Sprintf(
+				"%s %s: no hardware slot for %q (slots 1..%d)",
+				cmdPreset,
+				presetPush,
+				name,
+				maxHardwarePresetSlots,
+			),
 			errNoHardwareSlot,
 		)
 	}

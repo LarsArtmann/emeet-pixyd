@@ -77,7 +77,9 @@ func (s *openAPISpec) render() {
 
 // renderOpenAPI serializes the document both ways. Both serializations come
 // from the same bytes, so the JSON and the YAML form can never disagree.
-func renderOpenAPI(document *huma.OpenAPI) (jsonBody, yamlBody []byte, err error) { //nolint:nonamedreturns,grouper // two same-typed results need names to stay readable
+func renderOpenAPI(
+	document *huma.OpenAPI,
+) (jsonBody, yamlBody []byte, err error) { //nolint:nonamedreturns,grouper // two same-typed results need names to stay readable
 	jsonBody, err = marshalOpenAPI(document)
 	if err != nil {
 		return nil, nil, err
