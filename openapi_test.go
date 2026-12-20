@@ -604,7 +604,8 @@ func TestOpenAPI_ReferencePageSectionsAreCurrent(t *testing.T) {
 			t.Fatalf("%s: extract section %q: %v", apiReferenceFile, section.name, err)
 		}
 
-		if got != section.body {
+		// ExtractSection frames a generated section in blank lines.
+		if strings.Trim(got, "\n") != strings.Trim(section.body, "\n") {
 			t.Errorf("%s: generated section %q is %s", apiReferenceFile, section.name, openAPIDirectiveNotice)
 		}
 	}
