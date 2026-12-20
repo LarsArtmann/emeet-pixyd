@@ -100,14 +100,18 @@ func TestPackaging_RulesFileIsTheNixOSModuleRules(t *testing.T) {
 	t.Parallel()
 
 	module := readRegistryFile(t, nixosModulePath)
-	start := strings.Index(module, nixosRulesOpen)
-	end := strings.Index(module, nixosRulesClose)
 
-	if start < 0 || end < start {
-		t.Fatalf("%s: udev rules string delimited by %q and %q not found", nixosModulePath, nixosRulesOpen, nixosRulesClose)
+	_, opened, found := strings.Cut(module, nixosRulesOpen)
+	if !found {
+		t.Fatalf("%s: %q not found", nixosModulePath, nixosRulesOpen)
 	}
 
-	want := ruleLines(module[start:end])
+	body, _, closed := strings.Cut(opened, nixosRulesClose)
+	if !closed {
+		t.Fatalf("%s: %q is never closed by %q", nixosModulePath, nixosRulesOpen, nixosRulesClose)
+	}
+
+	want := ruleLines(body)
 	got := ruleLines(readRegistryFile(t, packagedRulesPath))
 
 	if !slices.Equal(got, want) {
@@ -137,7 +141,7 @@ func TestPackaging_RulesFileIsTheInstallGuideRules(t *testing.T) {
 func TestPackaging_UnitIsTheInstallGuideUnit(t *testing.T) {
 	t.Parallel()
 
-	unit := readRegistryFile(t, packagedUnitPath)
+	unit := strings.TrimRight(readRegistryFile(t, packagedUnitPath), "\n")
 
 	if !strings.Contains(unit, packagedExecStart) {
 		t.Fatalf("%s does not start %q", packagedUnitPath, packagedExecStart)
@@ -185,7 +189,12 @@ func TestGoreleaser_PackagingSourcesExist(t *testing.T) {
 
 		info, err := os.Stat(filepath.Clean(path))
 		if err != nil || !info.Mode().IsRegular() {
-			t.Errorf("%s packages %s, which is not a regular file in the tree (stat error: %v)", goreleaserConfig, path, err)
+			t.Errorf(
+				"%s packages %s, which is not a regular file in the tree (stat error: %v)",
+				goreleaserConfig,
+				path,
+				err,
+			)
 		}
 	}
 }
