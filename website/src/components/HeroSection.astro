@@ -8,12 +8,15 @@ import TerminalCard from './TerminalCard.astro';
 
 const amd64Asset = 'emeet-pixyd_linux_amd64.tar.gz';
 const arm64Asset = 'emeet-pixyd_linux_arm64.tar.gz';
+const armv7Asset = 'emeet-pixyd_linux_armv7.tar.gz';
 
 const amd64Size = ((release.assets[amd64Asset] ?? 0) / 1_000_000).toFixed(1);
 const arm64Size = ((release.assets[arm64Asset] ?? 0) / 1_000_000).toFixed(1);
+const armv7Size = ((release.assets[armv7Asset] ?? 0) / 1_000_000).toFixed(1);
 
 const amd64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${amd64Asset}`;
 const arm64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${arm64Asset}`;
+const armv7Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${armv7Asset}`;
 ---
 
 <section class="relative overflow-hidden pt-28 md:pt-32 pb-16 min-w-0 max-w-full">
@@ -36,7 +39,7 @@ const arm64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
       </p>
 
       <p class="hero-enter text-sm text-text-muted mb-8" style="--enter-delay: 120ms">
-        Runs on Linux (x86_64 or aarch64) with a systemd user session, PipeWire and an EMEET PIXY, PIXY 2K or Piko Dual. No macOS, no Windows.
+        Runs on Linux (x86_64, aarch64, or armv7) with a systemd user session, PipeWire and an EMEET PIXY, PIXY 2K or Piko Dual. No macOS, no Windows.
       </p>
 
       <div class="hero-enter flex flex-col sm:flex-row sm:items-center flex-wrap gap-3 mb-2" style="--enter-delay: 160ms">
@@ -45,8 +48,10 @@ const arm64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
           href={amd64Url}
           data-amd64-href={amd64Url}
           data-arm64-href={arm64Url}
+          data-armv7-href={armv7Url}
           data-amd64-size={`${amd64Size} MB`}
           data-arm64-size={`${arm64Size} MB`}
+          data-armv7-size={`${armv7Size} MB`}
           data-cta="download"
           class="px-5 py-3 bg-accent text-bg-primary font-semibold rounded-xl text-sm hover:bg-accent-hover transition-colors duration-150 inline-flex items-center justify-center gap-2 no-underline"
         >
@@ -107,16 +112,26 @@ const arm64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
     var size = document.getElementById("release-size");
     if (!link) return;
     function pick(architecture) {
-      var arm = architecture === "arm" || /arm64|aarch64/i.test(architecture);
-      link.href = arm ? link.dataset.arm64Href : link.dataset.amd64Href;
-      if (arch) arch.textContent = arm ? "(arm64)" : "(amd64)";
-      if (size) size.textContent = arm ? link.dataset.arm64Size : link.dataset.amd64Size;
+      var userAgent = navigator.userAgent;
+      var arm = architecture === "arm" || /arm/i.test(architecture);
+      // Client hints report "arm" for 32- and 64-bit alike, so the user agent
+      // string decides between them; anything else that says arm is 32-bit.
+      var arm64 =
+        /arm64|aarch64/i.test(architecture) || (arm && /arm64|aarch64/i.test(userAgent));
+      link.href = arm ? (arm64 ? link.dataset.arm64Href : link.dataset.armv7Href) : link.dataset.amd64Href;
+      if (arch) arch.textContent = arm ? (arm64 ? "(arm64)" : "(armv7)") : "(amd64)";
+      if (size)
+        size.textContent = arm
+          ? arm64
+            ? link.dataset.arm64Size
+            : link.dataset.armv7Size
+          : link.dataset.amd64Size;
     }
     if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
       navigator.userAgentData.getHighEntropyValues(["architecture"]).then(function (values) {
         pick(values.architecture);
       }).catch(function () {});
-    } else if (/arm64|aarch64/i.test(navigator.userAgent)) {
+    } else if (/arm/i.test(navigator.userAgent)) {
       pick("arm");
     }
   })();
