@@ -55,8 +55,8 @@ importers:
         specifier: ^21.0.4
         version: 21.0.4
       html-validate:
-        specifier: ^11.29.0
-        version: 11.29.0(vitest@5.1.2(@types/node@24.13.3)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
+        specifier: ^11.30.0
+        version: 11.30.0(vitest@5.1.2(@types/node@24.13.3)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
       typescript:
         specifier: ~7.0.2
         version: 7.0.2
@@ -1814,8 +1814,8 @@ packages:
   html-escaper@3.0.3:
     resolution: {integrity: sha512-RuMffC89BOWQoY0WKGpIhn5gX3iI54O6nRA0yC124NYVtzjmFWBIiFd8M0x+ZdX0P9R4lADg1mgP8C7PxGOWuQ==}
 
-  html-validate@11.29.0:
-    resolution: {integrity: sha512-5rSDIABzf72W8MmfMdZJy/B4PjVFJHESH7IzrWc42tHbo9P7VibNXHDH7i1cWlAXkepHG8hLIx0Qn4NPcU5eEQ==}
+  html-validate@11.30.0:
+    resolution: {integrity: sha512-tlzzEV32nrWk5r6jPgVLKi2+1U+PRzxicQi8SDf3JvIh5I5kZ7UgxlV3oCvTLhj7QcMPyp1pBfTfdOkAkbcopQ==}
     engines: {node: ^22.22.0 || >= 24.8.0}
     hasBin: true
     peerDependencies:
@@ -4404,7 +4404,7 @@ snapshots:
 
   html-escaper@3.0.3: {}
 
-  html-validate@11.29.0(vitest@5.1.2(@types/node@24.13.3)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))):
+  html-validate@11.30.0(vitest@5.1.2(@types/node@24.13.3)(happy-dom@21.0.4)(vite@8.4.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))):
     dependencies:
       '@html-validate/stylish': 6.2.0
       '@sidvind/better-ajv-errors': 7.0.0(ajv@8.20.0)
