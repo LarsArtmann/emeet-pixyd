@@ -140,6 +140,11 @@ jobs:
           fi
           systemctl --user daemon-reload
           systemctl --user cat emeet-pixyd.service > /dev/null
+          test -s /usr/share/man/man1/emeet-pixyd.1
+          test -s /usr/share/metainfo/io.github.larsartmann.emeet-pixyd.metainfo.xml
+          version="${GITHUB_REF_NAME#v}"
+          changelog="$(zcat /usr/share/doc/emeet-pixyd/changelog.Debian.gz)"
+          grep -q "^emeet-pixyd (${version%%-*})" <<<"${changelog}"
           sudo apt-get remove -y emeet-pixyd
           test ! -e /usr/bin/emeet-pixyd
 
