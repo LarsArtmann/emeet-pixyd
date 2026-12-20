@@ -54,12 +54,14 @@ curl -fLO "$base/emeet-pixyd_linux_arm64.pkg.tar.zst"
 sudo pacman -U ./emeet-pixyd_linux_arm64.pkg.tar.zst
 ```
 
-The package puts four things on your machine:
+The package puts these on your machine:
 
 - `/usr/bin/emeet-pixyd`, plus the `emeet-pixy` symlink for short
 - `/usr/lib/udev/rules.d/70-emeet-pixy.rules`: the same two udev rules the NixOS module ships. The install and remove scripts reload them, so no replug is needed.
 - `/usr/lib/systemd/user/emeet-pixyd.service`: the unit the manual path below shows
-- The README and the license under `/usr/share`
+- Manual pages: `man emeet-pixyd` lists every command, the files, and the environment variables
+- AppStream metadata, so software centers such as GNOME Software and KDE Discover can offer the package when a supported camera is plugged in
+- The README, the license, and the release history under `/usr/share`
 
 It also recommends the helper tools listed under [Other distributions](#other-distributions-manual-tarball) and your package manager installs them with it; declining recommended packages is fine, a missing tool only disables its feature and is reported at startup.
 
@@ -75,7 +77,7 @@ emeet-pixyd status
 The web UI now answers on [127.0.0.1:8090](http://127.0.0.1:8090).
 
 :::note[How well the packages are tested]
-CI installs and removes the `.deb` on every change (Ubuntu runner) and reads it with lintian, Debian's policy checker. The `.rpm` and Arch packages get metadata and file-layout checks in CI, but no Fedora or Arch install run exists yet. If one misbehaves, open an issue at [github.com/LarsArtmann/emeet-pixyd/issues](https://github.com/LarsArtmann/emeet-pixyd/issues) with your distribution and the output of `emeet-pixyd device`.
+CI installs and removes the `.deb` on every change (Ubuntu runner), reads it with lintian, Debian's policy checker, and validates the manual page and the AppStream metadata with their own tools. The `.rpm` and Arch packages get metadata and file-layout checks in CI, but no Fedora or Arch install run exists yet. If one misbehaves, open an issue at [github.com/LarsArtmann/emeet-pixyd/issues](https://github.com/LarsArtmann/emeet-pixyd/issues) with your distribution and the output of `emeet-pixyd device`.
 :::
 
 #### Upgrade and uninstall
