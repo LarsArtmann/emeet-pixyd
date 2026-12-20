@@ -113,18 +113,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -137,18 +125,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
-        "503":
-          content:
-            application/problem+json:
-              example:
-                title: Service Unavailable
-                status: 503
-                detail: "auto: device not found"
-                code: device.not_found
-                family: infrastructure
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Service Unavailable
       summary: Switch automatic management on or off
       tags:
         - Automation
@@ -203,18 +179,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
-        "503":
-          content:
-            application/problem+json:
-              example:
-                title: Service Unavailable
-                status: 503
-                detail: "auto nc: device not found"
-                code: device.not_found
-                family: infrastructure
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Service Unavailable
       summary: Select the automatic management strategy
       tags:
         - Automation
@@ -229,18 +193,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -279,18 +231,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -329,18 +269,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -379,18 +307,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -473,18 +389,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -503,7 +407,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "idle idle: device not found"
+                detail: "idle: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -611,18 +515,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
-        "503":
-          content:
-            application/problem+json:
-              example:
-                title: Service Unavailable
-                status: 503
-                detail: "preset delete desk: device not found"
-                code: device.not_found
-                family: infrastructure
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Service Unavailable
       summary: Delete a preset
       tags:
         - Presets
@@ -733,30 +625,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "400":
-          content:
-            application/problem+json:
-              example:
-                title: Bad Request
-                status: 400
-                detail: "preset pull: preset name \"bad/name\" contains an illegal character: invalid preset name"
-                code: preset.name_invalid
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Bad Request
-        "404":
-          content:
-            application/problem+json:
-              example:
-                title: Not Found
-                status: 404
-                detail: "preset pull: preset not found"
-                code: preset.not_found
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Not Found
         "422":
           content:
             application/problem+json:
@@ -918,18 +786,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Bad Request
-        "404":
-          content:
-            application/problem+json:
-              example:
-                title: Not Found
-                status: 404
-                detail: "preset save desk: preset not found"
-                code: preset.not_found
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Not Found
         "422":
           content:
             application/problem+json:
@@ -983,18 +839,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -1013,7 +857,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "privacy privacy: device not found"
+                detail: "privacy: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1033,18 +877,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -1057,18 +889,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Internal Server Error
-        "503":
-          content:
-            application/problem+json:
-              example:
-                title: Service Unavailable
-                status: 503
-                detail: "probe: device not found"
-                code: device.not_found
-                family: infrastructure
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Service Unavailable
       summary: Rescan for the camera
       tags:
         - Maintenance
@@ -1375,9 +1195,15 @@ paths:
         "503":
           content:
             application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: no frame available
+                code: stream.no_frame
+                family: infrastructure
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: The frame cannot be served; the code names the reason.
+          description: The response cannot be served; the code names the reason.
       summary: Capture a still frame
       tags:
         - Media
@@ -1672,9 +1498,15 @@ paths:
         "503":
           content:
             application/problem+json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: no camera device
+                code: stream.no_device
+                family: infrastructure
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: The frame cannot be served; the code names the reason.
+          description: The response cannot be served; the code names the reason.
       summary: Stream the live view
       tags:
         - Media
@@ -1689,18 +1521,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -1739,18 +1559,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -1789,18 +1597,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/Action"
           description: OK
-        "422":
-          content:
-            application/problem+json:
-              example:
-                title: Unprocessable Entity
-                status: 422
-                detail: validation failed
-                code: api.validation_failed
-                family: rejection
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Unprocessable Entity
         "500":
           content:
             application/problem+json:
@@ -1907,12 +1703,6 @@ paths:
                 format: binary
                 type: string
           description: Prometheus exposition text.
-        "503":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: The frame cannot be served; the code names the reason.
       summary: Read the Prometheus metrics
       tags:
         - Media

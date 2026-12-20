@@ -58,13 +58,13 @@ Lens, tracking, audio and gesture control.
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/audio/{mode}` | `setAudioMode` | Select the noise-cancellation mode. `nc` applies noise cancellation (the call default), `live` is tuned for streaming, `original` leaves the microphone untouched. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/gesture` | `toggleGesture` | Toggle hand-gesture control. Enables hand-gesture control when it is off and disables it when it is on. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/gesture-off` | `disableGesture` | Disable hand-gesture control. Stops the camera from reacting to hand gestures. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/gesture-on` | `enableGesture` | Enable hand-gesture control. Lets the camera be moved by hand gestures. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/idle` | `stopTracking` | Stop tracking. Stops following and leaves the lens open: the camera stays on but does not move. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/privacy` | `enablePrivacy` | Cover the lens. Closes the hardware shutter. While privacy is the intent, the snapshot and stream endpoints refuse to serve frames. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/toggle-privacy` | `togglePrivacy` | Switch between tracking and privacy. Starts tracking when privacy is the intent, otherwise covers the lens. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/track` | `startTracking` | Start face tracking. Opens the lens and makes the camera follow the selected tracking target (see setTrackingVariant). | `200`, `422`, `500`, `503` |
+| `POST` | `/api/gesture` | `toggleGesture` | Toggle hand-gesture control. Enables hand-gesture control when it is off and disables it when it is on. | `200`, `500`, `503` |
+| `POST` | `/api/gesture-off` | `disableGesture` | Disable hand-gesture control. Stops the camera from reacting to hand gestures. | `200`, `500`, `503` |
+| `POST` | `/api/gesture-on` | `enableGesture` | Enable hand-gesture control. Lets the camera be moved by hand gestures. | `200`, `500`, `503` |
+| `POST` | `/api/idle` | `stopTracking` | Stop tracking. Stops following and leaves the lens open: the camera stays on but does not move. | `200`, `500`, `503` |
+| `POST` | `/api/privacy` | `enablePrivacy` | Cover the lens. Closes the hardware shutter. While privacy is the intent, the snapshot and stream endpoints refuse to serve frames. | `200`, `500`, `503` |
+| `POST` | `/api/toggle-privacy` | `togglePrivacy` | Switch between tracking and privacy. Starts tracking when privacy is the intent, otherwise covers the lens. | `200`, `500`, `503` |
+| `POST` | `/api/track` | `startTracking` | Start face tracking. Opens the lens and makes the camera follow the selected tracking target (see setTrackingVariant). | `200`, `500`, `503` |
 | `POST` | `/api/tracking/{variant}` | `setTrackingVariant` | Select the tracking target. Chooses what the camera follows while tracking: `none` (it stays still), a `face`, a `halfbody` or a `fullbody`. The choice persists across daemon restarts. | `200`, `422`, `500`, `503` |
 
 ### Automation
@@ -73,8 +73,8 @@ Automatic camera management around calls.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/auto` | `toggleAutoMode` | Switch automatic management on or off. Selects `full` when automatic management is off, otherwise `off`. Use setAutoMode to select a strategy directly. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/auto/{mode}` | `setAutoMode` | Select the automatic management strategy. `off` never acts on its own. `full` enables tracking and noise cancellation when a call starts and covers the lens when it ends; `tracking-only` and `privacy-only` apply just that half. The strategy persists across daemon restarts. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/auto` | `toggleAutoMode` | Switch automatic management on or off. Selects `full` when automatic management is off, otherwise `off`. Use setAutoMode to select a strategy directly. | `200`, `500` |
+| `POST` | `/api/auto/{mode}` | `setAutoMode` | Select the automatic management strategy. `off` never acts on its own. `full` enables tracking and noise cancellation when a call starts and covers the lens when it ends; `tracking-only` and `privacy-only` apply just that half. The strategy persists across daemon restarts. | `200`, `422`, `500` |
 
 ### PTZ
 
@@ -82,7 +82,7 @@ Motor position and speed of the three axes.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/center` | `centerCamera` | Move every axis to its home position. Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. Stops tracking first if it is active. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/center` | `centerCamera` | Move every axis to its home position. Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. Stops tracking first if it is active. | `200`, `500`, `503` |
 | `GET` | `/api/ptz` | `getPTZ` | Read the camera position. The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). Answers 503 while the camera is offline. | `200`, `500`, `503` |
 | `POST` | `/api/ptz/pan` | `setPan` | Move pan to an absolute position. Moves the head horizontally. Values outside the hardware range are rejected; compute a relative move client-side from getPTZ. | `200`, `400`, `415`, `422`, `500`, `503` |
 | `POST` | `/api/ptz/tilt` | `setTilt` | Move tilt to an absolute position. Moves the head vertically. At or below -85 degrees, while tracking or idle, the firmware covers the lens (the hardware privacy trap); the daemon re-asserts the camera mode once the head settles, so a mode command issued right after this move still lands. | `200`, `400`, `415`, `422`, `500`, `503` |
@@ -98,11 +98,11 @@ Named positions and their hardware mirror.
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/preset` | `getPresets` | List the saved presets. Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores. | `200`, `500` |
-| `POST` | `/api/preset/delete/{name}` | `deletePreset` | Delete a preset. Removes the preset. The camera does not move. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/delete/{name}` | `deletePreset` | Delete a preset. Removes the preset. The camera does not move. | `200`, `400`, `404`, `422`, `500` |
 | `POST` | `/api/preset/load/{name}` | `loadPreset` | Move the camera to a preset. Moves every axis to the saved position and answers with the position the camera reports afterwards. | `200`, `400`, `404`, `422`, `500`, `503` |
-| `POST` | `/api/preset/pull` | `pullPresets` | Import the hardware slots as presets. Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/pull` | `pullPresets` | Import the hardware slots as presets. Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep. | `200`, `422`, `500`, `503` |
 | `POST` | `/api/preset/push/{name}` | `pushPreset` | Mirror a preset into a hardware slot. Moves the physical camera to the preset position and stores it in the camera's own motor-slot memory (slots follow the alphabetical preset order, at most 8). Answers 404 for an unknown preset and 400 when the preset maps to no slot. | `200`, `400`, `404`, `422`, `500`, `503` |
-| `POST` | `/api/preset/save/{name}` | `savePreset` | Save the current position as a preset. Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/save/{name}` | `savePreset` | Save the current position as a preset. Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline. | `200`, `400`, `422`, `500`, `503` |
 
 ### Maintenance
 
@@ -110,8 +110,8 @@ Resynchronization and device discovery.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/probe` | `probeDevices` | Rescan for the camera. Scans the system for the camera again, for example after it was plugged in or switched on. Answers 200 even when nothing is found; `status.online` reports the outcome. | `200`, `422`, `500`, `503` |
-| `POST` | `/api/sync` | `syncState` | Re-sync the daemon with the hardware. Re-asserts the believed camera mode onto the hardware and adopts the audio mode and the gesture setting from it. Safe to call at any time, for example after the camera re-appeared. | `200`, `422`, `500`, `503` |
+| `POST` | `/api/probe` | `probeDevices` | Rescan for the camera. Scans the system for the camera again, for example after it was plugged in or switched on. Answers 200 even when nothing is found; `status.online` reports the outcome. | `200`, `500` |
+| `POST` | `/api/sync` | `syncState` | Re-sync the daemon with the hardware. Re-asserts the believed camera mode onto the hardware and adopts the audio mode and the gesture setting from it. Safe to call at any time, for example after the camera re-appeared. | `200`, `500`, `503` |
 
 ### Media
 
@@ -121,7 +121,7 @@ The still frame, the live stream and the metrics; not JSON.
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/snapshot` | `getSnapshot` | Capture a still frame. One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured. | `200`, `503` |
 | `GET` | `/api/stream` | `getStream` | Stream the live view. A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.ffmpeg_missing` when ffmpeg is not installed. | `200`, `503` |
-| `GET` | `/metrics` | `getMetrics` | Read the Prometheus metrics. Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics. | `200`, `503` |
+| `GET` | `/metrics` | `getMetrics` | Read the Prometheus metrics. Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics. | `200` |
 
 {/* emeet-pixyd:api-endpoints:end */}
 
