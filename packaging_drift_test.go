@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -12,12 +16,19 @@ import (
 )
 
 const (
-	packagedRulesPath = "packaging/70-emeet-pixy.rules"
-	packagedUnitPath  = "packaging/emeet-pixyd.service"
-	goreleaserConfig  = ".goreleaser.yaml"
-	manPagePath       = "packaging/man/emeet-pixyd.1"
-	packageLogPath    = "packaging/changelog.yaml"
-	metaInfoPath      = "packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml"
+	packagedRulesPath    = "packaging/70-emeet-pixy.rules"
+	packagedUnitPath     = "packaging/emeet-pixyd.service"
+	goreleaserConfig     = ".goreleaser.yaml"
+	manPagePath          = "packaging/man/emeet-pixyd.1"
+	packageLogPath       = "packaging/changelog.yaml"
+	metaInfoPath         = "packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml"
+	lintianOverridesPath = "packaging/debian/lintian-overrides"
+
+	manPageSourceDir    = "packaging/man"
+	manPageArchiveDir   = "packaging/man/dist"
+	manPageInstallDir   = "/usr/share/man/man1"
+	manPageSourceGlob   = "*.1"
+	manPageCompressHook = "scripts/compress-man-pages.sh"
 
 	configSourcePath     = "internal/pixy/config.go"
 	projectChangelogPath = "CHANGELOG.md"
@@ -30,6 +41,23 @@ const (
 	nixosRulesClose = "'';"
 	fencePrefix     = "```"
 	ruleComment     = "#"
+
+	// lintian reports a Debian changelog line from this many columns on, and
+	// its parser shows the lines of an entry one column wider than the file.
+	lintianChangelogWidth  = 80
+	lintianChangelogIndent = 1
+	debianChangePrefix     = "  * "
+
+	initialUploadOverride = "emeet-pixyd: initial-upload-closes-no-bugs"
+	singlePackageLogEntry = 1
+
+	gzipHeaderSize      = 10
+	gzipFlagOffset      = 3
+	gzipFlagNone        = 0
+	gzipTimeOffset      = 4
+	gzipTimeSize        = 4
+	gzipExtraFlagOffset = 8
+	gzipMaxCompression  = 2
 )
 
 var packagingSourcePattern = regexp.MustCompile(`src:\s+(packaging/[^\s]+)`)
@@ -48,6 +76,13 @@ var (
 	environmentReadPattern = regexp.MustCompile(`getenv\("(EMEET_PIXYD_[A-Z_]+)"\)`)
 	udevProductSeparator   = "|"
 	releaseFactSeparator   = " "
+
+	// A manual page archive is written by GoReleaser's before hook, so it is
+	// absent from a clean checkout; the group is its uncompressed source.
+	generatedManArchivePattern = regexp.MustCompile(`^.*/dist/(.+\.1)\.gz$`)
+
+	packageLogNotePattern       = regexp.MustCompile(`(?m)^ {6}note: (.+)$`)
+	packageLogEntryCountPattern = regexp.MustCompile(`(?m)^- semver: `)
 )
 
 // ruleLines returns the rule lines of a udev rules text: comment lines and
@@ -200,9 +235,9 @@ func TestPackaging_UnitDefaultsMatchDaemonDefaults(t *testing.T) {
 }
 
 // TestGoreleaser_PackagingSourcesExist fails when .goreleaser.yaml names a
-// packaging source that is not in the tree: the auto-commit gate only builds
-// and vets Go, so a renamed or missing file would otherwise surface at the
-// next GoReleaser run.
+// packaging source that is neither in the tree nor written by a hook at
+// package time: the auto-commit gate only builds and vets Go, so a renamed or
+// missing file would otherwise surface at the next GoReleaser run.
 func TestGoreleaser_PackagingSourcesExist(t *testing.T) {
 	t.Parallel()
 
@@ -210,14 +245,21 @@ func TestGoreleaser_PackagingSourcesExist(t *testing.T) {
 		path := source[1]
 
 		info, err := os.Stat(filepath.Clean(path))
-		if err != nil || !info.Mode().IsRegular() {
-			t.Errorf(
-				"%s packages %s, which is not a regular file in the tree (stat error: %v)",
-				goreleaserConfig,
-				path,
-				err,
-			)
+		if err == nil && info.Mode().IsRegular() {
+			continue
 		}
+
+		archive := generatedManArchivePattern.FindStringSubmatch(path)
+		if archive != nil && isRegularFile(filepath.Join(manPageSourceDir, archive[1])) {
+			continue
+		}
+
+		t.Errorf(
+			"%s packages %s, which is not a regular file in the tree (stat error: %v)",
+			goreleaserConfig,
+			path,
+			err,
+		)
 	}
 }
 
@@ -310,4 +352,140 @@ func TestPackaging_MetaInfoMatchesUdevRules(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("%s claims the devices %q, %s opens %q", metaInfoPath, got, packagedRulesPath, want)
 	}
+}
+
+// TestPackaging_ManPageArchivesMeetDebianPolicy runs the hook that compresses
+// the manual pages for the packages and checks what it writes against what
+// lintian demands of a manual page: a gzip archive at maximum compression
+// that stores neither a file name nor a timestamp and holds the source page.
+func TestPackaging_ManPageArchivesMeetDebianPolicy(t *testing.T) {
+	t.Parallel()
+
+	if _, err := exec.LookPath("gzip"); err != nil {
+		t.Skipf("gzip is not on PATH, so %s cannot run here: %v", manPageCompressHook, err)
+	}
+
+	outputDir := t.TempDir()
+	script := exec.CommandContext(t.Context(), manPageCompressHook, manPageSourceDir, outputDir) //nolint:gosec // the hook is this repository's own script
+	if output, err := script.CombinedOutput(); err != nil {
+		t.Fatalf("%s failed: %v\n%s", manPageCompressHook, err, output)
+	}
+
+	config := readRegistryFile(t, goreleaserConfig)
+	pages, err := filepath.Glob(filepath.Join(manPageSourceDir, manPageSourceGlob))
+	if err != nil {
+		t.Fatalf("%s: list manual pages: %v", manPageSourceDir, err)
+	}
+
+	for _, page := range pages {
+		name := filepath.Base(page)
+		archive := filepath.Join(outputDir, name+".gz")
+
+		requireDebianPolicyArchive(t, archive, readRegistryFile(t, page))
+
+		for _, reference := range []string{
+			"src: " + manPageArchiveDir + "/" + name + ".gz",
+			"dst: " + manPageInstallDir + "/" + name + ".gz",
+		} {
+			if !strings.Contains(config, reference) {
+				t.Errorf("%s does not package the manual page as %q", goreleaserConfig, reference)
+			}
+		}
+	}
+}
+
+// requireDebianPolicyArchive fails unless the file is the gzip form lintian
+// accepts for a manual page and reads back as the source page.
+func requireDebianPolicyArchive(t *testing.T, path, source string) {
+	t.Helper()
+
+	archive, err := os.ReadFile(path)
+	if err != nil {
+		t.Errorf("%s: read file: %v", path, err)
+
+		return
+	}
+
+	if len(archive) <= gzipHeaderSize {
+		t.Errorf("%s is %d bytes long, shorter than a gzip header", path, len(archive))
+
+		return
+	}
+
+	if archive[gzipFlagOffset] != gzipFlagNone || archive[gzipExtraFlagOffset] != gzipMaxCompression {
+		t.Errorf("%s carries gzip flags 0x%02x and extra flags 0x%02x; want 0x00 and 0x02 (gzip -9n)",
+			path, archive[gzipFlagOffset], archive[gzipExtraFlagOffset])
+	}
+
+	if !bytes.Equal(archive[gzipTimeOffset:gzipTimeOffset+gzipTimeSize], make([]byte, gzipTimeSize)) {
+		t.Errorf("%s stores a timestamp; gzip -n leaves it at zero so the packages reproduce", path)
+	}
+
+	reader, err := gzip.NewReader(bytes.NewReader(archive))
+	if err != nil {
+		t.Errorf("%s: read gzip header: %v", path, err)
+
+		return
+	}
+	defer func() { _ = reader.Close() }()
+
+	restored, err := io.ReadAll(reader)
+	if err != nil {
+		t.Errorf("%s: decompress: %v", path, err)
+
+		return
+	}
+
+	if !bytes.Equal(restored, []byte(source)) {
+		t.Errorf("%s does not hold its source page verbatim", path)
+	}
+}
+
+// TestPackaging_ChangelogNotesFitLintianWidth keeps every note of the package
+// changelog inside the width lintian allows a line of a Debian changelog: a
+// longer note fails the package validation in CI.
+func TestPackaging_ChangelogNotesFitLintianWidth(t *testing.T) {
+	t.Parallel()
+
+	notes := packageLogNotePattern.FindAllStringSubmatch(readRegistryFile(t, packageLogPath), -1)
+	if len(notes) == 0 {
+		t.Fatalf("%s carries no note of the form %q", packageLogPath, packageLogNotePattern)
+	}
+
+	for _, note := range notes {
+		if width := len(debianChangePrefix+note[1]) + lintianChangelogIndent; width >= lintianChangelogWidth {
+			t.Errorf("%s: the changelog line %q is %d columns wide; wrap the note under %d",
+				packageLogPath, note[1], width, lintianChangelogWidth)
+		}
+	}
+}
+
+// TestPackaging_InitialUploadOverrideTracksTheEntries keeps the lintian
+// override for the "first upload closes no bug" warning exactly as long as
+// that warning applies: lintian raises it for a package changelog with a
+// single entry in revision 1, and reports a leftover override as unused.
+func TestPackaging_InitialUploadOverrideTracksTheEntries(t *testing.T) {
+	t.Parallel()
+
+	entries := packageLogEntryCountPattern.FindAllString(readRegistryFile(t, packageLogPath), -1)
+	if len(entries) == 0 {
+		t.Fatalf("%s carries no entry of the form %q", packageLogPath, packageLogEntryCountPattern)
+	}
+
+	overridden := strings.Contains(readRegistryFile(t, lintianOverridesPath), initialUploadOverride)
+
+	switch {
+	case len(entries) == singlePackageLogEntry && !overridden:
+		t.Errorf("%s must carry %q while %s has a single entry, or lintian fails the package on that warning",
+			lintianOverridesPath, initialUploadOverride, packageLogPath)
+	case len(entries) > singlePackageLogEntry && overridden:
+		t.Errorf("%s still carries %q, but %s has %d entries; drop the override",
+			lintianOverridesPath, initialUploadOverride, packageLogPath, len(entries))
+	}
+}
+
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+
+	return err == nil && info.Mode().IsRegular()
 }
