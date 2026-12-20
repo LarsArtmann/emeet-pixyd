@@ -228,89 +228,21 @@ func TestOpenAPI_DocumentHeader(t *testing.T) {
 func TestOpenAPI_EveryOperationIsComplete(t *testing.T) {
 	t.Parallel()
 
-	doc := openAPIDocument()
-
+	document := openAPIDocument()
 	declared := map[string]bool{}
-	for _, tag := range doc.Tags {
+	for _, tag := range document.Tags {
 		declared[tag.Name] = true
 	}
 
-	usedTags := map[string]bool{}
 	seenIDs := map[string]bool{}
+	usedTags := map[string]bool{}
 
-	for _, entry := range documentedOperations(doc) {
-		op := entry.op
-		label := entry.method + " " + entry.path
+	for _, entry := range documentedOperations(document) {
+		checkDocumentedOperation(t, entry, declared, seenIDs)
+		checkDocumentedResponses(t, entry)
 
-		switch {
-		case op.OperationID == "":
-			t.Errorf("%s has no operationId", label)
-		case seenIDs[op.OperationID]:
-			t.Errorf("%s repeats operationId %s", label, op.OperationID)
-		}
-
-		seenIDs[op.OperationID] = true
-
-		if op.Summary == "" || op.Description == "" {
-			t.Errorf("%s lacks a summary or a description", label)
-		}
-
-		if len(op.Tags) != 1 || !declared[op.Tags[0]] {
-			t.Errorf("%s has tags %v, want exactly one declared tag", label, op.Tags)
-		}
-
-		for _, tag := range op.Tags {
+		for _, tag := range entry.operation.Tags {
 			usedTags[tag] = true
-		}
-
-		if strings.HasPrefix(entry.path, "/ui/") || strings.HasPrefix(entry.path, "/debug") {
-			t.Errorf("%s documents an endpoint that is not a public interface", label)
-		}
-
-		if !hasSuccessResponse(op) {
-			t.Errorf("%s documents no success response", label)
-		}
-
-		for _, status := range op.Errors {
-			response, ok := op.Responses[strconv.Itoa(status)]
-			if !ok || response == nil {
-				t.Errorf("%s lists error %d but documents no response for it", label, status)
-
-				continue
-			}
-
-			// The one exception: an offline camera answers the health
-			// probe with the Health object, under the 503 status.
-			if entry.path == healthPath && status == http.StatusServiceUnavailable {
-				if media := response.Content["application/json"]; media == nil {
-					t.Errorf("%s documents its offline answer as neither JSON nor %s", label, problemContentType)
-				}
-
-				continue
-			}
-
-			media := response.Content[problemContentType]
-			if media == nil {
-				t.Errorf("%s error %d is not documented as %s", label, status, problemContentType)
-
-				continue
-			}
-
-			example, isProblem := media.Example.(*Problem)
-			if !isProblem {
-				t.Errorf("%s error %d has no Problem example", label, status)
-
-				continue
-			}
-
-			if example.Status != status || example.Code == "" || example.Title != http.StatusText(status) {
-				t.Errorf(
-					"%s error %d example = %+v, want a Problem with that status and a code",
-					label,
-					status,
-					example,
-				)
-			}
 		}
 	}
 
@@ -321,9 +253,93 @@ func TestOpenAPI_EveryOperationIsComplete(t *testing.T) {
 	}
 }
 
+// checkDocumentedOperation checks what identifies an operation.
+func checkDocumentedOperation(t *testing.T, entry documentedOperation, declared, seenIDs map[string]bool) {
+	t.Helper()
+
+	operation, label := entry.operation, entry.method+" "+entry.path
+
+	switch {
+	case operation.OperationID == "":
+		t.Errorf("%s has no operationId", label)
+	case seenIDs[operation.OperationID]:
+		t.Errorf("%s repeats operationId %s", label, operation.OperationID)
+	}
+
+	seenIDs[operation.OperationID] = true
+
+	if operation.Summary == "" || operation.Description == "" {
+		t.Errorf("%s lacks a summary or a description", label)
+	}
+
+	if len(operation.Tags) != 1 || !declared[operation.Tags[0]] {
+		t.Errorf("%s has tags %v, want exactly one declared tag", label, operation.Tags)
+	}
+
+	if strings.HasPrefix(entry.path, "/ui/") || strings.HasPrefix(entry.path, "/debug") {
+		t.Errorf("%s documents an endpoint that is not a public interface", label)
+	}
+}
+
+// checkDocumentedResponses checks that an operation documents a success and
+// a well-formed error for every status it lists.
+func checkDocumentedResponses(t *testing.T, entry documentedOperation) {
+	t.Helper()
+
+	label := entry.method + " " + entry.path
+
+	if !hasSuccessResponse(entry.operation) {
+		t.Errorf("%s documents no success response", label)
+	}
+
+	for _, status := range entry.operation.Errors {
+		response := entry.operation.Responses[strconv.Itoa(status)]
+		if response == nil {
+			t.Errorf("%s lists error %d but documents no response for it", label, status)
+
+			continue
+		}
+
+		// The one exception: an offline camera answers the health probe
+		// with the Health object, under the 503 status.
+		if entry.path == healthPath && status == http.StatusServiceUnavailable {
+			if response.Content["application/json"] == nil {
+				t.Errorf("%s documents its offline answer as neither JSON nor %s", label, problemContentType)
+			}
+
+			continue
+		}
+
+		checkProblemExample(t, label, status, response.Content[problemContentType])
+	}
+}
+
+// checkProblemExample checks that a documented error carries a Problem
+// example of its own status.
+func checkProblemExample(t *testing.T, label string, status int, media *huma.MediaType) {
+	t.Helper()
+
+	if media == nil {
+		t.Errorf("%s error %d is not documented as %s", label, status, problemContentType)
+
+		return
+	}
+
+	example, isProblem := media.Example.(*Problem)
+	if !isProblem {
+		t.Errorf("%s error %d has no Problem example", label, status)
+
+		return
+	}
+
+	if example.Status != status || example.Code == "" || example.Title != http.StatusText(status) {
+		t.Errorf("%s error %d example = %+v, want a Problem with that status and a code", label, status, *example)
+	}
+}
+
 // hasSuccessResponse reports whether the operation documents a 2xx response.
-func hasSuccessResponse(op *huma.Operation) bool {
-	for status := range op.Responses {
+func hasSuccessResponse(operation *huma.Operation) bool {
+	for status := range operation.Responses {
 		if strings.HasPrefix(status, "2") {
 			return true
 		}

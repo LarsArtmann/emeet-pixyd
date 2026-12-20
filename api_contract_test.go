@@ -176,8 +176,8 @@ func jsonOperations(t *testing.T) []documentedOperation {
 	t.Helper()
 
 	operations := slices.DeleteFunc(documentedOperations(openAPIDocument()), func(entry documentedOperation) bool {
-		return entry.op.OperationID == "getSnapshot" || entry.op.OperationID == "getStream" ||
-			entry.op.OperationID == "getMetrics"
+		return entry.operation.OperationID == "getSnapshot" || entry.operation.OperationID == "getStream" ||
+			entry.operation.OperationID == "getMetrics"
 	})
 
 	order := map[string]int{
@@ -186,10 +186,10 @@ func jsonOperations(t *testing.T) []documentedOperation {
 	}
 
 	slices.SortStableFunc(operations, func(a, b documentedOperation) int {
-		return order[a.op.OperationID] - order[b.op.OperationID]
+		return order[a.operation.OperationID] - order[b.operation.OperationID]
 	})
 
-	if operations[0].op.OperationID != "savePreset" {
+	if operations[0].operation.OperationID != "savePreset" {
 		t.Fatal("the document has no savePreset operation")
 	}
 
@@ -373,25 +373,24 @@ func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
-
-	// The commands that look a preset up find one, so the absent camera is
-	// what stops them.
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
-	d.mu.Unlock()
-
 	server := apiServer(t, d)
 	document := openAPIDocument()
 	decoded := documentJSON(t, document)
 
 	for _, entry := range documentedOperations(document) {
-		documented := entry.op.Responses[strconv.Itoa(http.StatusServiceUnavailable)]
+		documented := entry.operation.Responses[strconv.Itoa(http.StatusServiceUnavailable)]
 		media := documentedContent(documented)
 
 		var body any
 		if requestBodyProperties(t, decoded, entry.method, entry.path) != nil {
 			body = minimalValidBody(t, decoded, entry.method, entry.path)
 		}
+
+		// Every operation starts from the same state, so the one that deletes
+		// the preset cannot change what a later one answers.
+		d.mu.Lock()
+		d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
+		d.mu.Unlock()
 
 		actual := callAPI(t, server, entry.method, samplePath(entry.path), body, "")
 
@@ -423,11 +422,21 @@ func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 		}
 
 		if example.Code != answered.Code || example.Family != answered.Family ||
-			!strings.HasPrefix(answered.Detail, strings.SplitN(example.Detail, ": ", 2)[0]+": ") {
+			!strings.HasPrefix(answered.Detail, exampleLabel(example.Detail)) {
 			t.Errorf("%s %s: the documented 503 example is %+v, the daemon answers %+v", entry.method, entry.path,
 				*example, answered)
 		}
 	}
+}
+
+// exampleLabel is the part of a documented detail that must match the real
+// answer: the operation label before the first ": ", without the gesture
+// state a toggle reports (it depends on the daemon's current setting).
+func exampleLabel(detail string) string {
+	label, _, _ := strings.Cut(detail, ": ")
+	label, _, _ = strings.Cut(label, " enable=")
+
+	return label
 }
 
 // response, or nil when the response is absent or carries another body.

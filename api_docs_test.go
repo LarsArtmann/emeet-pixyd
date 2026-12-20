@@ -44,9 +44,9 @@ type generatedSection struct {
 
 // documentedOperation is one operation of the document with its method.
 type documentedOperation struct {
-	method string
-	path   string
-	op     *huma.Operation
+	method    string
+	path      string
+	operation *huma.Operation
 }
 
 // documentedOperations lists every operation ordered the way the document
@@ -65,13 +65,13 @@ func documentedOperations(doc *huma.OpenAPI) []documentedOperation {
 			http.MethodPost: item.Post,
 		} {
 			if op != nil {
-				all = append(all, documentedOperation{method: method, path: path, op: op})
+				all = append(all, documentedOperation{method: method, path: path, operation: op})
 			}
 		}
 	}
 
 	slices.SortFunc(all, func(a, b documentedOperation) int {
-		if byTag := compareTagRank(doc, a.op, b.op); byTag != 0 {
+		if byTag := compareTagRank(doc, a.operation, b.operation); byTag != 0 {
 			return byTag
 		}
 
@@ -128,13 +128,13 @@ func renderEndpointSection(doc *huma.OpenAPI) string {
 		out.WriteString("| --- | --- | --- | --- | --- |\n")
 
 		for _, entry := range documentedOperations(doc) {
-			if operationTag(doc, entry.op) != tag.Name {
+			if operationTag(doc, entry.operation) != tag.Name {
 				continue
 			}
 
 			fmt.Fprintf(&out, "| `%s` | `%s` | `%s` | %s | %s |\n",
-				entry.method, entry.path, entry.op.OperationID,
-				tableCell(entry.op.Summary+". "+entry.op.Description), answerStatuses(entry.op))
+				entry.method, entry.path, entry.operation.OperationID,
+				tableCell(entry.operation.Summary+". "+entry.operation.Description), answerStatuses(entry.operation))
 		}
 
 		out.WriteString("\n")
