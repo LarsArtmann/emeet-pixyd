@@ -776,10 +776,12 @@ func TestAPI_ServesTheOpenAPIDocument(t *testing.T) {
 
 	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
 
-	want, _, err := renderOpenAPI(openAPIDocument())
+	rendered, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render the document: %v", err)
 	}
+
+	want := rendered.json
 
 	response := callAPI(t, server, http.MethodGet, openAPIJSONPath, nil, "")
 	requireStatus(t, response, http.StatusOK)

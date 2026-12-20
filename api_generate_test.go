@@ -16,13 +16,13 @@ import (
 // test run. (The `generate` tag would not do: go generate sets it for the
 // generator's own file scan, and go test ignores it.)
 func TestGenerate_APIContract(t *testing.T) {
-	jsonBody, yamlBody, err := renderOpenAPI(openAPIDocument())
+	rendered, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render the OpenAPI document: %v", err)
 	}
 
-	writeGenerated(t, openAPIJSONFile, jsonBody)
-	writeGenerated(t, openAPIYAMLFile, yamlBody)
+	writeGenerated(t, openAPIJSONFile, rendered.json)
+	writeGenerated(t, openAPIYAMLFile, rendered.yaml)
 
 	page, err := os.ReadFile(apiReferenceFile)
 	if err != nil {

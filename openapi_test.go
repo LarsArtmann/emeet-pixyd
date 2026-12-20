@@ -597,12 +597,12 @@ func pathParameter(t *testing.T, document map[string]any, path, method, name str
 func TestOpenAPI_CommittedSpecIsCurrent(t *testing.T) {
 	t.Parallel()
 
-	jsonBody, yamlBody, err := renderOpenAPI(openAPIDocument())
+	rendered, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render the document: %v", err)
 	}
 
-	for path, want := range map[string][]byte{openAPIJSONFile: jsonBody, openAPIYAMLFile: yamlBody} {
+	for path, want := range map[string][]byte{openAPIJSONFile: rendered.json, openAPIYAMLFile: rendered.yaml} {
 		committed, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("%s is %s; error: %v", path, openAPIDirectiveNotice, err)
@@ -662,17 +662,17 @@ func TestOpenAPI_ServedSpecMatchesTheCommittedOne(t *testing.T) {
 func TestOpenAPI_DeterministicRendering(t *testing.T) {
 	t.Parallel()
 
-	first, _, err := renderOpenAPI(openAPIDocument())
+	first, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render once: %v", err)
 	}
 
-	second, _, err := renderOpenAPI(openAPIDocument())
+	second, err := renderOpenAPI(openAPIDocument())
 	if err != nil {
 		t.Fatalf("render twice: %v", err)
 	}
 
-	if !bytes.Equal(first, second) {
+	if !bytes.Equal(first.json, second.json) || !bytes.Equal(first.yaml, second.yaml) {
 		t.Error("two renderings of the same code differ")
 	}
 

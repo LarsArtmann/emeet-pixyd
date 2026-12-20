@@ -65,33 +65,37 @@ func (s *openAPISpec) body(mediaType string) ([]byte, error) {
 }
 
 func (s *openAPISpec) render() {
-	jsonBody, yamlBody, err := renderOpenAPI(s.document)
+	rendered, err := renderOpenAPI(s.document)
 	if err != nil {
 		s.err = err
 
 		return
 	}
 
-	s.json, s.yaml = jsonBody, yamlBody
+	s.json, s.yaml = rendered.json, rendered.yaml
+}
+
+// openAPIRender is the document in both of its serializations.
+type openAPIRender struct {
+	json []byte
+	yaml []byte
 }
 
 // renderOpenAPI serializes the document both ways. Both serializations come
 // from the same bytes, so the JSON and the YAML form can never disagree.
-func renderOpenAPI(
-	document *huma.OpenAPI,
-) (jsonBody, yamlBody []byte, err error) { //nolint:nonamedreturns,grouper // two same-typed results need names to stay readable
-	jsonBody, err = marshalOpenAPI(document)
+func renderOpenAPI(document *huma.OpenAPI) (openAPIRender, error) {
+	jsonBody, err := marshalOpenAPI(document)
 	if err != nil {
-		return nil, nil, err
+		return openAPIRender{}, err
 	}
 
 	var out bytes.Buffer
 
 	if convertErr := yaml.Convert(&out, bytes.NewReader(jsonBody)); convertErr != nil {
-		return nil, nil, renderError(convertErr)
+		return openAPIRender{}, renderError(convertErr)
 	}
 
-	return jsonBody, out.Bytes(), nil
+	return openAPIRender{json: jsonBody, yaml: out.Bytes()}, nil
 }
 
 // marshalOpenAPI serializes the document with its top-level members in
