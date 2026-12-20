@@ -620,7 +620,7 @@ func decorateErrorExamples(api huma.API) {
 
 			for _, status := range op.Errors {
 				for _, media := range errorContent(op, status) {
-					media.Example = problemExample(op, status)
+					media.Example = problemExample(api, op, status)
 				}
 			}
 		}
@@ -639,7 +639,7 @@ func errorContent(op *huma.Operation, status int) map[string]*huma.MediaType {
 }
 
 // problemExample is a representative Problem for the status of an operation.
-func problemExample(op *huma.Operation, status int) *Problem {
+func problemExample(api huma.API, op *huma.Operation, status int) *Problem {
 	cause := apiRequestFailure(status)
 
 	switch status {
@@ -652,7 +652,7 @@ func problemExample(op *huma.Operation, status int) *Problem {
 			return example
 		}
 	case http.StatusUnprocessableEntity:
-		return newProblem(status, "validation failed", cause, exampleViolation(op))
+		return newProblem(status, "validation failed", cause, exampleViolation(api, op))
 	}
 
 	return newProblem(status, requestFailureDetail(status), cause, nil)
@@ -696,17 +696,15 @@ func requestFailureDetail(status int) string {
 
 // exampleViolation is the request violation the validation example shows:
 // the first required body property, or the first path parameter.
-func exampleViolation(op *huma.Operation) []error {
+func exampleViolation(api huma.API, op *huma.Operation) []error {
 	detail := new(huma.ErrorDetail)
 
-	if op.RequestBody != nil {
-		if media := op.RequestBody.Content["application/json"]; media != nil && media.Schema != nil {
-			for _, name := range slices.Sorted(maps.Keys(media.Schema.Properties)) {
-				detail.Location = "body." + name
-				detail.Message = "expected required property " + name + " to be present"
+	if schema := bodySchema(api, op); schema != nil {
+		for _, name := range slices.Sorted(maps.Keys(schema.Properties)) {
+			detail.Location = "body." + name
+			detail.Message = "expected required property " + name + " to be present"
 
-				return []error{detail}
-			}
+			return []error{detail}
 		}
 	}
 
@@ -720,10 +718,58 @@ func exampleViolation(op *huma.Operation) []error {
 	return nil
 }
 
-// operationLabel is the command label an error example uses: the operation's
-// path in words, with path parameters filled by sample values.
+// bodySchema resolves the JSON request body schema of an operation, through
+// the component reference Huma emits for a named body type.
+func bodySchema(api huma.API, op *huma.Operation) *huma.Schema {
+	if op.RequestBody == nil {
+		return nil
+	}
+
+	media, ok := op.RequestBody.Content["application/json"]
+	if !ok || media == nil || media.Schema == nil {
+		return nil
+	}
+
+	if media.Schema.Ref == "" {
+		return media.Schema
+	}
+
+	return api.OpenAPI().Components.Schemas.Map()[strings.TrimPrefix(media.Schema.Ref, "#/components/schemas/")]
+}
+
+// exampleLabels are the command labels the error examples use: exactly what
+// each command reports in a real failure, where that differs from the path.
+//
+//nolint:gochecknoglobals // the fixed labels of a rendered document
+var exampleLabels = map[string]string{
+	"startTracking":      "track tracking",
+	"stopTracking":       "idle idle",
+	"enablePrivacy":      "privacy privacy",
+	"togglePrivacy":      "toggle-privacy tracking",
+	"toggleGesture":      "toggle-gesture enable=false",
+	"enableGesture":      "gesture-on enable=true",
+	"disableGesture":     "gesture-off enable=false",
+	"setAudioMode":       "audio nc",
+	"setTrackingVariant": "tracking",
+	"centerCamera":       "center",
+	"syncState":          "sync",
+	"pullPresets":        "preset pull",
+}
+
+// operationLabel is the command label an error example uses.
 func operationLabel(op *huma.Operation) string {
+	if label, ok := exampleLabels[op.OperationID]; ok {
+		return label
+	}
+
 	label := strings.TrimPrefix(op.Path, "/api/")
+
+	switch {
+	case strings.HasPrefix(label, "ptz/"):
+		return strings.TrimPrefix(label, "ptz/")
+	case strings.HasPrefix(label, "speed/"):
+		return "speed"
+	}
 
 	for param, sample := range map[string]string{"{name}": "desk", "{mode}": "nc", "{variant}": "face"} {
 		label = strings.ReplaceAll(label, param, sample)
