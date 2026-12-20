@@ -138,11 +138,17 @@ linters:
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.Config
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.PTZValues
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.SpeedValues
+        - github.com/LarsArtmann/emeet-pixyd\.webRoutes
+        - github.com/LarsArtmann/emeet-pixyd\.openAPISpec
+        - github.com/LarsArtmann/emeet-pixyd\.commandSpec
+        - github.com/LarsArtmann/emeet-pixyd\.presetCommand
         - net\.Dialer
         - net\.ListenConfig
         - net/http\.Server
         - net/http\.Client
         - golang.org/x/sys/unix\.SockaddrNetlink
+        # Third-party option structs: every field is optional by design.
+        - github.com/danielgtaylor/huma/v2\.\w+
     funlen:
       lines: 100
       statements: 80

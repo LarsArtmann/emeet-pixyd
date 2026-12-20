@@ -172,8 +172,10 @@ func renderError(err error) error {
 // registered operations alone: the committed spec and the generated tables of
 // the reference page come from it, and the drift tests compare against it.
 func openAPIDocument() *huma.OpenAPI {
+	// No daemon: the operations are registered for their documentation, and
+	// nothing here ever serves a request.
 	routes := &webRoutes{mux: http.NewServeMux()}
-	registerAPI(routes, &webServer{})
+	registerAPI(routes, nil)
 
 	return routes.api.OpenAPI()
 }

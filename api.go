@@ -971,7 +971,7 @@ func (s *webServer) act(ctx context.Context, command string, moved bool) (*actio
 		return nil, absentDeviceProblem(s.daemon, result)
 	}
 
-	body := Action{Message: result.Message, Status: s.status(ctx)}
+	body := Action{Message: result.Message, Status: s.status(ctx), PTZ: nil}
 	if moved {
 		position := s.readPosition(ctx)
 		body.PTZ = &position
@@ -1004,6 +1004,7 @@ func (s *webServer) status(ctx context.Context) Status {
 		Update:          web.Update,
 		TrackMode:       pixy.TrackModePref(pixy.TrackModePref(web.TrackMode).Effective().String()),
 		Presets:         web.PresetNames,
+		Speeds:          nil,
 	}
 
 	if web.Speeds != (pixy.SpeedValues{}) {

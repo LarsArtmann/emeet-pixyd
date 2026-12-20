@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
@@ -361,7 +362,7 @@ func TestOpenAPI_RoutesGoThroughTheDocumentedTable(t *testing.T) {
 	for _, entry := range documentedOperations(routes.api.OpenAPI()) {
 		documented[entry.method+" "+entry.path] = true
 
-		request := httptest.NewRequest(entry.method, samplePath(entry.path), nil)
+		request := httptest.NewRequestWithContext(context.Background(), entry.method, samplePath(entry.path), nil)
 
 		_, pattern := routes.mux.Handler(request)
 		if pattern == "" || pattern == apiFallbackPattern {

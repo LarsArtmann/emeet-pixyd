@@ -24,7 +24,7 @@ const (
 // document extended with the daemon's error classification. A command failure
 // carries the same code and family the CLI prints in square brackets, so a
 // client branches on `code` (or on the coarser `family`) and never on text.
-type Problem struct {
+type Problem struct { //nolint:errname // a problem-details body; an error only to be Huma's error model
 	Title  string              `json:"title"            doc:"Short, human-readable summary of the problem type: the HTTP status text."`
 	Status int                 `json:"status"           doc:"HTTP status code of this response."`
 	Detail string              `json:"detail"           doc:"Human-readable explanation specific to this occurrence."`
@@ -54,10 +54,6 @@ var (
 	errAPIValidationFailed error = errorfamily.NewRejection(
 		"api.validation_failed",
 		"the request does not match the operation's schema",
-	)
-	errAPIBodyRequired error = errorfamily.NewRejection(
-		"api.body_required",
-		"the operation requires a request body",
 	)
 	errAPIUnsupportedMediaType error = errorfamily.NewRejection(
 		"api.unsupported_media_type",
