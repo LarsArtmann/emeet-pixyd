@@ -126,9 +126,11 @@ const armv7Url = hasArmv7 ? `${downloads}/${armv7Asset}` : buildFromSource;
       var userAgent = navigator.userAgent;
       var arm = architecture === "arm" || /arm/i.test(architecture);
       // Client hints report "arm" for 32- and 64-bit alike, so the user agent
-      // string decides between them; anything else that says arm is 32-bit.
+      // string decides between them; Android phones and Apple Silicon Macs are
+      // 64-bit, anything else that says arm is 32-bit.
       var arm64 =
-        /arm64|aarch64/i.test(architecture) || (arm && /arm64|aarch64/i.test(userAgent));
+        /arm64|aarch64/i.test(architecture) ||
+        (arm && /arm64|aarch64|android|mac os/i.test(userAgent));
       var href = arm ? (arm64 ? link.dataset.arm64Href : link.dataset.armv7Href) : link.dataset.amd64Href;
       var sizeText = arm
         ? arm64
@@ -147,7 +149,7 @@ const armv7Url = hasArmv7 ? `${downloads}/${armv7Asset}` : buildFromSource;
       navigator.userAgentData.getHighEntropyValues(["architecture"]).then(function (values) {
         pick(values.architecture);
       }).catch(function () {});
-    } else if (/arm/i.test(navigator.userAgent)) {
+    } else if (/arm|aarch64/i.test(navigator.userAgent)) {
       pick("arm");
     }
   })();
