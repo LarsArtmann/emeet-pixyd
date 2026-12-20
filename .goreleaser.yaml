@@ -51,6 +51,9 @@ nfpms:
     vendor: Lars Artmann
     section: utils
     priority: optional
+    # Debian revision, rpm release and Arch pkgrel: keeps the deb non-native
+    # (it ships changelog.Debian.gz) and lets a rebuild bump the number.
+    release: 1
     # Per-release history inside the packages: Debian's changelog.Debian.gz
     # and the rpm %changelog (pacman has no standard changelog file, so the
     # Arch package ships the project changelog as a document instead).

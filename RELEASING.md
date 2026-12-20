@@ -50,7 +50,8 @@ tooltip, web panel footer.
    The same change records the release for the packages themselves
    (`TestPackaging_ReleaseFactsMatchTheChangelog` fails the `verify` job at
    the tag otherwise): a new first entry in `packaging/changelog.yaml`
-   (`semver`, `date`, a few user-facing notes; it becomes Debian's
+   (`semver` as `<X.Y.Z>-1`, the version the packages carry; `date`; a few
+   user-facing notes; it becomes Debian's
    `changelog.Debian.gz` and the rpm `%changelog`) and a new first
    `<release>` line in
    `packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml`. A release that
@@ -266,6 +267,12 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   chglog.ChangeLogEntries`. nfpm writes no changelog into the Arch package
   (`.CHANGELOG` is never produced), so the rpm and Arch packages ship
   `CHANGELOG.md` as a document instead.
+- **`release: 1` keeps the packages conventional** — nfpm's `release` is the
+  Debian revision (`0.8.0-1`), the rpm `Release`, and Arch's `pkgrel` (nfpm
+  folds it into `pkgver`). A deb without the revision reads as a Debian-native
+  package, which ships `changelog.gz`, not the `changelog.Debian.gz` these
+  packages carry; the entries of `packaging/changelog.yaml` are therefore
+  named `<X.Y.Z>-1`.
 - **lintian requires `set -e` in a shell maintainer script**
   (`maintainer-script-ignores-errors` fires without it, and the validate job
   fails on warnings). `packaging/reload-udev.sh` runs its body in a subshell

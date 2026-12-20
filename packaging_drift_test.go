@@ -38,7 +38,7 @@ var packagingSourcePattern = regexp.MustCompile(`src:\s+(packaging/[^\s]+)`)
 // finds, so the package release facts compare against CHANGELOG.md as one
 // string.
 var (
-	packageLogEntryPattern = regexp.MustCompile(`(?m)^- semver: (\S+)\n  date: (\d{4}-\d{2}-\d{2})`)
+	packageLogEntryPattern = regexp.MustCompile(`(?m)^- semver: (\d+\.\d+\.\d+)[^\n]*\n  date: (\d{4}-\d{2}-\d{2})`)
 	releaseHeadingPattern  = regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})`)
 	metaInfoReleasePattern = regexp.MustCompile(`<release version="(\d+\.\d+\.\d+)" date="(\d{4}-\d{2}-\d{2})"/>`)
 
