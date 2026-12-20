@@ -251,8 +251,6 @@ func renderSchemaTable(schema map[string]any, typ reflect.Type) string {
 	out.WriteString("| --- | --- | --- | --- |\n")
 
 	for field := range typ.Fields() {
-		field := field
-
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "-" || name == "" {
 			continue

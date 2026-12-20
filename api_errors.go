@@ -96,11 +96,9 @@ func installProblemModel() {
 	})
 }
 
-func humaProblem(
-	status int,
-	msg string,
-	errs ...error,
-) huma.StatusError { //nolint:ireturn // huma.NewError's signature is fixed by the framework
+// humaProblem is Huma's error constructor: every error Huma raises itself,
+// from an unreadable body to a schema violation, is answered as a Problem.
+func humaProblem(status int, msg string, errs ...error) huma.StatusError { //nolint:ireturn // the hook's type
 	return newProblem(status, msg, apiRequestFailure(status), errs)
 }
 
