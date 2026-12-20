@@ -139,18 +139,29 @@ jobs:
       # The native packages are the install path for every non-Nix
       # distribution, so the snapshot has to prove more than "GoReleaser ran":
       # apt installs and removes the .deb the way a user's apt would, lintian
-      # reads it with Debian's own policy checker, and the arm binaries execute.
+      # reads it with Debian's own policy checker, appstreamcli and man read the
+      # metadata and manual pages it ships, and the arm binaries execute.
       - name: Install the Debian package like a user would
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends ./dist/emeet-pixyd_linux_amd64.deb
-          test "$(readlink -f /usr/bin/emeet-pixy)" = /usr/bin/emeet-pixyd
+          test "$(readlink /usr/bin/emeet-pixy)" = emeet-pixyd
           test -f /usr/lib/systemd/user/emeet-pixyd.service
           test -f /usr/lib/udev/rules.d/70-emeet-pixy.rules
+          test -s /usr/share/doc/emeet-pixyd/changelog.Debian.gz
+          changelog="$(zcat /usr/share/doc/emeet-pixyd/changelog.Debian.gz)"
+          grep -q '^emeet-pixyd (' <<<"${changelog}"
+          test -s /usr/share/man/man1/emeet-pixyd.1
+          test -s /usr/share/man/man1/emeet-pixy.1
+          metainfo=/usr/share/metainfo/io.github.larsartmann.emeet-pixyd.metainfo.xml
+          test -s "${metainfo}"
           emeet-pixy --version
           systemd-analyze --user verify /usr/lib/systemd/user/emeet-pixyd.service
           udevadm verify /usr/lib/udev/rules.d/70-emeet-pixy.rules
-          sudo apt-get install -y lintian
+          sudo apt-get install -y appstream lintian man-db
+          appstreamcli validate --no-net --pedantic "${metainfo}"
+          manpage="$(man --local-file /usr/share/man/man1/emeet-pixyd.1 | sed 's/.\x08//g')"
+          grep -q 'emeet-pixyd track' <<<"${manpage}"
           lintian --no-cfg --fail-on warning --display-info dist/emeet-pixyd_linux_amd64.deb
           sudo apt-get remove -y emeet-pixyd
           test ! -e /usr/bin/emeet-pixyd
@@ -165,16 +176,24 @@ jobs:
             test "$(rpm -qp --queryformat '%{NAME}' "${rpm}")" = emeet-pixyd
             test "$(rpm -qp --queryformat '%{LICENSE}' "${rpm}")" = MIT
             test "$(rpm -qp --recommends "${rpm}" | sort | tr '\n' ' ')" = "${want_recommends} "
-            rpm -qpl "${rpm}" | grep -qx /usr/lib/systemd/user/emeet-pixyd.service
-            rpm -qpl "${rpm}" | grep -qx /usr/lib/udev/rules.d/70-emeet-pixy.rules
-            tar --use-compress-program=unzstd -xOf "dist/emeet-pixyd_linux_${arch}.pkg.tar.zst" .PKGINFO > pkginfo
-            grep -qx 'pkgname = emeet-pixyd' pkginfo
-            grep -qx 'license = MIT' pkginfo
-            test "$(grep -c '^optdepend = ' pkginfo)" = 4
+            test -n "$(rpm -qp --queryformat '%{CHANGELOGTEXT}' "${rpm}")"
+            rpm_files="$(rpm -qpl "${rpm}")"
+            for path in /usr/lib/systemd/user/emeet-pixyd.service \
+              /usr/lib/udev/rules.d/70-emeet-pixy.rules /usr/share/man/man1/emeet-pixyd.1 \
+              /usr/share/doc/emeet-pixyd/CHANGELOG.md; do
+              grep -qx "${path}" <<<"${rpm_files}"
+            done
+            pkg="dist/emeet-pixyd_linux_${arch}.pkg.tar.zst"
+            pkginfo="$(tar --use-compress-program=unzstd -xOf "${pkg}" .PKGINFO)"
+            grep -qx 'pkgname = emeet-pixyd' <<<"${pkginfo}"
+            grep -qx 'license = MIT' <<<"${pkginfo}"
+            test "$(grep -c '^optdepend = ' <<<"${pkginfo}")" = 4
+            test "$(tar --use-compress-program=unzstd -xOf "${pkg}" usr/share/man/man1/emeet-pixyd.1 | sed -n 1p)" = '.TH EMEET-PIXYD 1 "" "emeet-pixyd" "User Commands"'
+            test "$(tar --use-compress-program=unzstd -xOf "${pkg}" usr/share/doc/emeet-pixyd/CHANGELOG.md | sed -n 1p)" = '# Changelog'
           done
-          rpm -qp --queryformat '%{ARCH}\n' dist/emeet-pixyd_linux_amd64.rpm | grep -qx x86_64
-          rpm -qp --queryformat '%{ARCH}\n' dist/emeet-pixyd_linux_arm64.rpm | grep -qx aarch64
-          rpm -qp --queryformat '%{ARCH}\n' dist/emeet-pixyd_linux_armv7.rpm | grep -qx armv7hl
+          test "$(rpm -qp --queryformat '%{ARCH}' dist/emeet-pixyd_linux_amd64.rpm)" = x86_64
+          test "$(rpm -qp --queryformat '%{ARCH}' dist/emeet-pixyd_linux_arm64.rpm)" = aarch64
+          test "$(rpm -qp --queryformat '%{ARCH}' dist/emeet-pixyd_linux_armv7.rpm)" = armv7hl
 
       - name: Run the arm binaries under qemu-user
         run: |
