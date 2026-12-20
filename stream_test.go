@@ -309,12 +309,13 @@ func (w *stalledWriter) stalledWriteError() error {
 	return w.writeErr
 }
 
-// fakeFFmpegPidfileScript is the stalled-writer stand-in: like fakeFFmpegScript
-// it prints one minimal JPEG frame and then idles until killed, but it first
-// records its shell PID, so the test can assert the handler reaped it.
+// fakeFFmpegPidfileScript is the stalled-writer stand-in: it records its shell
+// PID, prints two minimal JPEG frames — one feeds the handler's first-frame
+// probe, the second lets the pump reach its part write — and idles until killed.
 func fakeFFmpegPidfileScript(pidFile string) string {
 	return `#!/bin/sh
 echo $$ > ` + pidFile + `
+printf '\377\330\377\340\003\030\120\057\377\331'
 printf '\377\330\377\340\003\030\120\057\377\331'
 while :; do sleep 1; done
 `
