@@ -111,15 +111,16 @@ EMEET_PIXYD_DEBUG=true emeet-pixyd
 
 Invalid `AutoMode` or `DefaultAudio` values will prevent startup. The daemon logs the specific validation error.
 
-### Socket file exists
+### Socket path and a leftover socket file
 
-If the socket file at `/run/emeet-pixyd/socket` exists but the daemon isn't running:
+The control socket is `control.sock` inside the state directory: `/run/emeet-pixyd/control.sock` under the NixOS module, and `$XDG_RUNTIME_DIR/emeet-pixyd/control.sock` (`/run/user/<uid>/emeet-pixyd/control.sock`) for the systemd user unit the native packages and the manual install use. A CLI call fails with "connection refused" while no daemon runs. A leftover socket file never blocks a start: the daemon removes it before binding.
 
 ```bash
-rm /run/emeet-pixyd/socket
+emeet-pixyd status
+systemctl --user status emeet-pixyd.service
 ```
 
-Or use the NixOS module which handles this via systemd.
+If the service is not running, read why with `journalctl --user -u emeet-pixyd --no-pager -n 50`.
 
 ## Debounce Too Slow
 

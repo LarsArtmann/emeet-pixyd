@@ -14,8 +14,8 @@ a web panel. Pick the path that matches your machine.
   <Card title="I run NixOS">
     Two lines in your flake give you the daemon, the udev rules and the systemd user service. [Install on NixOS](/getting-started/installation/)
   </Card>
-  <Card title="I run Arch, Fedora, Ubuntu or another distribution">
-    Download the tarball, add one udev rule and one systemd user unit. [Install on other distributions](/getting-started/installation/#other-distributions-arch-fedora-ubuntu-and-friends)
+  <Card title="I run Arch, Fedora, Ubuntu, a Raspberry Pi, or another distribution">
+    Install the native package for your distribution and architecture, or assemble the same files from the tarball. [Install on other distributions](/getting-started/installation/)
   </Card>
   <Card title="Is my camera supported?">
     The PIXY family is fully controlled; sixteen fixed-lens EMEET webcams are recognized and left to the kernel driver. [Check your device](/getting-started/supported-devices/)
@@ -27,7 +27,7 @@ a web panel. Pick the path that matches your machine.
 
 ## What you need
 
-- Linux on x86_64 or aarch64 with a systemd user session
+- Linux on x86_64, aarch64, or armv7 (a Raspberry Pi 2 or newer) with a systemd user session
 - An EMEET PIXY, PIXY 2K or Piko Dual (the Piko Dual is experimental)
 - PipeWire for audio switching and `v4l-utils` for pan, tilt and zoom
 - No root: the daemon runs as your login user

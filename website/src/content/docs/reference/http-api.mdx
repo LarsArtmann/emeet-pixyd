@@ -330,7 +330,7 @@ the hardware range:
 | `405`  | The operation exists for another method       | `api.method_not_allowed`                                                              |
 | `415`  | The body's content type is not supported      | `api.unsupported_media_type`                                                          |
 | `422`  | The request violates the operation's schema   | `api.validation_failed`                                                               |
-| `503`  | The device is missing or cannot be reached    | `device.not_found`, `pixy.not_connected`, `stream.no_frame`, `stream.privacy`          |
+| `503`  | The device is missing or cannot be reached    | `device.not_found`, `pixy.not_connected`, `stream.no_frame`, `stream.no_device`, `stream.in_use`, `stream.privacy` |
 | `500`  | The daemon failed unexpectedly                | `api.internal`                                                                        |
 
 `pixy.not_connected` means the device is present but stopped answering: the
@@ -376,12 +376,19 @@ example, for TypeScript:
 npx openapi-typescript http://127.0.0.1:8090/openapi.json -o src/api/schema.d.ts
 ```
 
-For a consumer-driven contract test, commit the document of the release you
-build against and diff it against the one your daemon serves: `info.version`
-is the daemon version, and the document is a pure function of the code, so
-the two are byte-identical for the same version. Then validate the responses
-your tests record against the document, and a change that would break your
-application shows up as a diff before it reaches you.
+For a consumer-driven contract test, commit the document your daemon serves
+and diff it against the served one on every upgrade: the document is a pure
+function of the code, so two daemons of the same version serve byte-identical
+documents, and a change to an operation, a field or an error code shows up as
+a diff before it reaches your application. Then validate the responses your
+tests record against the document. `info.version` names the daemon version;
+the copy on this site is rendered from the development tree and says `dev`
+there.
+
+The API itself is tested the same way: a provider-side contract test drives
+every operation through the real HTTP stack against a simulated camera and
+validates each answer against the document, and the committed document fails
+a test as soon as the code and it drift apart.
 
 ## Calling the API from a shell
 
