@@ -230,6 +230,7 @@ func TestOpenAPI_EveryOperationIsComplete(t *testing.T) {
 	t.Parallel()
 
 	document := openAPIDocument()
+
 	declared := map[string]bool{}
 	for _, tag := range document.Tags {
 		declared[tag.Name] = true

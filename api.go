@@ -850,7 +850,14 @@ func exampleViolation(api huma.API, documented *huma.Operation) []error {
 		}
 	}
 
-	if start, end := strings.Index(documented.Path, "{"), strings.Index(documented.Path, "}"); start >= 0 && end > start {
+	if start, end := strings.Index(
+		documented.Path,
+		"{",
+	), strings.Index(
+		documented.Path,
+		"}",
+	); start >= 0 &&
+		end > start {
 		detail.Location = "path." + documented.Path[start+1:end]
 		detail.Message = "expected value to be one of the documented values"
 
@@ -885,8 +892,8 @@ func bodySchema(api huma.API, documented *huma.Operation) *huma.Schema {
 //nolint:gochecknoglobals // the fixed labels of a rendered document
 var exampleLabels = map[string]string{
 	"startTracking":      "track tracking",
-	"stopTracking":       "idle idle",
-	"enablePrivacy":      "privacy privacy",
+	"stopTracking":       "idle",
+	"enablePrivacy":      "privacy",
 	"togglePrivacy":      "toggle-privacy tracking",
 	"toggleGesture":      "toggle-gesture enable=false",
 	"enableGesture":      "gesture-on enable=true",
