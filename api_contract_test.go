@@ -164,8 +164,9 @@ func requestBodyProperties(t *testing.T, document map[string]any, method, path s
 }
 
 // jsonOperations are the documented operations that answer JSON, in an order
-// in which they succeed one after another on a connected camera: the preset
-// is saved before it is loaded, pushed or deleted.
+// in which each succeeds on a connected camera: the preset is saved before
+// it is loaded, pushed and deleted, and the device probe runs last (a probe
+// re-opens the device, which replaces the simulator).
 func jsonOperations(t *testing.T) []documentedOperation {
 	t.Helper()
 
@@ -174,15 +175,20 @@ func jsonOperations(t *testing.T) []documentedOperation {
 			entry.op.OperationID == "getMetrics"
 	})
 
-	save := slices.IndexFunc(operations, func(entry documentedOperation) bool {
-		return entry.op.OperationID == "savePreset"
+	order := map[string]int{
+		"savePreset": -5, "loadPreset": -4, "pushPreset": -3, "pullPresets": -2, "deletePreset": -1,
+		"probeDevices": 1,
+	}
+
+	slices.SortStableFunc(operations, func(a, b documentedOperation) int {
+		return order[a.op.OperationID] - order[b.op.OperationID]
 	})
 
-	if save < 0 {
+	if operations[0].op.OperationID != "savePreset" {
 		t.Fatal("the document has no savePreset operation")
 	}
 
-	return slices.Concat(operations[save:save+1], operations[:save], operations[save+1:])
+	return operations
 }
 
 // TestAPI_EveryOperationMatchesTheDocument drives every JSON operation
