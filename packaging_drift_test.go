@@ -15,6 +15,12 @@ const (
 	packagedRulesPath = "packaging/70-emeet-pixy.rules"
 	packagedUnitPath  = "packaging/emeet-pixyd.service"
 	goreleaserConfig  = ".goreleaser.yaml"
+	manPagePath       = "packaging/man/emeet-pixyd.1"
+	packageLogPath    = "packaging/changelog.yaml"
+	metaInfoPath      = "packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml"
+
+	configSourcePath     = "internal/pixy/config.go"
+	projectChangelogPath = "CHANGELOG.md"
 
 	packagedExecStart   = "ExecStart=/usr/bin/emeet-pixyd"
 	installGuideExecFmt = "ExecStart=%h/.local/bin/emeet-pixyd"
@@ -27,6 +33,22 @@ const (
 )
 
 var packagingSourcePattern = regexp.MustCompile(`src:\s+(packaging/[^\s]+)`)
+
+// Each pattern captures the version and the date of the newest entry it
+// finds, so the package release facts compare against CHANGELOG.md as one
+// string.
+var (
+	packageLogEntryPattern = regexp.MustCompile(`(?m)^- semver: (\S+)\n  date: (\d{4}-\d{2}-\d{2})`)
+	releaseHeadingPattern  = regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})`)
+	metaInfoReleasePattern = regexp.MustCompile(`<release version="(\d+\.\d+\.\d+)" date="(\d{4}-\d{2}-\d{2})"/>`)
+
+	modaliasPattern        = regexp.MustCompile(`usb:v([0-9A-F]{4})p([0-9A-F]{4})d`)
+	udevVendorPattern      = regexp.MustCompile(`ATTRS\{idVendor\}=="([0-9A-Fa-f]{4})"`)
+	udevProductsPattern    = regexp.MustCompile(`ATTRS\{idProduct\}=="([0-9A-Fa-f|]+)"`)
+	environmentReadPattern = regexp.MustCompile(`getenv\("(EMEET_PIXYD_[A-Z_]+)"\)`)
+	udevProductSeparator   = "|"
+	releaseFactSeparator   = " "
+)
 
 // ruleLines returns the rule lines of a udev rules text: comment lines and
 // blank lines dropped, leading and trailing whitespace trimmed, so a rules
@@ -196,5 +218,90 @@ func TestGoreleaser_PackagingSourcesExist(t *testing.T) {
 				err,
 			)
 		}
+	}
+}
+
+// TestPackaging_ManPageListsEveryCommand pins the shipped man page to the
+// command routing: a command that never reaches `man emeet-pixyd` fails here.
+func TestPackaging_ManPageListsEveryCommand(t *testing.T) {
+	t.Parallel()
+
+	requireDocumented(t, manPagePath, append(commandWords(t, commandsSourcePath), axisCommands...))
+}
+
+// TestPackaging_ManPageListsEveryEnvironmentVariable pins the shipped man page
+// to the variables the daemon reads, so none stays undocumented.
+func TestPackaging_ManPageListsEveryEnvironmentVariable(t *testing.T) {
+	t.Parallel()
+
+	manPage := readRegistryFile(t, manPagePath)
+
+	for _, read := range environmentReadPattern.FindAllStringSubmatch(readRegistryFile(t, configSourcePath), -1) {
+		if name := read[1]; !strings.Contains(manPage, name) {
+			t.Errorf("%s does not document the environment variable %s; add it to its ENVIRONMENT section", manPagePath, name)
+		}
+	}
+}
+
+// TestPackaging_ReleaseFactsMatchTheChangelog pins the version and date the
+// packages carry (the Debian changelog, the rpm changelog, the AppStream
+// release list) to the newest dated release in CHANGELOG.md: a tag would
+// otherwise ship packages whose own history stops at the previous release.
+func TestPackaging_ReleaseFactsMatchTheChangelog(t *testing.T) {
+	t.Parallel()
+
+	heading := releaseHeadingPattern.FindStringSubmatch(readRegistryFile(t, projectChangelogPath))
+	if heading == nil {
+		t.Fatalf("%s carries no release heading of the form %q", projectChangelogPath, releaseHeadingPattern)
+	}
+
+	want := heading[1] + releaseFactSeparator + heading[2]
+
+	for path, pattern := range map[string]*regexp.Regexp{
+		packageLogPath: packageLogEntryPattern,
+		metaInfoPath:   metaInfoReleasePattern,
+	} {
+		entry := pattern.FindStringSubmatch(readRegistryFile(t, path))
+		if entry == nil {
+			t.Errorf("%s carries no release entry of the form %q", path, pattern)
+			continue
+		}
+
+		if got := entry[1] + releaseFactSeparator + entry[2]; got != want {
+			t.Errorf("%s introduces release %s, but the newest release in %s is %s; add the entry for the new release",
+				path, got, projectChangelogPath, want)
+		}
+	}
+}
+
+// TestPackaging_MetaInfoMatchesUdevRules pins the devices the AppStream
+// metadata claims to the devices the packaged udev rules open: software
+// centers offer the package from the metadata, and access is granted by the
+// rules, so the two must name the same cameras.
+func TestPackaging_MetaInfoMatchesUdevRules(t *testing.T) {
+	t.Parallel()
+
+	rules := readRegistryFile(t, packagedRulesPath)
+	vendor := udevVendorPattern.FindStringSubmatch(rules)
+	products := udevProductsPattern.FindStringSubmatch(rules)
+	if vendor == nil || products == nil {
+		t.Fatalf("%s names no vendor or product match", packagedRulesPath)
+	}
+
+	want := []string{}
+	for _, product := range strings.Split(products[1], udevProductSeparator) {
+		want = append(want, strings.ToUpper(vendor[1]+product))
+	}
+
+	got := []string{}
+	for _, modalias := range modaliasPattern.FindAllStringSubmatch(readRegistryFile(t, metaInfoPath), -1) {
+		got = append(got, modalias[1]+modalias[2])
+	}
+
+	slices.Sort(want)
+	slices.Sort(got)
+
+	if !slices.Equal(got, want) {
+		t.Errorf("%s claims the devices %q, %s opens %q", metaInfoPath, got, packagedRulesPath, want)
 	}
 }
