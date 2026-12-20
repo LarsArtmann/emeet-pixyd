@@ -366,6 +366,7 @@ func TestPackaging_ManPageArchivesMeetDebianPolicy(t *testing.T) {
 	}
 
 	outputDir := t.TempDir()
+
 	script := exec.CommandContext(t.Context(), manPageCompressHook, manPageSourceDir, outputDir)
 	if output, err := script.CombinedOutput(); err != nil {
 		t.Fatalf("%s failed: %v\n%s", manPageCompressHook, err, output)
