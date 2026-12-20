@@ -10,13 +10,22 @@ const amd64Asset = 'emeet-pixyd_linux_amd64.tar.gz';
 const arm64Asset = 'emeet-pixyd_linux_arm64.tar.gz';
 const armv7Asset = 'emeet-pixyd_linux_armv7.tar.gz';
 
-const amd64Size = ((release.assets[amd64Asset] ?? 0) / 1_000_000).toFixed(1);
-const arm64Size = ((release.assets[arm64Asset] ?? 0) / 1_000_000).toFixed(1);
-const armv7Size = ((release.assets[armv7Asset] ?? 0) / 1_000_000).toFixed(1);
+const megabytes = (asset: string) => `${((release.assets[asset] ?? 0) / 1_000_000).toFixed(1)} MB`;
 
-const amd64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${amd64Asset}`;
-const arm64Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${arm64Asset}`;
-const armv7Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/${armv7Asset}`;
+// A release can lack an asset (armv7 before the first release that ships it);
+// the button then leads to the build instructions instead of a 404.
+const hasArmv7 = armv7Asset in release.assets;
+
+const amd64Size = megabytes(amd64Asset);
+const arm64Size = megabytes(arm64Asset);
+const armv7Size = hasArmv7 ? megabytes(armv7Asset) : '';
+
+const downloads = 'https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download';
+const buildFromSource = '/getting-started/installation/#build-from-source';
+
+const amd64Url = `${downloads}/${amd64Asset}`;
+const arm64Url = `${downloads}/${arm64Asset}`;
+const armv7Url = hasArmv7 ? `${downloads}/${armv7Asset}` : buildFromSource;
 ---
 
 <section class="relative overflow-hidden pt-28 md:pt-32 pb-16 min-w-0 max-w-full">
@@ -49,14 +58,14 @@ const armv7Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
           data-amd64-href={amd64Url}
           data-arm64-href={arm64Url}
           data-armv7-href={armv7Url}
-          data-amd64-size={`${amd64Size} MB`}
-          data-arm64-size={`${arm64Size} MB`}
-          data-armv7-size={`${armv7Size} MB`}
+          data-amd64-size={amd64Size}
+          data-arm64-size={arm64Size}
+          data-armv7-size={armv7Size}
           data-cta="download"
           class="px-5 py-3 bg-accent text-bg-primary font-semibold rounded-xl text-sm hover:bg-accent-hover transition-colors duration-150 inline-flex items-center justify-center gap-2 no-underline"
         >
           <Icon name="download" size={16} />
-          Download for Linux <span id="download-arch">(amd64)</span>
+          <span id="download-verb">Download</span> for Linux <span id="download-arch">(amd64)</span>
         </a>
 
         <a
@@ -81,7 +90,7 @@ const armv7Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
       </div>
 
       <p class="hero-enter text-xs text-text-muted mb-6" style="--enter-delay: 200ms">
-        Version {release.tag}, <span id="release-size">{amd64Size} MB</span>. Checksums are signed.
+        Version {release.tag}<span id="release-size-wrap">, <span id="release-size">{amd64Size}</span></span>. Checksums are signed.
         <a href="/getting-started/installation/#verify-the-download" class="underline underline-offset-2 hover:text-text-primary">Verify the download</a>.
       </p>
 
@@ -109,7 +118,9 @@ const armv7Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
   (function () {
     var link = document.getElementById("download-link");
     var arch = document.getElementById("download-arch");
+    var verb = document.getElementById("download-verb");
     var size = document.getElementById("release-size");
+    var sizeWrap = document.getElementById("release-size-wrap");
     if (!link) return;
     function pick(architecture) {
       var userAgent = navigator.userAgent;
@@ -118,14 +129,19 @@ const armv7Url = `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/dow
       // string decides between them; anything else that says arm is 32-bit.
       var arm64 =
         /arm64|aarch64/i.test(architecture) || (arm && /arm64|aarch64/i.test(userAgent));
-      link.href = arm ? (arm64 ? link.dataset.arm64Href : link.dataset.armv7Href) : link.dataset.amd64Href;
+      var href = arm ? (arm64 ? link.dataset.arm64Href : link.dataset.armv7Href) : link.dataset.amd64Href;
+      var sizeText = arm
+        ? arm64
+          ? link.dataset.arm64Size
+          : link.dataset.armv7Size
+        : link.dataset.amd64Size;
+      link.href = href;
       if (arch) arch.textContent = arm ? (arm64 ? "(arm64)" : "(armv7)") : "(amd64)";
-      if (size)
-        size.textContent = arm
-          ? arm64
-            ? link.dataset.arm64Size
-            : link.dataset.armv7Size
-          : link.dataset.amd64Size;
+      // An empty size means the release has no prebuilt binary for this
+      // architecture and the link leads to the build instructions.
+      if (verb) verb.textContent = sizeText ? "Download" : "Get the source";
+      if (size) size.textContent = sizeText;
+      if (sizeWrap) sizeWrap.hidden = !sizeText;
     }
     if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
       navigator.userAgentData.getHighEntropyValues(["architecture"]).then(function (values) {

@@ -218,6 +218,48 @@ test.describe("mobile navigation", () => {
   });
 });
 
+const ARM32_AGENT = "Mozilla/5.0 (X11; Linux armv7l; rv:128.0) Gecko/20100101 Firefox/128.0";
+const ARM64_AGENT = "Mozilla/5.0 (X11; Linux aarch64; rv:128.0) Gecko/20100101 Firefox/128.0";
+
+async function visitAs(page: import("@playwright/test").Page, userAgent: string): Promise<void> {
+  // Client hints would report the runner's real architecture, so the page has
+  // to read the user agent string this test sets.
+  await page.addInitScript((agent) => {
+    Object.defineProperty(Navigator.prototype, "userAgent", { value: agent, configurable: true });
+    Object.defineProperty(Navigator.prototype, "userAgentData", { value: undefined, configurable: true });
+  }, userAgent);
+  await page.goto(LANDING);
+}
+
+test.describe("download button", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("a 64-bit ARM visitor gets the arm64 tarball and its size", async ({ page }) => {
+    await visitAs(page, ARM64_AGENT);
+
+    await expect(page.locator("#download-arch")).toHaveText("(arm64)");
+    await expect(page.locator("#download-link")).toHaveAttribute("href", /emeet-pixyd_linux_arm64\.tar\.gz$/);
+    await expect(page.locator("#download-verb")).toHaveText("Download");
+    await expect(page.locator("#release-size-wrap")).toBeVisible();
+  });
+
+  test("a 32-bit ARM visitor is never sent to an asset the release lacks", async ({ page }) => {
+    await visitAs(page, ARM32_AGENT);
+
+    const link = page.locator("#download-link");
+    await expect(page.locator("#download-arch")).toHaveText("(armv7)");
+    const offered = (await link.getAttribute("data-armv7-href")) ?? "";
+    await expect(link).toHaveAttribute("href", offered);
+    if (offered.endsWith("_armv7.tar.gz")) {
+      await expect(page.locator("#download-verb")).toHaveText("Download");
+      await expect(page.locator("#release-size-wrap")).toBeVisible();
+    } else {
+      await expect(page.locator("#download-verb")).toHaveText("Get the source");
+      await expect(page.locator("#release-size-wrap")).toBeHidden();
+    }
+  });
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false, viewport: DESKTOP });
 
