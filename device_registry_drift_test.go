@@ -119,6 +119,7 @@ func TestDeviceRegistry_UdevAlternation(t *testing.T) {
 		exact bool
 	}{
 		{name: "nixos udev rules", file: "modules/nixos.nix", exact: true},
+		{name: "packaged udev rules", file: packagedRulesPath, exact: true},
 		{name: "flake.nix assertion", file: "flake.nix"},
 	}
 
@@ -133,7 +134,25 @@ func TestDeviceRegistry_UdevAlternation(t *testing.T) {
 func TestDeviceRegistry_NoStaleUdevTokens(t *testing.T) {
 	t.Parallel()
 
-	file := "modules/nixos.nix"
+	tests := []struct {
+		name string
+		file string
+	}{
+		{name: "nixos udev rules", file: "modules/nixos.nix"},
+		{name: "packaged udev rules", file: packagedRulesPath},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			requireNoStaleUdevTokens(t, tt.file)
+		})
+	}
+}
+
+func requireNoStaleUdevTokens(t *testing.T, file string) {
+	t.Helper()
+
 	allowed := pixyProductTokens(t)
 	content := readRegistryFile(t, file)
 
