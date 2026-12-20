@@ -755,14 +755,14 @@ func decorateErrorExamples(api huma.API) {
 			continue
 		}
 
-		for _, op := range []*huma.Operation{item.Get, item.Post} {
-			if op == nil {
+		for _, documented := range []*huma.Operation{item.Get, item.Post} {
+			if documented == nil {
 				continue
 			}
 
-			for _, status := range op.Errors {
-				for _, media := range errorContent(op, status) {
-					media.Example = problemExample(api, op, status)
+			for _, status := range documented.Errors {
+				for _, media := range errorContent(documented, status) {
+					media.Example = problemExample(api, documented, status)
 				}
 			}
 		}
@@ -771,8 +771,8 @@ func decorateErrorExamples(api huma.API) {
 
 // errorContent returns the media types of an operation's documented error
 // response, or nil when the response is not documented.
-func errorContent(op *huma.Operation, status int) map[string]*huma.MediaType {
-	response, ok := op.Responses[strconv.Itoa(status)]
+func errorContent(documented *huma.Operation, status int) map[string]*huma.MediaType {
+	response, ok := documented.Responses[strconv.Itoa(status)]
 	if !ok || response == nil {
 		return nil
 	}
@@ -781,37 +781,37 @@ func errorContent(op *huma.Operation, status int) map[string]*huma.MediaType {
 }
 
 // problemExample is a representative Problem for the status of an operation.
-func problemExample(api huma.API, op *huma.Operation, status int) *Problem {
+func problemExample(api huma.API, documented *huma.Operation, status int) *Problem {
 	cause := apiRequestFailure(status)
 
 	switch status {
 	case http.StatusServiceUnavailable:
-		return problemExampleOffline(op)
+		return problemExampleOffline(documented)
 	case http.StatusNotFound:
-		return commandProblem(errResult(operationLabel(op), errPresetNotFound))
+		return commandProblem(errResult(operationLabel(documented), errPresetNotFound))
 	case http.StatusBadRequest:
-		if example, ok := problemExampleBadName(op); ok {
+		if example, ok := problemExampleBadName(documented); ok {
 			return example
 		}
 	case http.StatusUnprocessableEntity:
-		return newProblem(status, "validation failed", cause, exampleViolation(api, op))
+		return newProblem(status, "validation failed", cause, exampleViolation(api, documented))
 	}
 
 	return newProblem(status, requestFailureDetail(status), cause, nil)
 }
 
-func problemExampleOffline(op *huma.Operation) *Problem {
-	if op.OperationID == "getPTZ" {
+func problemExampleOffline(documented *huma.Operation) *Problem {
+	if documented.OperationID == "getPTZ" {
 		return newProblem(http.StatusServiceUnavailable, offlinePTZDetail, errDeviceNotFound, nil)
 	}
 
-	return commandProblem(errResult(operationLabel(op), errDeviceNotFound))
+	return commandProblem(errResult(operationLabel(documented), errDeviceNotFound))
 }
 
 // problemExampleBadName is the Problem for a preset name the daemon rejects
 // after the schema accepted it (a path separator or a control character).
-func problemExampleBadName(op *huma.Operation) (*Problem, bool) {
-	if !strings.HasPrefix(op.Path, "/api/preset/") {
+func problemExampleBadName(documented *huma.Operation) (*Problem, bool) {
+	if !strings.HasPrefix(documented.Path, "/api/preset/") {
 		return nil, false
 	}
 
@@ -820,7 +820,7 @@ func problemExampleBadName(op *huma.Operation) (*Problem, bool) {
 		return nil, false
 	}
 
-	return commandProblem(errResult(operationLabel(op), nameErr)), true
+	return commandProblem(errResult(operationLabel(documented), nameErr)), true
 }
 
 func requestFailureDetail(status int) string {
@@ -838,10 +838,10 @@ func requestFailureDetail(status int) string {
 
 // exampleViolation is the request violation the validation example shows:
 // the first required body property, or the first path parameter.
-func exampleViolation(api huma.API, op *huma.Operation) []error {
+func exampleViolation(api huma.API, documented *huma.Operation) []error {
 	detail := new(huma.ErrorDetail)
 
-	if schema := bodySchema(api, op); schema != nil {
+	if schema := bodySchema(api, documented); schema != nil {
 		for _, name := range slices.Sorted(maps.Keys(schema.Properties)) {
 			detail.Location = "body." + name
 			detail.Message = "expected required property " + name + " to be present"
@@ -850,8 +850,8 @@ func exampleViolation(api huma.API, op *huma.Operation) []error {
 		}
 	}
 
-	if start, end := strings.Index(op.Path, "{"), strings.Index(op.Path, "}"); start >= 0 && end > start {
-		detail.Location = "path." + op.Path[start+1:end]
+	if start, end := strings.Index(documented.Path, "{"), strings.Index(documented.Path, "}"); start >= 0 && end > start {
+		detail.Location = "path." + documented.Path[start+1:end]
 		detail.Message = "expected value to be one of the documented values"
 
 		return []error{detail}
@@ -862,12 +862,12 @@ func exampleViolation(api huma.API, op *huma.Operation) []error {
 
 // bodySchema resolves the JSON request body schema of an operation, through
 // the component reference Huma emits for a named body type.
-func bodySchema(api huma.API, op *huma.Operation) *huma.Schema {
-	if op.RequestBody == nil {
+func bodySchema(api huma.API, documented *huma.Operation) *huma.Schema {
+	if documented.RequestBody == nil {
 		return nil
 	}
 
-	media, ok := op.RequestBody.Content["application/json"]
+	media, ok := documented.RequestBody.Content["application/json"]
 	if !ok || media == nil || media.Schema == nil {
 		return nil
 	}
@@ -899,12 +899,12 @@ var exampleLabels = map[string]string{
 }
 
 // operationLabel is the command label an error example uses.
-func operationLabel(op *huma.Operation) string {
-	if label, ok := exampleLabels[op.OperationID]; ok {
+func operationLabel(documented *huma.Operation) string {
+	if label, ok := exampleLabels[documented.OperationID]; ok {
 		return label
 	}
 
-	label := strings.TrimPrefix(op.Path, "/api/")
+	label := strings.TrimPrefix(documented.Path, "/api/")
 
 	switch {
 	case strings.HasPrefix(label, "ptz/"):
