@@ -23,11 +23,7 @@ const (
 	mediaTypeOpenAPIJSON = "application/openapi+json"
 	mediaTypeOpenAPIYAML = "application/openapi+yaml"
 
-	// openAPISchemaURL identifies the document as an OpenAPI 3.1 document
-	// whose Schema Objects are JSON Schema 2020-12, so a validator or an
-	// editor knows what it is reading before the first operation.
-	openAPISchemaURL = "https://spec.openapis.org/oas/3.1/schema/2022-10-07"
-	openAPIIndent    = "  "
+	openAPIIndent = "  "
 
 	// openAPICacheControl lets a client re-fetch the document at most every
 	// five minutes; the served document never changes while the daemon runs.
@@ -40,7 +36,7 @@ const (
 //
 //nolint:gochecknoglobals // the fixed reading order of a rendered document
 var openAPITopLevelOrder = []string{
-	"$schema", "openapi", "info", "jsonSchemaDialect", "servers", "tags", "externalDocs", "paths", "components",
+	"openapi", "info", "servers", "tags", "externalDocs", "paths", "components",
 }
 
 // openAPISpec renders the OpenAPI document once and caches both of its

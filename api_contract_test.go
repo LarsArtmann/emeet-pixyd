@@ -25,13 +25,8 @@ type documentValidator struct {
 func newDocumentValidator(t *testing.T) *documentValidator {
 	t.Helper()
 
-	// The $schema member names the dialect of the whole document; it is
-	// dropped here because the validator would otherwise fetch it.
-	document := documentJSON(t, openAPIDocument())
-	delete(document, "$schema")
-
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("openapi.json", document); err != nil {
+	if err := compiler.AddResource("openapi.json", documentJSON(t, openAPIDocument())); err != nil {
 		t.Fatalf("load the document into the validator: %v", err)
 	}
 

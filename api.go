@@ -29,10 +29,11 @@ const (
 	apiTitle   = "emeet-pixyd API"
 	apiDocsURL = "https://emeet-pixyd.lars.software/reference/http-api/"
 
-	// openAPIVersion is the document version; its schemas are JSON Schema
-	// 2020-12 (jsonSchemaDialect).
-	openAPIVersion    = "3.1.0"
-	jsonSchemaDialect = "https://json-schema.org/draft/2020-12/schema"
+	// openAPIVersion is the document version. Its Schema Objects are JSON
+	// Schema 2020-12 through the OpenAPI dialect, the default; the document
+	// states neither that dialect nor a $schema member, because the OpenAPI
+	// Object has no $schema field (the official 3.1 schema rejects it).
+	openAPIVersion = "3.1.0"
 
 	// apiMaxBodyBytes bounds every JSON request body; the largest documented
 	// body is a few dozen bytes.
@@ -123,10 +124,7 @@ var jsonFormat = huma.Format{ //nolint:gochecknoglobals // the immutable codec s
 func apiConfig() huma.Config {
 	return huma.Config{
 		OpenAPI: &huma.OpenAPI{
-			OpenAPI:           openAPIVersion,
-			JSONSchemaDialect: jsonSchemaDialect,
-			// Extensions carries the $schema member: Huma's struct has none.
-			Extensions: map[string]any{"$schema": openAPISchemaURL},
+			OpenAPI: openAPIVersion,
 			Info: &huma.Info{
 				Title:       apiTitle,
 				Description: apiDescription,

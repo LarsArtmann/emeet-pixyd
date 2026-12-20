@@ -153,20 +153,23 @@ func readJSONFile(t *testing.T, path string) any {
 	return value
 }
 
-// TestOpenAPI_DocumentHeader pins what every client reads first: the version,
-// the dialect, the schema URL, the server and the contact.
+// TestOpenAPI_DocumentHeader pins what every client reads first: the
+// version, the server and the contact, and the members the document leaves
+// to the OpenAPI defaults.
 func TestOpenAPI_DocumentHeader(t *testing.T) {
 	t.Parallel()
 
 	document := documentJSON(t, openAPIDocument())
 
-	for member, want := range map[string]any{
-		"$schema":           openAPISchemaURL,
-		"openapi":           openAPIVersion,
-		"jsonSchemaDialect": jsonSchemaDialect,
-	} {
-		if got := document[member]; got != want {
-			t.Errorf("%s = %v, want %v", member, got, want)
+	if got := document["openapi"]; got != openAPIVersion {
+		t.Errorf("openapi = %v, want %v", got, openAPIVersion)
+	}
+
+	// $schema belongs to a Schema Object; at the document root the official
+	// 3.1 schema rejects it. The dialect is the OpenAPI default.
+	for _, member := range []string{"$schema", "jsonSchemaDialect"} {
+		if _, present := document[member]; present {
+			t.Errorf("the document carries %s; the OpenAPI default applies without it", member)
 		}
 	}
 
