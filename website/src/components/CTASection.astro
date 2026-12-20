@@ -14,13 +14,13 @@ const paths = [
   {
     title: 'Any other Linux with systemd',
     href: '/getting-started/installation/',
-    code: `emeet-pixyd track\nemeet-pixyd privacy\nemeet-pixyd status`,
+    code: `sudo apt install ./emeet-pixyd_linux_amd64.deb\nsystemctl --user enable --now emeet-pixyd.service`,
   },
 ];
 ---
 
 <div id="install" class="scroll-mt-24">
-  <SectionHeader title="Two lines in your flake, or one binary." subtitle="Set enable to true and user to your login name. The module adds the udev rule and starts the service." />
+  <SectionHeader title="Two lines in your flake, or one package." subtitle="Set enable to true and user to your login name, and the module adds the udev rule and starts the service. The native packages (.deb, .rpm, pacman) do the same on Debian, Fedora, Arch, and a Raspberry Pi." />
 
   <div class="grid gap-4 md:grid-cols-2 mb-8">
     {paths.map((path) => (
@@ -41,6 +41,6 @@ const paths = [
     Download for Linux (amd64), version {release.tag}
   </a>
   <p class="text-sm text-text-muted mt-3">
-    An arm64 build is on the <a href="https://github.com/LarsArtmann/emeet-pixyd/releases/latest" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-text-primary">releases page</a>. Checksums are signed.
+    arm64 and armv7 builds and native packages (.deb, .rpm, pacman) are on the <a href="https://github.com/LarsArtmann/emeet-pixyd/releases/latest" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-text-primary">releases page</a>. Checksums are signed.
   </p>
 </div>

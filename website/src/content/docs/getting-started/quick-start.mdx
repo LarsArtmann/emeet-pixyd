@@ -11,7 +11,7 @@ emeet-pixyd
 
 The daemon starts listening on:
 
-- **Unix socket** at `/run/emeet-pixyd/socket` for CLI commands
+- **Unix socket** `control.sock` in the daemon's state directory (`/run/emeet-pixyd` under the NixOS module, `$XDG_RUNTIME_DIR/emeet-pixyd` for the systemd user unit) for CLI commands
 - **HTTP server** at `http://127.0.0.1:8090` for the web UI
 
 ## 2. Verify Detection
