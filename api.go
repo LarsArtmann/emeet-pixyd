@@ -58,7 +58,7 @@ const (
 // apiDescription is the overview every generated client and document shows
 // first: the transport, the error contract, and the trust boundary.
 const apiDescription = "Control the EMEET PIXY dual-camera webcam through the local `emeet-pixyd` daemon.\n\n" +
-	"- Every operation answers JSON, and request bodies are JSON (`Content-Type: application/json`).\n" +
+	"- Every command operation answers JSON, and request bodies are JSON (`Content-Type: application/json`).\n" +
 	"- Every error is an RFC 9457 problem details document (`application/problem+json`) " +
 	"with a machine-readable `code` and `family`; a failed command never answers 2xx.\n" +
 	"- The daemon listens on loopback and has no authentication: every process of the desktop user can control the camera. " +
