@@ -14,7 +14,7 @@
   },
   "servers": [
     {
-      "description": "The local daemon on its default listen address; WEB_ADDR changes it.",
+      "description": "The local daemon on its default listen address; EMEET_PIXYD_WEB_ADDR changes it.",
       "url": "http://127.0.0.1:8090"
     }
   ],
