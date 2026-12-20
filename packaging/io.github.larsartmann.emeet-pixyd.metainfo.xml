@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="driver">
+  <id>io.github.larsartmann.emeet-pixyd</id>
+  <name>emeet-pixyd</name>
+  <summary>Face tracking and a hardware privacy shutter for the EMEET PIXY webcam</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.larsartmann">
+    <name>Lars Artmann</name>
+  </developer>
+  <url type="homepage">https://emeet-pixyd.lars.software</url>
+  <description>
+    <p>
+      A daemon for the EMEET PIXY, PIXY 2K and Piko Dual webcams: it switches
+      the camera to face tracking when a video call starts and closes the
+      hardware privacy shutter when the call ends, and it controls the pan,
+      tilt and zoom motors, the audio modes and PTZ presets from a command
+      line, a local web UI and an HTTP API.
+    </p>
+  </description>
+  <provides>
+    <modalias type="usb">usb:v328Fp00C0d*</modalias>
+    <modalias type="usb">usb:v328Fp0118d*</modalias>
+    <modalias type="usb">usb:v328Fp0101d*</modalias>
+  </provides>
+  <releases>
+    <release version="0.7.0" date="2026-12-14"/>
+  </releases>
+</component>
