@@ -343,7 +343,12 @@ func TestOpenAPI_RoutesGoThroughTheDocumentedTable(t *testing.T) {
 
 // samplePath fills a path template with values the schema accepts.
 func samplePath(path string) string {
-	for param, sample := range map[string]string{"{name}": "desk", "{mode}": "nc", "{variant}": "face"} {
+	mode := "nc"
+	if strings.HasPrefix(path, "/api/auto/") {
+		mode = "full"
+	}
+
+	for param, sample := range map[string]string{"{name}": "desk", "{mode}": mode, "{variant}": "face"} {
 		path = strings.ReplaceAll(path, param, sample)
 	}
 

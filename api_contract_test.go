@@ -25,8 +25,13 @@ type documentValidator struct {
 func newDocumentValidator(t *testing.T) *documentValidator {
 	t.Helper()
 
+	// The $schema member names the dialect of the whole document; it is
+	// dropped here because the validator would otherwise fetch it.
+	document := documentJSON(t, openAPIDocument())
+	delete(document, "$schema")
+
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("openapi.json", documentJSON(t, openAPIDocument())); err != nil {
+	if err := compiler.AddResource("openapi.json", document); err != nil {
 		t.Fatalf("load the document into the validator: %v", err)
 	}
 
@@ -140,6 +145,13 @@ func requestBodyProperties(t *testing.T, document map[string]any, method, path s
 	content, _ := requestBody["content"].(map[string]any)
 	media, _ := content["application/json"].(map[string]any)
 	schema, _ := media["schema"].(map[string]any)
+
+	if reference, ok := schema["$ref"].(string); ok {
+		components, _ := document["components"].(map[string]any)
+		schemas, _ := components["schemas"].(map[string]any)
+		schema, _ = schemas[strings.TrimPrefix(reference, componentSchemaRefPrefix)].(map[string]any)
+	}
+
 	raw, _ := schema["properties"].(map[string]any)
 
 	properties := make(map[string]map[string]any, len(raw))
