@@ -363,14 +363,24 @@ func TestDocumentValidator_HasTeeth(t *testing.T) {
 	}
 }
 
-// TestOpenAPI_OfflineExamplesAreRealAnswers pins every documented 503
-// example to the body the daemon answers for that operation while the camera
-// is absent, and refuses a 503 on an operation that does not answer it: the
-// document shows exactly what the API says.
+// TestOpenAPI_OfflineExamplesAreRealAnswers pins every documented 503 example
+// to the body the daemon answers for that operation while the camera is
+// absent, and refuses a 503 on an operation that does not answer it: the
+// document shows exactly what the API says. The detail text beyond the
+// operation label names the call site that noticed the absence, which a
+// client must not depend on, so it is compared by that label only.
 func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 	t.Parallel()
 
-	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
+
+	// The commands that look a preset up find one, so the absent camera is
+	// what stops them.
+	d.mu.Lock()
+	d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
+	d.mu.Unlock()
+
+	server := apiServer(t, d)
 	document := openAPIDocument()
 	decoded := documentJSON(t, document)
 
@@ -386,7 +396,7 @@ func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 		actual := callAPI(t, server, entry.method, samplePath(entry.path), body, "")
 
 		if media == nil {
-			if actual.status == http.StatusServiceUnavailable {
+			if documented == nil && actual.status == http.StatusServiceUnavailable {
 				t.Errorf("%s %s answers 503 while the camera is absent, but documents none", entry.method, entry.path)
 			}
 
@@ -412,14 +422,14 @@ func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 			t.Fatalf("%s %s: decode the 503 body: %v", entry.method, entry.path, err)
 		}
 
-		if example.Detail != answered.Detail || example.Code != answered.Code || example.Family != answered.Family {
+		if example.Code != answered.Code || example.Family != answered.Family ||
+			!strings.HasPrefix(answered.Detail, strings.SplitN(example.Detail, ": ", 2)[0]+": ") {
 			t.Errorf("%s %s: the documented 503 example is %+v, the daemon answers %+v", entry.method, entry.path,
 				*example, answered)
 		}
 	}
 }
 
-// documentedContent returns the Problem content of a documented error
 // response, or nil when the response is absent or carries another body.
 func documentedContent(response *huma.Response) *huma.MediaType {
 	if response == nil {

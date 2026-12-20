@@ -210,12 +210,16 @@ func bodyErrors() []int {
 	return append([]int{http.StatusBadRequest, http.StatusUnsupportedMediaType}, parameterErrors()...)
 }
 
-// presetErrors are deviceErrors plus the rejected name (400), the unknown
-// preset (404) and the name that violates the schema (422).
+// nameErrors are the statuses a preset name causes on its own: the daemon
+// rejects its characters (400), or it violates the schema (422).
+func nameErrors() []int {
+	return []int{http.StatusBadRequest, http.StatusUnprocessableEntity}
+}
+
+// presetErrors are nameErrors plus the unknown preset (404) and, because such
+// a command moves the camera, deviceErrors.
 func presetErrors() []int {
-	return append([]int{
-		http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity,
-	}, deviceErrors()...)
+	return append([]int{http.StatusNotFound}, append(nameErrors(), deviceErrors()...)...)
 }
 
 // registerStatusOperations declares the two read-only status operations.
@@ -585,6 +589,8 @@ func registerPresetOperations(api huma.API, server *webServer) {
 					"Answers 503 while the camera is offline.",
 				tag:     tagPresets,
 				command: cmdPreset + " " + presetSave + " ",
+				// Saving reads the position but never looks a preset up.
+				errs: append(nameErrors(), deviceErrors()...),
 			},
 		},
 		{
@@ -604,6 +610,8 @@ func registerPresetOperations(api huma.API, server *webServer) {
 				description: "Removes the preset. The camera does not move.",
 				tag:         tagPresets,
 				command:     cmdPreset + " " + presetDelete + " ",
+				// Deleting touches stored state only, never the camera.
+				errs: append([]int{http.StatusNotFound}, append(nameErrors(), readErrors()...)...),
 			},
 		},
 		{
@@ -631,7 +639,7 @@ func registerPresetOperations(api huma.API, server *webServer) {
 			http.MethodPost, "/api/preset/pull", "pullPresets", "Import the hardware slots as presets",
 			"Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; "+
 				"existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep.",
-			[]string{tagPresets}, presetErrors()...,
+			[]string{tagPresets}, parameterErrors()...,
 		),
 		func(ctx context.Context, input *presetPullInput) (*actionOutput, error) {
 			command := cmdPreset + " " + presetPull
@@ -652,6 +660,11 @@ type presetCommand struct {
 }
 
 func registerPresetCommand(api huma.API, server *webServer, cmd commandSpec, moved bool) {
+	errs := cmd.errs
+	if errs == nil {
+		errs = presetErrors()
+	}
+
 	huma.Register[presetNameInput, actionOutput](
 		api,
 		operation(
@@ -661,7 +674,7 @@ func registerPresetCommand(api huma.API, server *webServer, cmd commandSpec, mov
 			cmd.summary,
 			cmd.description,
 			[]string{cmd.tag},
-			presetErrors()...),
+			errs...),
 		func(ctx context.Context, input *presetNameInput) (*actionOutput, error) {
 			return server.act(ctx, cmd.command+input.Name, moved)
 		},
@@ -675,7 +688,7 @@ func describeMediaOperations(api huma.API) {
 	describeMediaOperation(api, "getSnapshot", "/api/snapshot", "Capture a still frame",
 		"One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent, "+
 			"`stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured.",
-		"image/jpeg", "A single JPEG frame.")
+		"image/jpeg", "A single JPEG frame.", errStreamNoFrame)
 
 	describeMediaOperation(
 		api,
@@ -687,17 +700,41 @@ func describeMediaOperations(api huma.API) {
 			"`stream.ffmpeg_missing` when ffmpeg is not installed.",
 		"multipart/x-mixed-replace",
 		"A multipart/x-mixed-replace stream of JPEG frames.",
+		errStreamNoDevice,
 	)
 
 	describeMediaOperation(api, "getMetrics", "/metrics", "Read the Prometheus metrics",
 		"Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics.",
-		"text/plain", "Prometheus exposition text.")
+		"text/plain", "Prometheus exposition text.", nil)
 }
 
+// describeMediaOperation documents an endpoint a plain handler serves because
+// it streams or is not JSON. refusal is the error the endpoint answers while
+// the camera is absent, or nil when the endpoint never refuses; it becomes
+// the documented 503 and its example.
 func describeMediaOperation(
 	api huma.API,
 	id, path, summary, description, contentType, success string,
+	refusal error,
 ) {
+	responses := map[string]*huma.Response{
+		strconv.Itoa(http.StatusOK): {
+			Description: success,
+			Content: map[string]*huma.MediaType{
+				contentType: {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+			},
+		},
+	}
+
+	if refusal != nil {
+		responses[strconv.Itoa(http.StatusServiceUnavailable)] = &huma.Response{
+			Description: "The response cannot be served; the code names the reason.",
+			Content: map[string]*huma.MediaType{
+				problemContentType: {Schema: &huma.Schema{Ref: problemSchemaRef}, Example: problemFor(refusal)},
+			},
+		}
+	}
+
 	api.OpenAPI().AddOperation(&huma.Operation{
 		Method:      http.MethodGet,
 		Path:        path,
@@ -705,20 +742,7 @@ func describeMediaOperation(
 		Summary:     summary,
 		Description: description,
 		Tags:        []string{tagMedia},
-		Responses: map[string]*huma.Response{
-			strconv.Itoa(http.StatusOK): {
-				Description: success,
-				Content: map[string]*huma.MediaType{
-					contentType: {Schema: &huma.Schema{Type: "string", Format: "binary"}},
-				},
-			},
-			strconv.Itoa(http.StatusServiceUnavailable): {
-				Description: "The frame cannot be served; the code names the reason.",
-				Content: map[string]*huma.MediaType{
-					problemContentType: {Schema: &huma.Schema{Ref: problemSchemaRef}},
-				},
-			},
-		},
+		Responses:   responses,
 	})
 }
 
