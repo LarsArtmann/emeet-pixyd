@@ -18,9 +18,12 @@ import (
 	errorfamily "github.com/larsartmann/go-error-family"
 )
 
-// The committed OpenAPI document and the generated tables of the reference
-// page are rendered by the generator test (api_generate_test.go).
-//go:generate go list -tags apicontract -f '{{.TestGoFiles}}' .
+// The committed OpenAPI document and the generated sections of the reference
+// page are rendered by the generator test (api_generate_test.go). Run only
+// this directive: `go generate -run TestGenerate_APIContract .` (a bare
+// `go generate ./...` also runs `templ generate`, which must use the
+// go.mod-pinned templ of the devShell).
+//go:generate go test -tags apicontract -run TestGenerate_APIContract -count=1 .
 
 const (
 	apiTitle   = "emeet-pixyd API"
