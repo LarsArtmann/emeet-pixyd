@@ -238,7 +238,8 @@ func TestPackaging_ManPageListsEveryEnvironmentVariable(t *testing.T) {
 
 	for _, read := range environmentReadPattern.FindAllStringSubmatch(readRegistryFile(t, configSourcePath), -1) {
 		if name := read[1]; !strings.Contains(manPage, name) {
-			t.Errorf("%s does not document the environment variable %s; add it to its ENVIRONMENT section", manPagePath, name)
+			t.Errorf("%s does not document the environment variable %s; add it to its ENVIRONMENT section",
+				manPagePath, name)
 		}
 	}
 }
@@ -264,10 +265,12 @@ func TestPackaging_ReleaseFactsMatchTheChangelog(t *testing.T) {
 		entry := pattern.FindStringSubmatch(readRegistryFile(t, path))
 		if entry == nil {
 			t.Errorf("%s carries no release entry of the form %q", path, pattern)
+
 			continue
 		}
 
-		if got := entry[1] + releaseFactSeparator + entry[2]; got != want {
+		got := entry[1] + releaseFactSeparator + entry[2]
+		if got != want {
 			t.Errorf("%s introduces release %s, but the newest release in %s is %s; add the entry for the new release",
 				path, got, projectChangelogPath, want)
 		}
@@ -283,18 +286,21 @@ func TestPackaging_MetaInfoMatchesUdevRules(t *testing.T) {
 
 	rules := readRegistryFile(t, packagedRulesPath)
 	vendor := udevVendorPattern.FindStringSubmatch(rules)
+
 	products := udevProductsPattern.FindStringSubmatch(rules)
 	if vendor == nil || products == nil {
 		t.Fatalf("%s names no vendor or product match", packagedRulesPath)
 	}
 
-	want := []string{}
-	for _, product := range strings.Split(products[1], udevProductSeparator) {
+	want := make([]string, 0, strings.Count(products[1], udevProductSeparator)+1)
+	for product := range strings.SplitSeq(products[1], udevProductSeparator) {
 		want = append(want, strings.ToUpper(vendor[1]+product))
 	}
 
-	got := []string{}
-	for _, modalias := range modaliasPattern.FindAllStringSubmatch(readRegistryFile(t, metaInfoPath), -1) {
+	matches := modaliasPattern.FindAllStringSubmatch(readRegistryFile(t, metaInfoPath), -1)
+
+	got := make([]string, 0, len(matches))
+	for _, modalias := range matches {
 		got = append(got, modalias[1]+modalias[2])
 	}
 
