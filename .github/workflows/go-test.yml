@@ -135,3 +135,52 @@ jobs:
           version: "~> v2"
           # --skip=sign: cosign is only installed in the release job
           args: release --clean --snapshot --skip=publish --skip=sign
+
+      # The native packages are the install path for every non-Nix
+      # distribution, so the snapshot has to prove more than "GoReleaser ran":
+      # apt installs and removes the .deb the way a user's apt would, lintian
+      # reads it with Debian's own policy checker, and the arm binaries execute.
+      - name: Install the Debian package like a user would
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends ./dist/emeet-pixyd_linux_amd64.deb
+          test "$(readlink -f /usr/bin/emeet-pixy)" = /usr/bin/emeet-pixyd
+          test -f /usr/lib/systemd/user/emeet-pixyd.service
+          test -f /usr/lib/udev/rules.d/70-emeet-pixy.rules
+          emeet-pixy --version
+          systemd-analyze --user verify /usr/lib/systemd/user/emeet-pixyd.service
+          udevadm verify /usr/lib/udev/rules.d/70-emeet-pixy.rules
+          sudo apt-get install -y lintian
+          lintian --no-cfg --fail-on warning --display-info dist/emeet-pixyd_linux_amd64.deb
+          sudo apt-get remove -y emeet-pixyd
+          test ! -e /usr/bin/emeet-pixyd
+
+      - name: Inspect the rpm and Arch packages
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y rpm
+          want_recommends="/usr/bin/ffmpeg /usr/bin/notify-send /usr/bin/v4l2-ctl /usr/bin/wpctl"
+          for arch in amd64 arm64 armv7; do
+            rpm="dist/emeet-pixyd_linux_${arch}.rpm"
+            test "$(rpm -qp --queryformat '%{NAME}' "${rpm}")" = emeet-pixyd
+            test "$(rpm -qp --queryformat '%{LICENSE}' "${rpm}")" = MIT
+            test "$(rpm -qp --recommends "${rpm}" | sort | tr '\n' ' ')" = "${want_recommends} "
+            rpm -qpl "${rpm}" | grep -qx /usr/lib/systemd/user/emeet-pixyd.service
+            rpm -qpl "${rpm}" | grep -qx /usr/lib/udev/rules.d/70-emeet-pixy.rules
+            tar --use-compress-program=unzstd -xOf "dist/emeet-pixyd_linux_${arch}.pkg.tar.zst" .PKGINFO > pkginfo
+            grep -qx 'pkgname = emeet-pixyd' pkginfo
+            grep -qx 'license = MIT' pkginfo
+            test "$(grep -c '^optdepend = ' pkginfo)" = 4
+          done
+          rpm -qp --queryformat '%{ARCH}\n' dist/emeet-pixyd_linux_amd64.rpm | grep -qx x86_64
+          rpm -qp --queryformat '%{ARCH}\n' dist/emeet-pixyd_linux_arm64.rpm | grep -qx aarch64
+          rpm -qp --queryformat '%{ARCH}\n' dist/emeet-pixyd_linux_armv7.rpm | grep -qx armv7hl
+
+      - name: Run the arm binaries under qemu-user
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y qemu-user-static
+          sha256sum --ignore-missing -c <(grep -E '_linux_(arm64|armv7)\.tar\.gz$' dist/checksums.txt)
+          want="$(./dist/emeet-pixyd_linux_amd64_v1/emeet-pixyd --version)"
+          test "$(qemu-aarch64-static ./dist/emeet-pixyd_linux_arm64_v8.0/emeet-pixyd --version)" = "${want}"
+          test "$(qemu-arm-static ./dist/emeet-pixyd_linux_arm_7/emeet-pixyd --version)" = "${want}"
