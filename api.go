@@ -104,6 +104,7 @@ func registerAPI(routes *webRoutes, server *webServer) {
 	registerPresetOperations(api, server)
 	describeMediaOperations(api)
 	decorateErrorExamples(api)
+	omitNullableProperties(api)
 
 	routes.handleFunc("GET "+openAPIJSONPath, routes.serveSpec(mediaTypeOpenAPIJSON))
 	routes.handleFunc("GET "+openAPIYAMLPath, routes.serveSpec(mediaTypeOpenAPIYAML))
@@ -181,6 +182,18 @@ func commandErrors() []int {
 		http.StatusUnprocessableEntity,
 		http.StatusInternalServerError,
 		http.StatusServiceUnavailable,
+	}
+}
+
+// omitNullableProperties drops the "null" Huma infers for a pointer, slice or
+// map field: every optional property of this API is omitted when it has no
+// value, never sent as null, so a nullable type would document a shape the
+// daemon never answers.
+func omitNullableProperties(api huma.API) {
+	for _, schema := range api.OpenAPI().Components.Schemas.Map() {
+		for _, property := range schema.Properties {
+			property.Nullable = false
+		}
 	}
 }
 

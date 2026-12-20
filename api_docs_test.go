@@ -297,9 +297,8 @@ func propertyType(property map[string]any) string {
 
 	if kind == "array" {
 		items, _ := property["items"].(map[string]any)
-		itemKind, _ := items["type"].(string)
 
-		return kind + " of " + itemKind
+		return "array of " + propertyType(items)
 	}
 
 	if values, ok := property["enum"].([]any); ok {

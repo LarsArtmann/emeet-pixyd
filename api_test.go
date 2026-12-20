@@ -687,7 +687,7 @@ func TestAPI_ServesTheOpenAPIDocument(t *testing.T) {
 		t.Errorf("Content-Type = %q, want %q", mediaType, mediaTypeOpenAPIYAML)
 	}
 
-	if !strings.Contains(response.text(), "\nopenapi: "+openAPIVersion+"\n") {
+	if !strings.HasPrefix(response.text(), "openapi: "+openAPIVersion+"\n") {
 		t.Errorf("%s does not declare the OpenAPI version: %.60q", openAPIYAMLPath, response.text())
 	}
 }

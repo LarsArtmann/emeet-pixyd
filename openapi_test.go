@@ -276,6 +276,16 @@ func TestOpenAPI_EveryOperationIsComplete(t *testing.T) {
 				continue
 			}
 
+			// The one exception: an offline camera answers the health
+			// probe with the Health object, under the 503 status.
+			if entry.path == healthPath && status == http.StatusServiceUnavailable {
+				if media := response.Content["application/json"]; media == nil {
+					t.Errorf("%s documents its offline answer as neither JSON nor %s", label, problemContentType)
+				}
+
+				continue
+			}
+
 			media := response.Content[problemContentType]
 			if media == nil {
 				t.Errorf("%s error %d is not documented as %s", label, status, problemContentType)
