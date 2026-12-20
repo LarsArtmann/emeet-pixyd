@@ -40,7 +40,7 @@ archives:
 nfpms:
   - id: default
     package_name: emeet-pixyd
-    file_name_template: "{{ .PackageName }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}.{{ .ConventionalExtension }}"
+    file_name_template: "{{ .PackageName }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}{{ .ConventionalExtension }}"
     homepage: https://github.com/LarsArtmann/emeet-pixyd
     description: |-
       Auto-activation daemon for the EMEET PIXY AI webcam
@@ -107,8 +107,16 @@ nfpms:
     deb:
       fields:
         Bugs: https://github.com/LarsArtmann/emeet-pixyd/issues
+    rpm:
+      # nfpm defaults this header to the build machine's host name; a fixed
+      # value keeps it meaningless wherever the release is built.
+      buildhost: goreleaser
     archlinux:
       packager: Lars Artmann <git@lars.software>
+      # pacman calls post_upgrade on upgrades (post_install only on a fresh
+      # install), so the same rule reload rides the upgrade path too.
+      scripts:
+        postupgrade: packaging/reload-udev.sh
 
 checksum:
   name_template: "checksums.txt"
