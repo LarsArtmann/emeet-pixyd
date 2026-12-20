@@ -238,7 +238,7 @@ The body of every error.
 | `title` | string | always | Short, human-readable summary of the problem type: the HTTP status text. |
 | `status` | integer | always | HTTP status code of this response. |
 | `detail` | string | always | Human-readable explanation specific to this occurrence. |
-| `code` | string | optional | Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none. |
+| `code` | string | optional | Machine-readable error code of the underlying failure (&lt;area>.&lt;snake_case>), the same code the CLI prints in brackets; absent when the failure has none. |
 | `family` | string | optional | Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration. |
 | `errors` | array of object `ErrorDetail` | optional | The individual request violations, when the request was rejected before it reached the daemon. |
 
