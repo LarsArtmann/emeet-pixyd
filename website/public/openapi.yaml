@@ -6,7 +6,7 @@ info:
   description: |-
     Control the EMEET PIXY dual-camera webcam through the local `emeet-pixyd` daemon.
 
-    - Every operation answers JSON, and request bodies are JSON (`Content-Type: application/json`).
+    - Every command operation answers JSON, and request bodies are JSON (`Content-Type: application/json`).
     - Every error is an RFC 9457 problem details document (`application/problem+json`) with a machine-readable `code` and `family`; a failed command never answers 2xx.
     - The daemon listens on loopback and has no authentication: every process of the desktop user can control the camera. Expose it remotely only through an authenticating reverse proxy.
     - The camera mode is the user's intent; `status.online` and `status.controllable` report whether hardware is present to act on it. A command that needs the missing device answers 503 with code `device.not_found`.
