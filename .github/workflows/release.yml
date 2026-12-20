@@ -87,25 +87,78 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Download, checksum-verify, and run the published linux amd64 artifact
+      - name: Download and checksum-verify the published assets
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
-          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
-          work="$(mktemp -d)"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          work="${RUNNER_TEMP}/emeet-pixyd-smoke"
+          mkdir -p "${work}"
           cd "${work}"
           # Retry: the release job finishes moments before assets are queryable.
           curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
             -o checksums.txt "${base}/checksums.txt"
-          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-            -o emeet-pixyd_linux_amd64.tar.gz "${base}/emeet-pixyd_linux_amd64.tar.gz"
-          grep 'emeet-pixyd_linux_amd64\.tar\.gz$' checksums.txt > want.txt
+          for asset in \
+            emeet-pixyd_linux_amd64.tar.gz \
+            emeet-pixyd_linux_arm64.tar.gz \
+            emeet-pixyd_linux_armv7.tar.gz \
+            emeet-pixyd_linux_amd64.deb; do
+            curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+              -O "${base}/${asset}"
+          done
+          grep -E 'emeet-pixyd_linux_(amd64|arm64|armv7)\.tar\.gz$|emeet-pixyd_linux_amd64\.deb$' \
+            checksums.txt > want.txt
+          test "$(wc -l < want.txt)" -eq 4
           sha256sum -c want.txt
-          mkdir extract
-          tar -xzf emeet-pixyd_linux_amd64.tar.gz -C extract
-          got="$(./extract/emeet-pixyd --version)"
+
+      - name: Run the published linux amd64 artifact
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/emeet-pixyd-smoke"
+          want="emeet-pixyd ${GITHUB_REF_NAME}"
+          mkdir -p "${work}/extract-amd64"
+          tar -xzf "${work}/emeet-pixyd_linux_amd64.tar.gz" -C "${work}/extract-amd64"
+          bin="${work}/extract-amd64/emeet-pixyd"
+          got="$("${bin}" --version)"
           echo "binary reports: ${got}"
-          if [ "${got}" != "emeet-pixyd ${tag}" ]; then
-            echo "::error::--version reported '${got}', want 'emeet-pixyd ${tag}'"
+          if [ "${got}" != "${want}" ]; then
+            echo "::error::--version reported '${got}', want '${want}'"
+            exit 1
+          fi
+
+      - name: Install the published Debian package like a user would
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/emeet-pixyd-smoke"
+          want="emeet-pixyd ${GITHUB_REF_NAME}"
+          sudo apt-get install -y --no-install-recommends "${work}/emeet-pixyd_linux_amd64.deb"
+          test "$(readlink -f /usr/bin/emeet-pixy)" = /usr/bin/emeet-pixyd
+          got="$(emeet-pixy --version)"
+          echo "installed package reports: ${got}"
+          if [ "${got}" != "${want}" ]; then
+            echo "::error::the installed binary's --version reported '${got}', want '${want}'"
+            exit 1
+          fi
+          systemctl --user daemon-reload
+          systemctl --user cat emeet-pixyd.service > /dev/null
+          sudo apt-get remove -y emeet-pixyd
+          test ! -e /usr/bin/emeet-pixyd
+
+      - name: Run the published arm64 and armv7 binaries under qemu-user
+        run: |
+          set -euo pipefail
+          work="${RUNNER_TEMP}/emeet-pixyd-smoke"
+          want="emeet-pixyd ${GITHUB_REF_NAME}"
+          sudo apt-get install -y qemu-user-static
+          for arch in arm64 armv7; do
+            mkdir -p "${work}/extract-${arch}"
+            tar -xzf "${work}/emeet-pixyd_linux_${arch}.tar.gz" -C "${work}/extract-${arch}"
+          done
+          bin64="${work}/extract-arm64/emeet-pixyd"
+          bin7="${work}/extract-armv7/emeet-pixyd"
+          arm64="$(qemu-aarch64-static "${bin64}" --version)"
+          armv7="$(qemu-arm-static "${bin7}" --version)"
+          echo "arm64 reports: ${arm64}; armv7 reports: ${armv7}"
+          if [ "${arm64}" != "${want}" ] || [ "${armv7}" != "${want}" ]; then
+            echo "::error::an arm binary's --version reported '${arm64}' / '${armv7}', want '${want}'"
             exit 1
           fi
