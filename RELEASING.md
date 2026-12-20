@@ -46,6 +46,22 @@ tooltip, web panel footer.
    section you are not about to tag (a `[0.7.0]` heading dated 2026-12-04 was
    announcing a release that did not exist on the live feed by 2026-12-13). If
    the tag is cut later than the curation, move the date first.
+
+   The same change records the release for the packages themselves
+   (`TestPackaging_ReleaseFactsMatchTheChangelog` fails the `verify` job at
+   the tag otherwise): a new first entry in `packaging/changelog.yaml`
+   (`semver`, `date`, a few user-facing notes; it becomes Debian's
+   `changelog.Debian.gz` and the rpm `%changelog`) and a new first
+   `<release>` line in
+   `packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml`. A release that
+   adds or changes commands also updates `packaging/man/emeet-pixyd.1`
+   (`TestPackaging_ManPageListsEveryCommand` fails otherwise). Check the
+   metadata and the manual page with the tools CI uses:
+   ```bash
+   nix shell nixpkgs#appstream -c appstreamcli validate --no-net --pedantic \
+     packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml
+   nix shell nixpkgs#groff -c groff -man -ww -Tutf8 packaging/man/emeet-pixyd.1 > /dev/null
+   ```
 2. **Read the notes the release page will show** —
    `scripts/release-notes.sh CHANGELOG.md X.Y.Z` prints exactly what
    `release.yml` hands to GoReleaser as `--release-notes`. A tag without a
@@ -69,8 +85,12 @@ tooltip, web panel footer.
    before a tag (lintian, Debian's policy checker, is not in nixpkgs and runs
    only in the CI validate job):
    ```bash
-   nix shell nixpkgs#dpkg -c dpkg-deb -I dist/emeet-pixyd_linux_amd64.deb
-   nix shell nixpkgs#rpm -c rpm -qp --recommends dist/emeet-pixyd_linux_armv7.rpm
+   nix shell nixpkgs#dpkg nixpkgs#rpm -c sh -c '
+     dpkg-deb -I dist/emeet-pixyd_linux_amd64.deb
+     dpkg-deb --fsys-tarfile dist/emeet-pixyd_linux_amd64.deb \
+       | tar -xO ./usr/share/doc/emeet-pixyd/changelog.Debian.gz | zcat
+     rpm -qp --changelog dist/emeet-pixyd_linux_armv7.rpm
+     rpm -qp --recommends dist/emeet-pixyd_linux_armv7.rpm'
    tar --use-compress-program=unzstd -xOf dist/emeet-pixyd_linux_arm64.pkg.tar.zst .PKGINFO
    ```
 5. **`GOWORK=off goreleaser check`** — config lint.
@@ -237,7 +257,32 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   gates. Run a new test in the same step that writes it.
 - **The notes come from the changelog, not from commits** — the history is
   mostly `chore: auto-commit` sweeps, so commit-derived notes were uncurated;
-  there is no `changelog:` block in `.goreleaser.yaml` to tune any more.
+  there is no top-level GoReleaser `changelog:` block to tune. The only
+  `changelog:` key is the `nfpms` one, and it names `packaging/changelog.yaml`:
+  the per-release history inside the packages.
+- **`packaging/changelog.yaml` is a top-level list** — nfpm (v2.49.1 in
+  GoReleaser 2.20.6) parses the file as entries directly; a `name:`/`entries:`
+  map fails the build with `cannot unmarshal !!map into
+  chglog.ChangeLogEntries`. nfpm writes no changelog into the Arch package
+  (`.CHANGELOG` is never produced), so the rpm and Arch packages ship
+  `CHANGELOG.md` as a document instead.
+- **lintian requires `set -e` in a shell maintainer script**
+  (`maintainer-script-ignores-errors` fires without it, and the validate job
+  fails on warnings). `packaging/reload-udev.sh` runs its body in a subshell
+  so the errexit stays local: rpm concatenates scriptlets into one shell and
+  pacman sources the `.INSTALL` functions, where a bare `set -e` would leak
+  into other packages' scripts.
+- **AppStream metadata has two hard rules** — the component `<id>` must be a
+  reverse domain name (`io.github.larsartmann.emeet-pixyd`, also the file
+  name) and `metadata_license` must be one of the permissive documentation
+  licences (`CC0-1.0`; a plain `MIT` fails validation).
+  `appstreamcli validate --no-net --pedantic` is the gate and runs in the CI
+  validate job.
+- **A `.deb` must satisfy lintian at warning level** — the validate job runs
+  `lintian --fail-on warning`: symlinks are relative (`emeet-pixy ->
+  emeet-pixyd`), the binary ships with a `changelog.Debian.gz` and manual
+  pages, and the only override is `statically-linked-binary` in
+  `packaging/debian/lintian-overrides` (a static Go binary is the point).
 - **A dated heading is a public announcement** — the website renders every
   dated `CHANGELOG.md` section (changelog page and feed) on its next deploy;
   date a section only in the commit that immediately precedes its tag.
