@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	errorfamily "github.com/larsartmann/go-error-family"
 )
 
 // apiServer serves a test daemon through the daemon's own HTTP server and
@@ -546,6 +547,32 @@ func TestAPI_FailedCommandAnswersProblem(t *testing.T) {
 			requireProblem(t, callAPI(t, server, http.MethodPost, "/api/sync", nil, ""),
 				http.StatusServiceUnavailable, "device.not_found", "infrastructure")
 		})
+	}
+}
+
+// TestProblem_FamilyStatusesStayInsideTheDocument pins the status set: a
+// failure whose family maps to a status no operation documents is answered
+// as 500, and keeps its code and family.
+func TestProblem_FamilyStatusesStayInsideTheDocument(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		family string
+		err    error
+		want   int
+	}{
+		{"rejection", errorfamily.NewRejection("test.code", "boom"), http.StatusBadRequest},
+		{"conflict", errorfamily.NewConflict("test.code", "boom"), http.StatusInternalServerError},
+		{"corruption", errorfamily.NewCorruption("test.code", "boom"), http.StatusInternalServerError},
+		{"infrastructure", errorfamily.NewInfrastructure("test.code", "boom"), http.StatusServiceUnavailable},
+		{"transient", errorfamily.NewTransient("test.code", "boom"), http.StatusServiceUnavailable},
+		{"orchestration", errorfamily.NewOrchestration("test.code", "boom"), http.StatusInternalServerError},
+	} {
+		problem := problemFor(tc.err)
+
+		if problem.Status != tc.want || problem.Code != "test.code" || problem.Family != tc.family {
+			t.Errorf("%s: problem = %+v, want status %d with its own code and family", tc.family, problem, tc.want)
+		}
 	}
 }
 

@@ -177,7 +177,7 @@ func commandProblem(result CommandResult) *Problem {
 	}
 
 	return newProblem(
-		errorfamily.HTTPStatus(commandErr.Err),
+		contractStatus(errorfamily.HTTPStatus(commandErr.Err)),
 		commandErr.Op+": "+plainMessage(commandErr.Err),
 		commandErr.Err,
 		nil,
@@ -186,7 +186,22 @@ func commandProblem(result CommandResult) *Problem {
 
 // problemFor is the error body for a failure that carries no operation label.
 func problemFor(err error) *Problem {
-	return newProblem(errorfamily.HTTPStatus(err), plainMessage(err), err, nil)
+	return newProblem(contractStatus(errorfamily.HTTPStatus(err)), plainMessage(err), err, nil)
+}
+
+// contractStatus keeps a failure inside the statuses the document lists. The
+// error families map a failure the daemon never constructs today (a conflict,
+// 409) to a status no operation documents, so the API reports it as the
+// internal error it is for a client; code and family still name the cause.
+func contractStatus(status int) int {
+	switch status {
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed,
+		http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity,
+		http.StatusInternalServerError, http.StatusServiceUnavailable:
+		return status
+	}
+
+	return http.StatusInternalServerError
 }
 
 // plainMessage renders an error chain for a Problem detail: each

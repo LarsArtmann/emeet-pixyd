@@ -55,6 +55,7 @@ New here? The docs [Start here](https://emeet-pixyd.lars.software/getting-starte
 - **Linux users with an EMEET PIXY** who want face tracking and privacy to "just work" on every call.
 - **Remote workers** tired of manually enabling tracking before meetings and remembering privacy mode after.
 - **NixOS users** who want a declarative, reproducible setup via a single module option.
+- **Anyone else on Linux**, Raspberry Pi included: a native package for Debian, Ubuntu, Fedora, Arch, and their derivatives installs the daemon with its udev rules and systemd user unit.
 - **Waybar / Quickshell users** who want live camera status (mode, in-call) in their bar.
 - **Privacy-conscious users** who want a guaranteed physical lens block whenever no call is active.
 
@@ -164,6 +165,7 @@ camera's intelligence underneath it.
 | **Hotplug**            | Netlink uevent listener detects USB plug/unplug, auto-re-probes                                  |
 | **Prometheus metrics** | OTel-based metrics at `/metrics` for monitoring                                                  |
 | **NixOS module**       | Systemd user service, udev rules, tmpfiles.d, two lines to enable                                |
+| **Native packages**    | `.deb`, `.rpm`, and Arch packages for amd64, arm64, and armv7 (Raspberry Pi 2 and newer): daemon, udev rules, and the systemd user unit in one install |
 
 The full HTTP route table and the `GET /api/status` field contract are documented in the [HTTP API reference](https://emeet-pixyd.lars.software/reference/http-api/).
 
@@ -195,9 +197,22 @@ hardware.emeet-pixy = {
 
 That's it. The module installs the daemon, udev rules, systemd user service, and all runtime dependencies. Both settings are needed: the module has no default for `user`, so `enable = true` alone fails evaluation.
 
+### Native package (Debian, Fedora, Arch, Raspberry Pi)
+
+Every release ships `.deb`, `.rpm`, and Arch packages for amd64 (`x86_64`), arm64 (`aarch64`), and armv7 (32-bit ARM, a Raspberry Pi 2 or newer). One install brings the daemon (`emeet-pixyd` plus the `emeet-pixy` symlink), the udev rules, and the systemd user unit:
+
+```bash
+sudo apt install ./emeet-pixyd_linux_arm64.deb              # Debian, Ubuntu, Raspberry Pi OS (arm64 file)
+sudo dnf install ./emeet-pixyd_linux_amd64.rpm              # Fedora, RHEL, openSUSE
+sudo pacman -U ./emeet-pixyd_linux_amd64.pkg.tar.zst        # Arch Linux, Manjaro
+systemctl --user enable --now emeet-pixyd.service
+```
+
+Grab the file for your machine from [GitHub Releases](https://github.com/LarsArtmann/emeet-pixyd/releases/latest); the per-distribution steps are in the [installation guide](https://emeet-pixyd.lars.software/getting-started/installation/).
+
 ### Download a Release
 
-Every release ships static linux binaries (amd64 + arm64) with checksums: grab a tarball from [GitHub Releases](https://github.com/LarsArtmann/emeet-pixyd/releases/latest) — version-less archive names mean [direct latest-download URLs](https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz) always work — verify it with `sha256sum -c checksums.txt --ignore-missing` (the checksums file itself carries a keyless [Cosign](https://docs.sigstore.dev/) signature and SLSA provenance; verify commands are on each release page), and extract — no runtime dependencies beyond `v4l-utils` and (for audio switching) `wireplumber`. Release maintainers: the cut process is documented in [RELEASING.md](RELEASING.md).
+Every release also ships static Linux binaries (amd64 + arm64 + armv7) as tarballs with checksums: grab one from [GitHub Releases](https://github.com/LarsArtmann/emeet-pixyd/releases/latest) — version-less archive names mean [direct latest-download URLs](https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.tar.gz) always work — verify it with `sha256sum -c checksums.txt --ignore-missing` (the checksums file itself carries a keyless [Cosign](https://docs.sigstore.dev/) signature and SLSA provenance; verify commands are on each release page), and extract — no runtime dependencies beyond `v4l-utils` and (for audio switching) `wireplumber`. The systemd user unit and the udev rules for this path are in the [installation guide](https://emeet-pixyd.lars.software/getting-started/installation/). Release maintainers: the cut process is documented in [RELEASING.md](RELEASING.md).
 
 ### Build from Source
 
