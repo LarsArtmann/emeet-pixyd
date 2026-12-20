@@ -1,3 +1,7 @@
 # The daemon is one static Go binary on purpose: no runtime libraries, the same
 # file on every distribution and architecture.
 emeet-pixyd: statically-linked-binary
+# The packages are published on GitHub, never uploaded to Debian, so there is
+# no intent-to-package bug for the first entry to close. Remove this line with
+# the second entry of packaging/changelog.yaml, or lintian reports it unused.
+emeet-pixyd: initial-upload-closes-no-bugs
