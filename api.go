@@ -174,15 +174,16 @@ func operation(method, path, id, summary, description string, tags []string, err
 	}
 }
 
-// commandErrors are the statuses a command answers: the device cannot be
-// reached (503), the request violated the schema (422), or the daemon failed
-// internally (500).
-func commandErrors() []int {
-	return []int{
-		http.StatusUnprocessableEntity,
-		http.StatusInternalServerError,
-		http.StatusServiceUnavailable,
-	}
+// deviceErrors are the statuses of a command that talks to the camera: the
+// daemon failed internally (500), or the camera cannot be reached (503).
+func deviceErrors() []int {
+	return []int{http.StatusInternalServerError, http.StatusServiceUnavailable}
+}
+
+// parameterErrors are deviceErrors plus the path or query parameter that
+// violates the schema (422).
+func parameterErrors() []int {
+	return append([]int{http.StatusUnprocessableEntity}, deviceErrors()...)
 }
 
 // omitNullableProperties drops the "null" Huma infers for a pointer, slice or
@@ -203,16 +204,18 @@ func readErrors() []int {
 	return []int{http.StatusInternalServerError}
 }
 
-// bodyErrors are commandErrors plus the unreadable body (400) and the wrong
+// bodyErrors are parameterErrors plus the unreadable body (400) and the wrong
 // content type (415).
 func bodyErrors() []int {
-	return append([]int{http.StatusBadRequest, http.StatusUnsupportedMediaType}, commandErrors()...)
+	return append([]int{http.StatusBadRequest, http.StatusUnsupportedMediaType}, parameterErrors()...)
 }
 
-// presetErrors are commandErrors plus the rejected name (400) and the unknown
-// preset (404).
+// presetErrors are deviceErrors plus the rejected name (400), the unknown
+// preset (404) and the name that violates the schema (422).
 func presetErrors() []int {
-	return append([]int{http.StatusBadRequest, http.StatusNotFound}, commandErrors()...)
+	return append([]int{
+		http.StatusBadRequest, http.StatusNotFound, http.StatusUnprocessableEntity,
+	}, deviceErrors()...)
 }
 
 // registerStatusOperations declares the two read-only status operations.
@@ -323,6 +326,7 @@ func registerCameraOperations(api huma.API, server *webServer) {
 				"Use setAutoMode to select a strategy directly.",
 			tag:     tagAutomation,
 			command: cmdToggleAuto,
+			errs:    readErrors(),
 		},
 		{
 			path:    "/api/sync",
@@ -339,11 +343,12 @@ func registerCameraOperations(api huma.API, server *webServer) {
 				"Answers 200 even when nothing is found; `status.online` reports the outcome.",
 			tag:     tagMaintenance,
 			command: cmdProbe,
+			errs:    readErrors(),
 		},
 	}
 
 	for _, cmd := range commands {
-		registerCommand(api, server, cmd, commandErrors())
+		registerCommand(api, server, cmd)
 	}
 
 	registerParameterizedCommands(api, server)
@@ -358,9 +363,17 @@ type commandSpec struct {
 	tag         string
 	command     string
 	moved       bool
+	// errs overrides the statuses the command answers; nil means the command
+	// talks to the camera and answers deviceErrors.
+	errs []int
 }
 
-func registerCommand(api huma.API, server *webServer, cmd commandSpec, errs []int) {
+func registerCommand(api huma.API, server *webServer, cmd commandSpec) {
+	errs := cmd.errs
+	if errs == nil {
+		errs = deviceErrors()
+	}
+
 	huma.Register[struct{}, actionOutput](
 		api,
 		operation(http.MethodPost, cmd.path, cmd.id, cmd.summary, cmd.description, []string{cmd.tag}, errs...),
@@ -380,7 +393,7 @@ func registerParameterizedCommands(api huma.API, server *webServer) {
 			"Select the noise-cancellation mode",
 			"`nc` applies noise cancellation (the call default), `live` is tuned for streaming, `original` leaves the microphone untouched.",
 			[]string{tagCamera},
-			commandErrors()...,
+			parameterErrors()...,
 		),
 		func(ctx context.Context, input *audioModeInput) (*actionOutput, error) {
 			return server.act(ctx, cmdAudio+" "+string(input.Mode), false)
@@ -397,7 +410,7 @@ func registerParameterizedCommands(api huma.API, server *webServer) {
 			"Chooses what the camera follows while tracking: `none` (it stays still), a `face`, a `halfbody` or a `fullbody`. "+
 				"The choice persists across daemon restarts.",
 			[]string{tagCamera},
-			commandErrors()...,
+			parameterErrors()...,
 		),
 		func(ctx context.Context, input *trackingVariantInput) (*actionOutput, error) {
 			return server.act(ctx, cmdTracking+" "+string(input.Variant), false)
@@ -414,7 +427,7 @@ func registerParameterizedCommands(api huma.API, server *webServer) {
 			"`off` never acts on its own. `full` enables tracking and noise cancellation when a call starts and covers the lens when it ends; "+
 				"`tracking-only` and `privacy-only` apply just that half. The strategy persists across daemon restarts.",
 			[]string{tagAutomation},
-			commandErrors()...,
+			append([]int{http.StatusUnprocessableEntity}, readErrors()...)...,
 		),
 		func(ctx context.Context, input *autoModeInput) (*actionOutput, error) {
 			return server.act(ctx, cmdAuto+" "+string(input.Mode), false)
@@ -432,7 +445,8 @@ func registerPTZOperations(api huma.API, server *webServer) {
 			http.MethodGet, "/api/ptz", "getPTZ", "Read the camera position",
 			"The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). "+
 				"Answers 503 while the camera is offline.",
-			[]string{tagPTZ}, http.StatusServiceUnavailable,
+			[]string{tagPTZ},
+			append(readErrors(), http.StatusServiceUnavailable)...,
 		),
 		func(ctx context.Context, _ *struct{}) (*ptzOutput, error) {
 			return server.readPTZ(ctx)
@@ -448,7 +462,7 @@ func registerPTZOperations(api huma.API, server *webServer) {
 		tag:     tagPTZ,
 		command: cmdCenter,
 		moved:   true,
-	}, commandErrors())
+	})
 
 	registerMove(
 		api,
@@ -847,8 +861,8 @@ func bodySchema(api huma.API, op *huma.Operation) *huma.Schema {
 //nolint:gochecknoglobals // the fixed labels of a rendered document
 var exampleLabels = map[string]string{
 	"startTracking":      "track tracking",
-	"stopTracking":       "idle",
-	"enablePrivacy":      "privacy",
+	"stopTracking":       "idle idle",
+	"enablePrivacy":      "privacy privacy",
 	"togglePrivacy":      "toggle-privacy tracking",
 	"toggleGesture":      "toggle-gesture enable=false",
 	"enableGesture":      "gesture-on enable=true",

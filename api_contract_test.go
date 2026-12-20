@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -360,4 +361,70 @@ func TestDocumentValidator_HasTeeth(t *testing.T) {
 			t.Errorf("the validator accepted %s", name)
 		}
 	}
+}
+
+// TestOpenAPI_OfflineExamplesAreRealAnswers pins every documented 503
+// example to the body the daemon answers for that operation while the camera
+// is absent, and refuses a 503 on an operation that does not answer it: the
+// document shows exactly what the API says.
+func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
+	t.Parallel()
+
+	server := apiServer(t, newTestDaemon(t, pixy.DesiredPrivacy, "", ""))
+	document := openAPIDocument()
+	decoded := documentJSON(t, document)
+
+	for _, entry := range documentedOperations(document) {
+		documented := entry.op.Responses[strconv.Itoa(http.StatusServiceUnavailable)]
+		media := documentedContent(documented)
+
+		var body any
+		if requestBodyProperties(t, decoded, entry.method, entry.path) != nil {
+			body = minimalValidBody(t, decoded, entry.method, entry.path)
+		}
+
+		actual := callAPI(t, server, entry.method, samplePath(entry.path), body, "")
+
+		if media == nil {
+			if actual.status == http.StatusServiceUnavailable {
+				t.Errorf("%s %s answers 503 while the camera is absent, but documents none", entry.method, entry.path)
+			}
+
+			continue
+		}
+
+		if actual.status != http.StatusServiceUnavailable {
+			t.Errorf("%s %s documents a 503 but answers %d while the camera is absent", entry.method, entry.path,
+				actual.status)
+
+			continue
+		}
+
+		example, isProblem := media.Example.(*Problem)
+		if !isProblem {
+			t.Errorf("%s %s documents a 503 without a Problem example", entry.method, entry.path)
+
+			continue
+		}
+
+		var answered Problem
+		if err := json.Unmarshal(actual.body, &answered); err != nil {
+			t.Fatalf("%s %s: decode the 503 body: %v", entry.method, entry.path, err)
+		}
+
+		if example.Detail != answered.Detail || example.Code != answered.Code || example.Family != answered.Family {
+			t.Errorf("%s %s: the documented 503 example is %+v, the daemon answers %+v", entry.method, entry.path,
+				*example, answered)
+		}
+	}
+}
+
+// documentedContent returns the Problem content of a documented error
+// response, or nil when the response is absent or carries another body.
+func documentedContent(response *huma.Response) *huma.MediaType {
+	if response == nil {
+		return nil
+	}
+
+	return response.Content[problemContentType]
 }
