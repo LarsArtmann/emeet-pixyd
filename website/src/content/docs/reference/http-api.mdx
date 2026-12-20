@@ -48,8 +48,8 @@ What the daemon currently believes and observes.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/health` | `getHealth` | Probe the daemon and the camera. Liveness probe. Answers 200 while the video node exists and 503 while the camera is offline; `degraded` reports optional capabilities that are unavailable (a missing ffmpeg, v4l2-ctl, wpctl or notify-send). Use getStatus instead when the daemon itself must not be confused with the camera. | `200`, `503`, `default` |
-| `GET` | `/api/status` | `getStatus` | Read the daemon status. The daemon's state and connectivity. Always answers 200 while the daemon runs, even with the camera unplugged, so a client tells a stopped daemon (connection refused) from an offline camera (`online` false). Field names are a stable public interface: existing fields are never renamed or removed. | `200`, `default` |
+| `GET` | `/api/health` | `getHealth` | Probe the daemon and the camera. Liveness probe. Answers 200 while the video node exists and 503 while the camera is offline; `degraded` reports optional capabilities that are unavailable (a missing ffmpeg, v4l2-ctl, wpctl or notify-send). Use getStatus instead when the daemon itself must not be confused with the camera. | `200`, `500`, `503` |
+| `GET` | `/api/status` | `getStatus` | Read the daemon status. The daemon's state and connectivity. Always answers 200 while the daemon runs, even with the camera unplugged, so a client tells a stopped daemon (connection refused) from an offline camera (`online` false). Field names are a stable public interface: existing fields are never renamed or removed. | `200`, `500` |
 
 ### Camera
 
@@ -97,7 +97,7 @@ Named positions and their hardware mirror.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/preset` | `getPresets` | List the saved presets. Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores. | `200`, `default` |
+| `GET` | `/api/preset` | `getPresets` | List the saved presets. Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores. | `200`, `500` |
 | `POST` | `/api/preset/delete/{name}` | `deletePreset` | Delete a preset. Removes the preset. The camera does not move. | `200`, `400`, `404`, `422`, `500`, `503` |
 | `POST` | `/api/preset/load/{name}` | `loadPreset` | Move the camera to a preset. Moves every axis to the saved position and answers with the position the camera reports afterwards. | `200`, `400`, `404`, `422`, `500`, `503` |
 | `POST` | `/api/preset/pull` | `pullPresets` | Import the hardware slots as presets. Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep. | `200`, `400`, `404`, `422`, `500`, `503` |
@@ -194,12 +194,12 @@ The body of `GET /api/status` and the `status` member of every action.
 | `batteryCharging` | boolean | optional | True while the battery is charging; absent when the device answered no battery query. |
 | `version` | string | always | Version of the running daemon ("dev" for unreleased builds). |
 | `degraded` | boolean | always | True while an optional capability is unavailable; see reasons. |
-| `reasons` |  | optional | Why the daemon is degraded, one entry per unavailable capability; absent while everything is available. |
+| `reasons` | array of string | optional | Why the daemon is degraded, one entry per unavailable capability; absent while everything is available. |
 | `unsupportedHint` | string | optional | Why a recognized EMEET device is not controllable (fixed-lens webcam or unknown product ID) and how to opt in; absent while nothing is recognized. |
 | `update` | object `UpdateInfo` | optional | Newer release found by the daily update check; absent while this is the newest release or before the first check. |
 | `trackMode` | string: `none`, `face`, `halfbody`, `fullbody` | always | Tracking target in effect: which subject the camera follows while tracking (face until it was set once). |
 | `speeds` | object `MotorSpeeds` | optional | Configured motor speeds; absent while no speed was ever set. |
-| `presets` |  | optional | Names of the saved presets, sorted; absent when none are saved. |
+| `presets` | array of string | optional | Names of the saved presets, sorted; absent when none are saved. |
 
 ### `speeds`
 
@@ -241,7 +241,7 @@ The body of every error.
 | `detail` | string | always | Human-readable explanation specific to this occurrence. |
 | `code` | string | optional | Machine-readable error code of the underlying failure (<area>.<snake_case>), the same code the CLI prints in brackets; absent when the failure has none. |
 | `family` | string | optional | Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration. |
-| `errors` |  | optional | The individual request violations, when the request was rejected before it reached the daemon. |
+| `errors` | array of object `ErrorDetail` | optional | The individual request violations, when the request was rejected before it reached the daemon. |
 
 {/* emeet-pixyd:api-status:end */}
 

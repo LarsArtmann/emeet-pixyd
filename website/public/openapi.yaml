@@ -1,4 +1,3 @@
-$schema: https://spec.openapis.org/oas/3.1/schema/2022-10-07
 openapi: 3.1.0
 info:
   contact:
@@ -16,7 +15,6 @@ info:
     name: MIT
   title: emeet-pixyd API
   version: dev
-jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 servers:
   - description: The local daemon on its default listen address; WEB_ADDR changes it.
     url: http://127.0.0.1:8090
@@ -311,7 +309,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "gesture: device not found"
+                detail: "toggle-gesture enable=false: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -361,7 +359,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "gesture-off: device not found"
+                detail: "gesture-off enable=false: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -411,7 +409,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "gesture-on: device not found"
+                detail: "gesture-on enable=true: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -428,21 +426,39 @@ paths:
         "200":
           content:
             application/json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "health: device not found"
+                code: device.not_found
+                family: infrastructure
               schema:
                 $ref: "#/components/schemas/Health"
           description: OK
+        "500":
+          content:
+            application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
+              schema:
+                $ref: "#/components/schemas/Problem"
+          description: Internal Server Error
         "503":
           content:
             application/json:
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: "health: device not found"
+                code: device.not_found
+                family: infrastructure
               schema:
                 $ref: "#/components/schemas/Health"
           description: "The camera is offline: the video node is missing."
-        default:
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-          description: Error
       summary: Probe the daemon and the camera
       tags:
         - Status
@@ -487,7 +503,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "idle: device not found"
+                detail: "idle idle: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -507,12 +523,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/PresetList"
           description: OK
-        default:
+        "500":
           content:
             application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: Error
+          description: Internal Server Error
       summary: List the saved presets
       tags:
         - Presets
@@ -991,7 +1013,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "privacy: device not found"
+                detail: "privacy privacy: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1138,6 +1160,9 @@ paths:
                 detail: validation failed
                 code: api.validation_failed
                 family: rejection
+                errors:
+                  - message: expected required property pan to be present
+                    location: body.pan
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Unprocessable Entity
@@ -1159,7 +1184,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "ptz pan: device not found"
+                detail: "pan: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1218,6 +1243,9 @@ paths:
                 detail: validation failed
                 code: api.validation_failed
                 family: rejection
+                errors:
+                  - message: expected required property tilt to be present
+                    location: body.tilt
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Unprocessable Entity
@@ -1239,7 +1267,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "ptz tilt: device not found"
+                detail: "tilt: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1298,6 +1326,9 @@ paths:
                 detail: validation failed
                 code: api.validation_failed
                 family: rejection
+                errors:
+                  - message: expected required property zoom to be present
+                    location: body.zoom
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Unprocessable Entity
@@ -1319,7 +1350,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "ptz zoom: device not found"
+                detail: "zoom: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1400,6 +1431,9 @@ paths:
                 detail: validation failed
                 code: api.validation_failed
                 family: rejection
+                errors:
+                  - message: expected required property speedPan to be present
+                    location: body.speedPan
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Unprocessable Entity
@@ -1421,7 +1455,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "speed pan: device not found"
+                detail: "speed: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1480,6 +1514,9 @@ paths:
                 detail: validation failed
                 code: api.validation_failed
                 family: rejection
+                errors:
+                  - message: expected required property speedTilt to be present
+                    location: body.speedTilt
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Unprocessable Entity
@@ -1501,7 +1538,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "speed tilt: device not found"
+                detail: "speed: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1560,6 +1597,9 @@ paths:
                 detail: validation failed
                 code: api.validation_failed
                 family: rejection
+                errors:
+                  - message: expected required property speedZoom to be present
+                    location: body.speedZoom
               schema:
                 $ref: "#/components/schemas/Problem"
           description: Unprocessable Entity
@@ -1581,7 +1621,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "speed zoom: device not found"
+                detail: "speed: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1601,12 +1641,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Status"
           description: OK
-        default:
+        "500":
           content:
             application/problem+json:
+              example:
+                title: Internal Server Error
+                status: 500
+                detail: an unexpected error occurred inside the daemon
+                code: api.internal
+                family: orchestration
               schema:
                 $ref: "#/components/schemas/Problem"
-          description: Error
+          description: Internal Server Error
       summary: Read the daemon status
       tags:
         - Status
@@ -1723,7 +1769,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "toggle-privacy: device not found"
+                detail: "toggle-privacy tracking: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1773,7 +1819,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "track: device not found"
+                detail: "track tracking: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1839,7 +1885,7 @@ paths:
               example:
                 title: Service Unavailable
                 status: 503
-                detail: "tracking face: device not found"
+                detail: "tracking: device not found"
                 code: device.not_found
                 family: infrastructure
               schema:
@@ -1917,9 +1963,7 @@ components:
           description: Why the daemon is degraded, one entry per unavailable capability; absent while everything is available.
           items:
             type: string
-          type:
-            - array
-            - "null"
+          type: array
         status:
           description: ok while the video node exists; offline answers 503.
           enum:
@@ -2079,9 +2123,7 @@ components:
           description: The saved presets, sorted by name; an empty list when none are saved.
           items:
             $ref: "#/components/schemas/Preset"
-          type:
-            - array
-            - "null"
+          type: array
       required:
         - presets
         - limit
@@ -2099,9 +2141,7 @@ components:
           description: The individual request violations, when the request was rejected before it reached the daemon.
           items:
             $ref: "#/components/schemas/ErrorDetail"
-          type:
-            - array
-            - "null"
+          type: array
         family:
           description: "Error family the code belongs to: rejection, conflict, transient, corruption, infrastructure or orchestration."
           type: string
@@ -2179,16 +2219,12 @@ components:
           description: Names of the saved presets, sorted; absent when none are saved.
           items:
             type: string
-          type:
-            - array
-            - "null"
+          type: array
         reasons:
           description: Why the daemon is degraded, one entry per unavailable capability; absent while everything is available.
           items:
             type: string
-          type:
-            - array
-            - "null"
+          type: array
         speeds:
           $ref: "#/components/schemas/MotorSpeeds"
           description: Configured motor speeds; absent while no speed was ever set.
