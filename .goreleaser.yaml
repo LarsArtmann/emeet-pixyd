@@ -51,6 +51,9 @@ nfpms:
     vendor: Lars Artmann
     section: utils
     priority: optional
+    # Per-release history for the packages themselves: Debian's
+    # changelog.Debian.gz, the rpm %changelog and Arch's .CHANGELOG.
+    changelog: packaging/changelog.yaml
     formats:
       - deb
       - rpm
@@ -64,13 +67,26 @@ nfpms:
         dst: /usr/lib/systemd/user/emeet-pixyd.service
         file_info:
           mode: 0644
-      - src: /usr/bin/emeet-pixyd
+      # A relative target keeps the alias valid wherever the system root lives.
+      - src: emeet-pixyd
         dst: /usr/bin/emeet-pixy
         type: symlink
+      - src: packaging/man/emeet-pixyd.1
+        dst: /usr/share/man/man1/emeet-pixyd.1
+      - src: packaging/man/emeet-pixy.1
+        dst: /usr/share/man/man1/emeet-pixy.1
+      # Lets software centers offer this package when a supported camera is
+      # plugged in (the modalias lines mirror the product IDs of the udev
+      # rules).
+      - src: packaging/emeet-pixyd.metainfo.xml
+        dst: /usr/share/metainfo/emeet-pixyd.metainfo.xml
       - src: README.md
         dst: /usr/share/doc/emeet-pixyd/README.md
       - src: packaging/debian/copyright
         dst: /usr/share/doc/emeet-pixyd/copyright
+        packager: deb
+      - src: packaging/debian/lintian-overrides
+        dst: /usr/share/lintian/overrides/emeet-pixyd
         packager: deb
       - src: LICENSE
         dst: /usr/share/licenses/emeet-pixyd/LICENSE
