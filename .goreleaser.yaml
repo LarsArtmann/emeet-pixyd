@@ -51,8 +51,9 @@ nfpms:
     vendor: Lars Artmann
     section: utils
     priority: optional
-    # Per-release history for the packages themselves: Debian's
-    # changelog.Debian.gz, the rpm %changelog and Arch's .CHANGELOG.
+    # Per-release history inside the packages: Debian's changelog.Debian.gz
+    # and the rpm %changelog (pacman has no standard changelog file, so the
+    # Arch package ships the project changelog as a document instead).
     changelog: packaging/changelog.yaml
     formats:
       - deb
@@ -78,8 +79,8 @@ nfpms:
       # Lets software centers offer this package when a supported camera is
       # plugged in (the modalias lines mirror the product IDs of the udev
       # rules).
-      - src: packaging/emeet-pixyd.metainfo.xml
-        dst: /usr/share/metainfo/emeet-pixyd.metainfo.xml
+      - src: packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml
+        dst: /usr/share/metainfo/io.github.larsartmann.emeet-pixyd.metainfo.xml
       - src: README.md
         dst: /usr/share/doc/emeet-pixyd/README.md
       - src: packaging/debian/copyright
@@ -93,6 +94,12 @@ nfpms:
         packager: rpm
       - src: LICENSE
         dst: /usr/share/licenses/emeet-pixyd/LICENSE
+        packager: archlinux
+      - src: CHANGELOG.md
+        dst: /usr/share/doc/emeet-pixyd/CHANGELOG.md
+        packager: rpm
+      - src: CHANGELOG.md
+        dst: /usr/share/doc/emeet-pixyd/CHANGELOG.md
         packager: archlinux
     scripts:
       postinstall: packaging/reload-udev.sh
