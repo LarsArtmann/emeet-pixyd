@@ -18,7 +18,7 @@ emeet-pixyd runs on Linux (x86_64, aarch64, and 32-bit armv7) and requires an EM
 Pick one of three paths. A **native package** is the shortest one on Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, and their derivatives: one install brings the daemon, the udev rules, and the systemd user service. On **NixOS** the module does the same declaratively. The **manual tarball** works everywhere else, or when you want to place every file yourself.
 
 <Tabs>
-  <TabItem label="Native package (.deb, .rpm, pacman)">
+<TabItem label="Native package (.deb, .rpm, pacman)">
 
 ### Native package (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch)
 
@@ -94,8 +94,8 @@ sudo pacman -U ./emeet-pixyd_linux_arm64.pkg.tar.zst
 sudo pacman -R emeet-pixyd
 ```
 
-  </TabItem>
-  <TabItem label="NixOS module">
+</TabItem>
+<TabItem label="NixOS module">
 
 ### NixOS (recommended)
 
@@ -135,8 +135,8 @@ That's it. The module installs:
 - **Upgrade:** Update the flake input and rebuild your system
 - **Uninstall:** Set `hardware.emeet-pixy.enable = false` (or remove the module) and rebuild
 
-  </TabItem>
-  <TabItem label="Other distributions (manual tarball)">
+</TabItem>
+<TabItem label="Other distributions (manual tarball)">
 
 ### Other distributions (manual tarball)
 
@@ -260,7 +260,7 @@ Logs follow with `journalctl --user -u emeet-pixyd -f`; the other environment va
 
 The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and bring their own user unit (the one above works as-is), or enable the NixOS module through NixOS.
 
-  </TabItem>
+</TabItem>
 </Tabs>
 
 ## Build from Source
