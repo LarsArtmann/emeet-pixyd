@@ -1,0 +1,208 @@
+.TH EMEET-PIXYD 1 "" "emeet-pixyd" "User Commands"
+.SH NAME
+emeet-pixyd \- run the EMEET PIXY webcam daemon, or send it a command
+.SH SYNOPSIS
+.B emeet-pixyd
+.br
+.B emeet-pixyd
+.I command
+.RI [ argument ]
+.br
+.B emeet-pixy
+.I command
+.RI [ argument ]
+.SH DESCRIPTION
+emeet-pixyd keeps an EMEET PIXY (USB 328f:00c0), PIXY 2K (328f:0118) or Piko
+Dual (328f:0101) webcam ready for video calls. It switches the camera to face
+tracking when a call starts, closes the hardware privacy shutter when the
+call ends, and exposes the pan, tilt and zoom motors, the audio modes, the
+gesture switch and PTZ presets through a command line, a local web UI on
+http://127.0.0.1:8090, and an HTTP API.
+.PP
+Called without arguments it runs the daemon in the foreground. The package
+installs a systemd user unit,
+.BR emeet-pixyd.service ,
+that does this for you:
+.BR "systemctl --user enable --now emeet-pixyd.service" .
+.PP
+Called with arguments it connects to the running daemon over the Unix socket
+in the state directory, sends the command, and prints the answer.
+.B emeet-pixy
+is a second name for the same binary.
+.B emeet-pixyd \-\-version
+and
+.B emeet-pixyd \-\-help
+need no daemon.
+.SH COMMANDS
+.SS Camera
+.TP
+.B emeet-pixyd track
+Enable AI face tracking.
+.TP
+.B emeet-pixyd idle
+Leave the camera on without tracking.
+.TP
+.B emeet-pixyd privacy
+Close the hardware privacy shutter.
+.TP
+.B emeet-pixyd toggle-privacy
+Switch between tracking and privacy.
+.TP
+.B emeet-pixyd tracking \fIvariant\fR
+Select the tracking variant: none, face, halfbody or fullbody.
+.SS Position
+.TP
+.B emeet-pixyd center
+Move to pan 0, tilt 0, zoom 100.
+.TP
+.B emeet-pixyd pan \fIvalue\fR
+Set the pan angle in degrees, from \-150 to 150.
+.TP
+.B emeet-pixyd tilt \fIvalue\fR
+Set the tilt angle in degrees, from \-90 to 90.
+.TP
+.B emeet-pixyd zoom \fIvalue\fR
+Set the zoom level, from 100 to 150.
+.TP
+.B emeet-pixyd speed \fIaxis value\fR
+Set the motor speed of pan, tilt or zoom.
+.PP
+A position value is absolute unless it carries the prefix
+.BR rel+ ,
+as in
+.BR "emeet-pixyd pan rel+10" ,
+or
+.BR rel\- ,
+as in
+.BR "emeet-pixyd tilt rel-5" .
+.SS Presets
+.TP
+.B emeet-pixyd preset save \fIname\fR
+Store the current position under a name (at most 16 presets).
+.TP
+.B emeet-pixyd preset load \fIname\fR
+Recall a stored position.
+.TP
+.B emeet-pixyd preset delete \fIname\fR
+Forget a stored position.
+.TP
+.B emeet-pixyd preset list
+List the stored presets.
+.TP
+.B emeet-pixyd preset push \fIname\fR
+Mirror a preset into a hardware motor slot; the camera moves.
+.TP
+.B emeet-pixyd preset pull
+Copy the occupied hardware motor slots back as presets named hw-N.
+.TP
+.B emeet-pixyd preset pull \-\-dry\-run
+Report what the sweep would copy, without storing anything.
+.SS Audio and gesture
+.TP
+.B emeet-pixyd audio \fR[\fImode\fR]
+Set the audio mode to nc (noise cancellation), live or org, or cycle to the
+next mode when no mode is given.
+.TP
+.B emeet-pixyd gesture-on
+Enable hand-gesture control.
+.TP
+.B emeet-pixyd gesture-off
+Disable hand-gesture control.
+.TP
+.B emeet-pixyd toggle-gesture
+Switch gesture control on or off.
+.SS Automatic management
+.TP
+.B emeet-pixyd auto \fR[\fImode\fR]
+Show the automatic mode, or set it to off, full, tracking-only or
+privacy-only.
+.TP
+.B emeet-pixyd auto-on
+Select the full automatic mode.
+.TP
+.B emeet-pixyd auto-off
+Turn automatic management off.
+.TP
+.B emeet-pixyd toggle-auto
+Switch between the full and the off mode.
+.SS Status and diagnostics
+.TP
+.B emeet-pixyd status
+Print the camera mode, audio mode, gesture state, position, call state and
+automatic mode.
+.TP
+.B emeet-pixyd battery
+Print the battery and charge state, or unavailable.
+.TP
+.B emeet-pixyd device
+Print the video and hidraw device paths.
+.TP
+.B emeet-pixyd waybar
+Print the status as JSON for a Waybar module.
+.TP
+.B emeet-pixyd sync
+Re-assert the camera mode and adopt audio and gesture from the hardware.
+.TP
+.B emeet-pixyd probe
+Scan for the camera again.
+.TP
+.B emeet-pixyd version
+Print the version.
+.SH ENVIRONMENT
+.TP
+.B EMEET_PIXYD_STATE_DIR
+State directory for the socket and state.json. Default: /run/emeet-pixyd
+when that directory exists, else $XDG_RUNTIME_DIR/emeet-pixyd.
+.TP
+.B EMEET_PIXYD_WEB_ADDR
+Listen address of the web UI and HTTP API. Default: 127.0.0.1:8090.
+.TP
+.B EMEET_PIXYD_POLL_INTERVAL
+Interval between call-detection polls, as a Go duration. Default: 2s.
+.TP
+.B EMEET_PIXYD_DEBOUNCE_COUNT
+Polls before a call start or end is acted on. Default: 3.
+.TP
+.B EMEET_PIXYD_DEBUG
+Enable the pprof endpoints under /debug/pprof/. Default: false.
+.TP
+.B EMEET_PIXYD_AUTO
+Automatic mode at the first start: off, full, tracking-only or privacy-only.
+Default: full.
+.TP
+.B EMEET_PIXYD_DEFAULT_AUDIO
+Audio mode at the first start: nc, live or org. Default: nc.
+.TP
+.B EMEET_PIXYD_EXTRA_PRODUCT_IDS
+Comma-separated hex USB product IDs to treat as PIXY family cameras.
+.TP
+.B EMEET_PIXYD_UPDATE_CHECK
+Daily check for a new release: on or off. Default: on.
+.PP
+The web UI shows the settings that were persisted, which win over these
+variables.
+.SH FILES
+.TP
+.I control.sock
+The command socket, inside the state directory.
+.TP
+.I state.json
+The persisted settings, inside the state directory.
+.TP
+.I /usr/lib/udev/rules.d/70-emeet-pixy.rules
+Grants the user at the desktop access to the camera's hidraw and video
+nodes.
+.TP
+.I /usr/lib/systemd/user/emeet-pixyd.service
+The user unit that runs the daemon.
+.SH EXIT STATUS
+0 on success. A failed command prints one line that starts with
+.B error:
+and carries a machine-readable code in brackets, for example
+.BR [rejection:preset.not_found] ,
+then exits non-zero. A refused connection means no daemon is running.
+.SH SEE ALSO
+.BR systemctl (1)
+.PP
+The web UI at http://127.0.0.1:8090 and the documentation at
+https://emeet-pixyd.lars.software

@@ -1,0 +1,3 @@
+# The daemon is one static Go binary on purpose: no runtime libraries, the same
+# file on every distribution and architecture.
+emeet-pixyd: statically-linked-binary

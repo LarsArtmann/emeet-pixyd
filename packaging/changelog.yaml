@@ -1,0 +1,15 @@
+name: emeet-pixyd
+entries:
+  - semver: 0.7.0
+    date: 2026-12-14T05:03:24Z
+    packager: Lars Artmann <git@lars.software>
+    deb:
+      distributions: [unstable]
+      urgency: medium
+    changes:
+      - commit: c7a5baea3f035e975524121ad4d58af29c51ad7a
+        note: Recognize the EMEET Piko Dual (USB 328f:0101) as a controllable camera
+      - commit: c7a5baea3f035e975524121ad4d58af29c51ad7a
+        note: Recognize fourteen more fixed-lens EMEET webcams by name
+      - commit: c7a5baea3f035e975524121ad4d58af29c51ad7a
+        note: Recover from panics in the web UI instead of dropping the request
