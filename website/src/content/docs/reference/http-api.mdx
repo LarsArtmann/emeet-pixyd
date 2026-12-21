@@ -118,7 +118,7 @@ The still frame, the live stream and the metrics; not JSON.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/snapshot` | `getSnapshot` | Capture a still frame. One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured. | `200`, `503` |
+| `GET` | `/api/snapshot` | `getSnapshot` | Capture a still frame. One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent and `stream.no_frame` while the camera is offline or before the first frame was captured. | `200`, `503` |
 | `GET` | `/api/stream` | `getStream` | Stream the live view. A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.ffmpeg_missing` when ffmpeg is not installed. | `200`, `503` |
 | `GET` | `/metrics` | `getMetrics` | Read the Prometheus metrics. Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics. | `200` |
 
