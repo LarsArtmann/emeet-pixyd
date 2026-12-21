@@ -18,9 +18,10 @@ type daemonMetrics struct {
 	inCall         metric.Float64Gauge
 	autoMode       metric.Float64Gauge
 	cameraState    metric.Float64Gauge
-	online         metric.Float64Gauge
-	breakerState   metric.Float64Gauge
-	commands       metric.Int64Counter
+	online               metric.Float64Gauge
+	breakerState         metric.Float64Gauge
+	cameraReassertPending metric.Float64Gauge
+	commands             metric.Int64Counter
 	uevents        metric.Int64Counter
 	probes         metric.Int64Counter
 	hidFailures    metric.Int64Counter
@@ -79,6 +80,11 @@ func registerMetrics() {
 				meter,
 				"emeet_pixyd_breaker_state",
 				"HID circuit breaker state (1=tripped, 0=closed)",
+			),
+			cameraReassertPending: mustFloat64Gauge(
+				meter,
+				"emeet_pixyd_camera_reassert_pending",
+				"Whether a device-appear camera write is still being retried (1=pending, 0=none)",
 			),
 			commands: mustInt64Counter(meter, "emeet_pixyd_commands_total", "Total number of commands processed"),
 			uevents: mustInt64Counter(
@@ -168,6 +174,24 @@ func recordBreakerState(tripped bool) {
 	}
 
 	metricsInstance.breakerState.Record(context.Background(), value)
+}
+
+// recordCameraReassertPending mirrors the device-appear camera re-assert
+// retry flag onto its gauge so a stuck retry window is scrapeable instead of
+// only visible in status and the journal. Recorded both when the flag is set
+// (reconcileOnDeviceAppear) and when a successful writeTracking clears it, so
+// the gauge cannot stick at 1 after the retry succeeds.
+func recordCameraReassertPending(pending bool) {
+	if metricsInstance == nil {
+		return
+	}
+
+	value := 0.0
+	if pending {
+		value = 1
+	}
+
+	metricsInstance.cameraReassertPending.Record(context.Background(), value)
 }
 
 // recordAutoError counts one failed auto-manage operation by its op label.
