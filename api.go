@@ -1012,6 +1012,8 @@ func (s *webServer) status(ctx context.Context) Status {
 		TrackMode:       pixy.TrackModePref(pixy.TrackModePref(web.TrackMode).Effective().String()),
 		Presets:         web.PresetNames,
 		Speeds:          nil,
+
+		CameraReassertPending: web.CameraReassertPending,
 	}
 
 	if web.Speeds != (pixy.SpeedValues{}) {
@@ -1040,6 +1042,8 @@ func (s *webServer) health() *healthOutput {
 		Version:  buildVersion,
 		Degraded: len(snap.DegradedReasons) > 0,
 		Reasons:  snap.DegradedReasons,
+
+		CameraReassertPending: snap.CameraReassertPending,
 	}
 
 	return &healthOutput{Status: status, Body: body}
