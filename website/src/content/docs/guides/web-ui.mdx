@@ -15,7 +15,7 @@ Both crops come from a capture taken while no camera was attached, so no live pi
 
 The UI is composed of two sections:
 
-1. **Camera preview** — full-width hero at the top, rendered once on page load
+1. **Camera preview** — full-width hero at the top, rendered once on page load and morphed via DataStar SSE when the device or privacy state changes
 2. **Status panel** — below the preview, re-renders via DataStar SSE patches
 
 ## Camera Mode Cards
@@ -33,6 +33,12 @@ Active mode is highlighted with a per-mode color glow:
 - **Track** — green
 - **Idle** — yellow
 - **Privacy** — red
+
+## Privacy Mode
+
+While Privacy is active, the preview becomes a "Privacy mode: lens covered" placeholder with an eye-off icon. No live image is streamed and the snapshot button is gone; switching back to Track or Idle restores the live view and the button.
+
+The header badge and the preview morph over SSE the moment privacy engages, so no page reload is needed. `GET /api/stream` and `GET /api/snapshot` refuse with `503 stream.privacy` (see [HTTP API](/reference/http-api/)) instead of delivering frames.
 
 ## Audio Segmented Control
 
