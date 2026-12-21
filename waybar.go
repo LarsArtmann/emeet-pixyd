@@ -20,6 +20,11 @@ type waybarJSON struct {
 	// unsupported EMEET device was recognized, so existing consumers keep
 	// parsing unchanged.
 	UnsupportedHint string `json:"unsupportedHint,omitzero"`
+
+	// CameraReassertPending is additive (TODO #361 / GitHub issue #54):
+	// absent while no camera write is being retried, so existing consumers
+	// keep parsing unchanged.
+	CameraReassertPending bool `json:"cameraReassertPending,omitzero"`
 }
 
 const tooltipInitSize = 64
@@ -53,6 +58,13 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		class += " in-call"
 	}
 
+	// Pending re-assert (TODO #361 / GitHub issue #54): tag the class so
+	// user CSS can style the window in which the desired camera mode may
+	// not be on the hardware yet.
+	if s.CameraReassertPending {
+		class += " reassert-pending"
+	}
+
 	var tooltip strings.Builder
 	tooltip.Grow(tooltipInitSize)
 	tooltip.WriteString("EMEET PIXY")
@@ -72,6 +84,13 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 
 	if s.InCall {
 		tooltip.WriteString("\nIn call: yes")
+	}
+
+	// Pending camera write (TODO #361 / GitHub issue #54): one short line
+	// while a device-appear camera write is still being retried, so the
+	// tooltip explains why the state may not match the mode just clicked.
+	if s.CameraReassertPending {
+		tooltip.WriteString("\nCamera write pending")
 	}
 
 	// Unsupported-device hint (ADR 2026-09-28): one short line in the
@@ -117,6 +136,8 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		Battery: battery,
 
 		UnsupportedHint: s.UnsupportedHint,
+
+		CameraReassertPending: s.CameraReassertPending,
 	}
 
 	data, err := json.Marshal(out)
