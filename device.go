@@ -92,13 +92,13 @@ func (d *Daemon) writeTracking(ctx context.Context, mode pixy.CameraState) error
 		ctx,
 		pixyConfig(hidInterfaceTracking, cameraHIDByte(mode)),
 		pixyCommit(hidInterfaceTracking),
-		func(d *Daemon) {
+		func(d *Daemon) { //nolint:contextcheck // gauge-only write, nothing ctx-dependent
 			d.state.Camera = pixy.DesiredCameraMode(mode)
 			d.cameraReassertPending = false
 
 			// Clear the gauge in the same success path so it cannot stick at 1
 			// once the retry lands (TODO #361 / issue #54).
-			recordCameraReassertPending(false) //nolint:contextcheck // gauge-only write, nothing ctx-dependent
+			recordCameraReassertPending(false)
 
 			if mode == pixy.StatePrivacy {
 				d.lastFrame.Clear()
@@ -458,7 +458,7 @@ func (d *Daemon) setCameraReassertPending(pending bool) {
 	d.cameraReassertPending = pending
 	d.mu.Unlock()
 
-	recordCameraReassertPending(pending) //nolint:contextcheck // gauge-only write, nothing ctx-dependent
+	recordCameraReassertPending(pending)
 }
 
 // retryPendingCameraReassert re-attempts a camera-mode write that failed when
@@ -504,7 +504,7 @@ func (d *Daemon) reconcileOnDeviceAppear(ctx context.Context) {
 
 	if setErr := d.reassertCameraModeLocked(ctx); setErr != nil {
 		slog.Error("reconcile: failed to re-assert camera mode; will retry", "error", setErr)
-		d.setCameraReassertPending(true)
+		d.setCameraReassertPending(true) //nolint:contextcheck // gauge-only write, nothing ctx-dependent
 	}
 
 	// Persisted motor speeds are user intent too (TODO #138 wiring): a power
