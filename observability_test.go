@@ -212,3 +212,17 @@ func TestAcceptLoopFailureMetric_CountsEachFailure(t *testing.T) {
 		t.Errorf("socket_accept_failures_total = %d after 3 failures, want >= %d", after, before+3)
 	}
 }
+
+//nolint:paralleltest // global metrics registry
+func TestCameraReassertPendingMetric_FollowsRetryFlag(t *testing.T) {
+	registerMetrics()
+
+	// Write-then-assert (reset pattern): a gauge is last-write-wins, so every
+	// assertion follows a fresh write here and never trusts registry residue
+	// left by an earlier test (including our own false at the end).
+	recordCameraReassertPending(true)
+	requireGaugeValue(t, "emeet_pixyd_camera_reassert_pending", 1)
+
+	recordCameraReassertPending(false)
+	requireGaugeValue(t, "emeet_pixyd_camera_reassert_pending", 0)
+}
