@@ -276,7 +276,7 @@ func (w *stalledWriter) Flush() {}
 
 // SetWriteDeadline unblocks the wedged Write and records when it was set, so
 // the test can tell a past privacy deadline from any other release.
-func (w *stalledWriter) SetWriteDeadline(deadline time.Time) error {
+func (w *stalledWriter) SetWriteDeadline(deadline time.Time) error { //nolint:unparam // ResponseController contract
 	w.mu.Lock()
 	w.deadline = deadline
 	w.mu.Unlock()
@@ -355,7 +355,7 @@ func TestHandleStream_PrivacyChangeUnblocksStalledWriter(t *testing.T) { //nolin
 	go func() {
 		defer close(handlerDone)
 
-		request := httptest.NewRequest(http.MethodGet, "/api/stream", http.NoBody)
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", http.NoBody)
 		webSrv.handleStream(writer, request)
 	}()
 
