@@ -96,6 +96,10 @@ func (d *Daemon) writeTracking(ctx context.Context, mode pixy.CameraState) error
 			d.state.Camera = pixy.DesiredCameraMode(mode)
 			d.cameraReassertPending = false
 
+			// Clear the gauge in the same success path so it cannot stick at 1
+			// once the retry lands (TODO #361 / issue #54).
+			recordCameraReassertPending(false)
+
 			if mode == pixy.StatePrivacy {
 				d.lastFrame.Clear()
 			}
@@ -453,6 +457,8 @@ func (d *Daemon) setCameraReassertPending(pending bool) {
 	d.mu.Lock()
 	d.cameraReassertPending = pending
 	d.mu.Unlock()
+
+	recordCameraReassertPending(pending)
 }
 
 // retryPendingCameraReassert re-attempts a camera-mode write that failed when
