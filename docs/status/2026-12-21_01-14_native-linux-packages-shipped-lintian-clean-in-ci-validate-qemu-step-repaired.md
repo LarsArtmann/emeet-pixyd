@@ -156,3 +156,13 @@ Ranked by impact. "Tracked" names the TODO_LIST row; the rest is new unless mark
 1. **The next release.** The live install guide names package downloads that 404 until v0.8.0 exists (d3), and the OpenAPI session wants the same release for its contract (its question 1). Do you cut the tag once the pushed `validate` job is green, and should I prepare it (curate `[Unreleased]`, date the heading, add the `packaging/changelog.yaml` entry and the metainfo release line)? I did not prepare it because dating the heading is a public announcement and the tag is yours.
 2. **Distribution reach beyond GitHub Release files.** An APT repository, an AUR package and a COPR project would put emeet-pixyd behind `apt`, `pacman` and `dnf` upgrades. They need your accounts, namespaces and a signing key I must not choose: which of the three do you want, and under which identity?
 3. **Real hardware.** The arm packages ran under qemu-user only. Is there a Raspberry Pi 3 or 4 I can use for an on-hardware install test, or should we ask the LinkedIn user who runs a Pi 3 and 4 to try the packages right after the release?
+
+## Addendum (2026-12-21 01:45 CET)
+
+Written in the same session because `master` was pushed again at 01:24 CET (`14d7db6`) and CI ran on the first repair of the qemu step:
+
+- Run 50700662723 on `14d7db6`: `test` job success, `validate` job failure at the same step ("Run the arm binaries under qemu-user"); the deb install with lintian, `appstreamcli` and `man`, and the rpm and Arch inspection passed again; `Website build` success. The failure text is unchanged (`E: Package 'qemu-user-static' has no installation candidate`, `ci-validate-failed2.log`).
+- Cause: the first repair asked `apt-cache show qemu-user-static`, which answers 0 for the virtual name on that runner, so the step installed the name that has no candidate. A probe I could not run locally and assumed from apt's documented messages.
+- Second repair, in the tree at 01:45 (unpushed): both steps install `qemu-user-static` and fall back to `qemu-user-binfmt` when apt has no candidate, then take the emulator names from `command -v`. The validate step and the release smoke step each ran exit 0 locally in both runner generations (stubbed `sudo`, nixpkgs' qemu 11.1.2, `~/.cache/emeet-pixyd-packaging/run-qemu-step2.sh` and `qemu-*-step-*.log`); `actionlint` and `dprint check` on the workflows exit 0.
+- d1 and d2 stay open until a push proves the second repair (TODO_LIST #376, f1). Nothing else in this report changed.
+- Harvest of section (f): f5 to f10 became TODO_LIST #377 to #381; f15, f20, f21, f22 and f24 became one ROADMAP bullet ("Package polish backlog"); every other item names its existing row.
