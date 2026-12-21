@@ -355,9 +355,14 @@ same Problem body when they refuse:
 | `GET /api/stream`   | Motion-JPEG (`multipart/x-mixed-replace`), one viewer at a time | `503` `stream.in_use`, `stream.privacy`, `stream.no_device`, `stream.ffmpeg_missing` |
 | `GET /metrics`      | Prometheus text format                          | never (always `200`)                                     |
 
-`stream.privacy` is answered while privacy is the intent: the lens is covered,
-so no frame is served. The metric catalogue is documented in
-[Prometheus Metrics](/guides/metrics/).
+While privacy is the intent, both frame endpoints refuse with `503` and the
+code `stream.privacy` in the same Problem body: the lens is covered, so no
+frame is served, a stream that is already running ends, and the cached frame
+is dropped with the shutter, so a snapshot cannot serve a still from before
+privacy. The snapshot keeps answering no frame available while the camera is
+offline, privacy or not: without a device nothing was captured, so
+`stream.no_frame` is its only offline answer. The metric catalogue is
+documented in [Prometheus Metrics](/guides/metrics/).
 
 ## The web panel's transport is not this API
 
