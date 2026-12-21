@@ -302,8 +302,11 @@ func TestSSEEndpoint_ChangeBetweenSnapshotAndLoopIsDelivered(t *testing.T) {
 
 	defer func() { _ = resp.Body.Close() }()
 
-	initial := datastartest.MustReadNEvents(t, resp.Body, 1)
-	datastartest.RequireEventCount(t, initial, 1)
+	// Consume the three on-connect patches (status panel, device badge,
+	// preview stage); the change below lands between the initial panel read
+	// and the handler's wait loop, so the next event must carry it.
+	initial := datastartest.MustReadNEvents(t, resp.Body, 3)
+	datastartest.RequireEventCount(t, initial, 3)
 
 	patch := datastartest.MustReadNEvents(t, resp.Body, 1)
 	datastartest.RequireEventCount(t, patch, 1)
