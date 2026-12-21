@@ -311,6 +311,13 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
 - **A dated heading is a public announcement** — the website renders every
   dated `CHANGELOG.md` section (changelog page and feed) on its next deploy;
   date a section only in the commit that immediately precedes its tag.
+- **`ubuntu-latest` is Ubuntu 26.04, which renamed the qemu user emulators** —
+  `qemu-user-static` has no installation candidate there (a virtual package
+  that `qemu-user-binfmt` provides), and the static emulators ship in
+  `qemu-user` as `qemu-aarch64` and `qemu-arm`. The smoke job asks
+  `apt-cache show qemu-user-static` and keeps the `-static` names only where a
+  real package answers; its twin in the validate job is the proof on every
+  push.
 - **A `verify` failure at the tag can be a test flake** — the tag is immutable
   (section 5) but the workflow run is not: `gh run rerun <run-id> --failed`
   re-runs `verify`, and when it passes `release` and `smoke` continue from the
