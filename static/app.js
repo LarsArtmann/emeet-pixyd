@@ -311,4 +311,46 @@
       true,
     );
   })();
+
+  /* -------------------------------------------------------------------- */
+  /*  Relative "Last synced" refresher (issue #56, client-side time)      */
+  /*  The footer span carries data-timestamp (Unix seconds); the server   */
+  /*  text goes stale between broadcasts, so recompute it locally.        */
+  /* -------------------------------------------------------------------- */
+
+  (function () {
+    var RELATIVE_REFRESH_MS = 30000;
+
+    function versionSuffix(text) {
+      var idx = text.lastIndexOf(" \u00b7 v");
+      return idx === -1 ? "" : text.slice(idx);
+    }
+
+    function relativeLabel(elapsedSeconds) {
+      if (elapsedSeconds < 10) return "just now";
+      if (elapsedSeconds < 60) return elapsedSeconds + " seconds ago";
+      if (elapsedSeconds < 3600)
+        return Math.floor(elapsedSeconds / 60) + " minutes ago";
+      if (elapsedSeconds < 86400)
+        return Math.floor(elapsedSeconds / 3600) + " hours ago";
+      return Math.floor(elapsedSeconds / 86400) + " days ago";
+    }
+
+    function refreshRelativeTimes() {
+      var elements = document.querySelectorAll("[data-timestamp]");
+      var nowSeconds = Math.floor(Date.now() / 1000);
+      for (var i = 0; i < elements.length; i++) {
+        var timestamp = parseInt(elements[i].getAttribute("data-timestamp"), 10);
+        if (!isFinite(timestamp) || timestamp <= 0) continue;
+        var elapsed = Math.max(0, nowSeconds - timestamp);
+        elements[i].textContent =
+          "Last synced " +
+          relativeLabel(elapsed) +
+          versionSuffix(elements[i].textContent);
+      }
+    }
+
+    refreshRelativeTimes();
+    setInterval(refreshRelativeTimes, RELATIVE_REFRESH_MS);
+  })();
 })();
