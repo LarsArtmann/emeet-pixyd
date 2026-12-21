@@ -197,7 +197,7 @@ func TestHandleSnapshot_WithFrame(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
-	d.lastFrame.data = []byte{0xFF, 0xD8, 0x42, 0xFF, 0xD9}
+	d.lastFrame.Set([]byte{0xFF, 0xD8, 0x42, 0xFF, 0xD9})
 	webSrv := &webServer{daemon: d}
 	mux := newWebMux(webSrv)
 	server := httptest.NewServer(mux)
