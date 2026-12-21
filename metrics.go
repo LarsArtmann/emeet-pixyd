@@ -15,20 +15,20 @@ import (
 )
 
 type daemonMetrics struct {
-	inCall         metric.Float64Gauge
-	autoMode       metric.Float64Gauge
-	cameraState    metric.Float64Gauge
-	online               metric.Float64Gauge
-	breakerState         metric.Float64Gauge
+	inCall                metric.Float64Gauge
+	autoMode              metric.Float64Gauge
+	cameraState           metric.Float64Gauge
+	online                metric.Float64Gauge
+	breakerState          metric.Float64Gauge
 	cameraReassertPending metric.Float64Gauge
-	commands             metric.Int64Counter
-	uevents        metric.Int64Counter
-	probes         metric.Int64Counter
-	hidFailures    metric.Int64Counter
-	autoErrors     metric.Int64Counter
-	acceptFailures metric.Int64Counter
-	streamDuration metric.Float64Histogram
-	framesTotal    metric.Int64Counter
+	commands              metric.Int64Counter
+	uevents               metric.Int64Counter
+	probes                metric.Int64Counter
+	hidFailures           metric.Int64Counter
+	autoErrors            metric.Int64Counter
+	acceptFailures        metric.Int64Counter
+	streamDuration        metric.Float64Histogram
+	framesTotal           metric.Int64Counter
 }
 
 var (
