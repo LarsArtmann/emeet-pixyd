@@ -186,6 +186,12 @@ templ statusPanel(s webStatus) {
 				In call
 			</div>
 		}
+		if s.CameraReassertPending {
+			<div id="reassert-pending" class="degraded-banner" role="status">
+				<span class="offline-dot"></span>
+				<span>Camera mode pending — still being confirmed on hardware; the camera will retry automatically</span>
+			</div>
+		}
 		<div class="mode-grid">
 			@cameraModeCard("track", "/ui/track", "Track", "Follows movement", "T", s.Camera == pixy.StateTracking, s.Controllable)
 			@cameraModeCard("idle", "/ui/idle", "Idle", "Standing by", "I", s.Camera == pixy.StateIdle, s.Controllable)
