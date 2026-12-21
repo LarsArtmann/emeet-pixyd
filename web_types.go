@@ -5,6 +5,7 @@ package main
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
@@ -30,6 +31,12 @@ type webStatus struct {
 	Model        string
 	Error        string
 	LastSynced   string
+	// LastSyncedAt is the raw snapshot sync time behind LastSynced (TODO #363
+	// / issue #56): the footer renders it as a data-timestamp Unix-seconds
+	// attribute so client-side relative time can refresh the label. json:"-"
+	// keeps it out of any JSON boundary; the display string stays the
+	// server-rendered fallback.
+	LastSyncedAt time.Time `json:"-"`
 	Toast        string
 	ToastType    toastType
 	Version      string

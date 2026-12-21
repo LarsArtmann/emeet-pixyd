@@ -135,6 +135,7 @@ func (s *webServer) getWebStatus(ctx context.Context) webStatus {
 		Model:           string(snap.Model),
 		Error:           snap.Error,
 		LastSynced:      formatLastSynced(snap.LastSynced),
+		LastSyncedAt:    snap.LastSynced,
 		Version:         buildVersion,
 		PresetNames:     snap.Presets,
 		TrackMode:       snap.TrackMode,
