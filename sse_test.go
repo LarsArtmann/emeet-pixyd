@@ -55,14 +55,24 @@ func TestSSEEndpoint_SendsPatchElementsOnConnect(t *testing.T) {
 		t.Errorf("Content-Type = %q, want %q", got, wantContentType)
 	}
 
-	events := datastartest.MustReadNEvents(t, resp.Body, 1)
-	datastartest.RequireEventCount(t, events, 1)
+	events := datastartest.MustReadNEvents(t, resp.Body, 3)
+	datastartest.RequireEventCount(t, events, 3)
 
 	// The typed accessors only see content if the wire format parsed
 	// ("data: elements <html>"), so this subsumes the old line-prefix check.
-	patch := events[0]
-	datastartest.RequireEventType(t, patch, "datastar-patch-elements")
-	datastartest.RequireElementsContains(t, patch, "", "outer", "status-panel")
+	// Connect sends three patches: status panel first, then the device badge
+	// and preview stage (the page HTML can be stale by connect time).
+	panel := events[0]
+	datastartest.RequireEventType(t, panel, "datastar-patch-elements")
+	datastartest.RequireElementsContains(t, panel, "", "outer", "status-panel")
+
+	badge := events[1]
+	datastartest.RequireEventType(t, badge, "datastar-patch-elements")
+	datastartest.RequireElementsContains(t, badge, "", "outer", `id="device-badge"`)
+
+	stage := events[2]
+	datastartest.RequireEventType(t, stage, "datastar-patch-elements")
+	datastartest.RequireElementsContains(t, stage, "", "outer", `id="preview"`)
 }
 
 func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
@@ -116,9 +126,11 @@ func TestSSEEndpoint_BroadcastsPatchOnStateChange(t *testing.T) {
 
 	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
 
-	// Consume the initial on-connect patch (event plus its data lines).
-	initial := datastartest.MustReadNEvents(t, resp.Body, 1)
-	datastartest.RequireEventCount(t, initial, 1)
+	// Consume the three on-connect patches (status panel, device badge,
+	// preview stage; each event plus its data lines) so the read below
+	// sees only the broadcast patch.
+	initial := datastartest.MustReadNEvents(t, resp.Body, 3)
+	datastartest.RequireEventCount(t, initial, 3)
 	datastartest.RequireEventType(t, initial[0], "datastar-patch-elements")
 
 	// The handler subscribes before its initial patch, so the broadcast below
@@ -173,8 +185,10 @@ func TestSSEEndpoint_PrivacyChangePatchesDeviceStage(t *testing.T) {
 
 	resp := openSSEStream(t, server) //nolint:bodyclose // closed via t.Cleanup in openSSEStream
 
-	initial := datastartest.MustReadNEvents(t, resp.Body, 1)
-	datastartest.RequireEventCount(t, initial, 1)
+	// Consume the three on-connect patches (status panel, device badge,
+	// preview stage) so the reads below see only the privacy-flip broadcast.
+	initial := datastartest.MustReadNEvents(t, resp.Body, 3)
+	datastartest.RequireEventCount(t, initial, 3)
 
 	d.mu.Lock()
 	d.state.Camera = pixy.DesiredPrivacy
