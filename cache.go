@@ -12,9 +12,13 @@ import (
 // ptzCacheTTL is the time-to-live for PTZ cache entries.
 const ptzCacheTTL = 2 * time.Second
 
+// lastFrameCache holds the most recent streamed frame. capturedAt is the Set
+// time; a frame placed into data without Set keeps a zero capturedAt and is
+// never fresh.
 type lastFrameCache struct {
-	mu   sync.RWMutex
-	data []byte
+	mu         sync.RWMutex
+	data       []byte
+	capturedAt time.Time
 }
 
 func (f *lastFrameCache) Get() []byte {
@@ -29,7 +33,26 @@ func (f *lastFrameCache) Get() []byte {
 func (f *lastFrameCache) Set(data []byte) {
 	f.mu.Lock()
 	f.data = data
+	f.capturedAt = time.Now()
 	f.mu.Unlock()
+}
+
+// Fresh returns a copy of the cached frame only when one exists and its age
+// is within maxAge; the zero value reports not-fresh.
+func (f *lastFrameCache) Fresh(maxAge time.Duration) ([]byte, bool) {
+	now := time.Now()
+
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+
+	if len(f.data) == 0 || now.Sub(f.capturedAt) > maxAge {
+		return nil, false
+	}
+
+	data := make([]byte, len(f.data))
+	copy(data, f.data)
+
+	return data, true
 }
 
 // Clear drops the cached frame. Called when the camera disappears so a
@@ -37,6 +60,7 @@ func (f *lastFrameCache) Set(data []byte) {
 func (f *lastFrameCache) Clear() {
 	f.mu.Lock()
 	f.data = nil
+	f.capturedAt = time.Time{}
 	f.mu.Unlock()
 }
 
