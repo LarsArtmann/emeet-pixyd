@@ -45,6 +45,10 @@ type Status struct {
 	TrackMode pixy.TrackModePref `json:"trackMode"         doc:"Tracking target in effect: which subject the camera follows while tracking (face until it was set once)." enum:"none,face,halfbody,fullbody"`
 	Speeds    *MotorSpeeds       `json:"speeds,omitempty"  doc:"Configured motor speeds; absent while no speed was ever set."`
 	Presets   []string           `json:"presets,omitempty" doc:"Names of the saved presets, sorted; absent when none are saved."`
+	// CameraReassertPending is additive (TODO #361 / GitHub issue #54): it
+	// is true while a device-appear camera write is still being retried, so
+	// a client knows the desired mode may not be on the hardware yet.
+	CameraReassertPending bool `json:"cameraReassertPending,omitzero" doc:"True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded."`
 }
 
 // MotorSpeeds are the persisted per-axis motor speeds. A speed that is absent
@@ -65,6 +69,9 @@ type Health struct {
 	Version  string           `json:"version"           doc:"Version of the running daemon (\"dev\" for unreleased builds)."`
 	Degraded bool             `json:"degraded"          doc:"True while an optional capability is unavailable; see reasons."`
 	Reasons  []string         `json:"reasons,omitempty" doc:"Why the daemon is degraded, one entry per unavailable capability; absent while everything is available."`
+	// CameraReassertPending is additive (TODO #361 / GitHub issue #54): it
+	// is true while a device-appear camera write is still being retried.
+	CameraReassertPending bool `json:"cameraReassertPending,omitzero" doc:"True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded."`
 }
 
 // PTZPosition is a camera position: pan and tilt in degrees, zoom in percent.

@@ -142,6 +142,8 @@ func (s *webServer) getWebStatus(ctx context.Context) webStatus {
 		UnsupportedHint: snap.UnsupportedHint,
 		Update:          snap.Update,
 
+		CameraReassertPending: snap.CameraReassertPending,
+
 		Degraded:        len(snap.DegradedReasons) > 0,
 		DegradedReasons: snap.DegradedReasons,
 	}

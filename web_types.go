@@ -47,6 +47,11 @@ type webStatus struct {
 	// render unsupportedHintShort of it.
 	UnsupportedHint string
 
+	// CameraReassertPending is true while a device-appear camera write is
+	// still being retried (TODO #361 / issue #54); carried additive from the
+	// status snapshot into /api/status and /api/health.
+	CameraReassertPending bool
+
 	// Update is the newer upstream release observed by the update checker
 	// (nil = none known). The footer renders a small notice linking to it.
 	Update *UpdateInfo
