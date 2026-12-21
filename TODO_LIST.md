@@ -1,6 +1,8 @@
 # emeet-pixyd — TODO List
 
-**Updated:** 2026-12-21 (#359 partial PIXY enumeration recovery and #360 stalled-MJPEG privacy abort landed — both documented in CHANGELOG Unreleased Fixed; verified by the full race suite and golangci-lint)
+**Updated:** 2026-12-21 (#362 initial SSE device-stage patch and #364 snapshot freshness landed — both documented in CHANGELOG Unreleased Fixed; verified by focused tests plus golangci-lint)
+
+**Previous:** 2026-12-21 (#359 partial PIXY enumeration recovery and #360 stalled-MJPEG privacy abort landed — both documented in CHANGELOG Unreleased Fixed; verified by the full race suite and golangci-lint)
 
 **Previous:** 2026-12-21 (CI on `bacc7d5` proved the `.deb` lintian-clean and the website fixes; the `validate` job's qemu step is repaired for the Ubuntu 26.04 runner and waits for its CI proof, #376; new rows #377-#381 harvested from `docs/status/2026-12-21_01-14_native-linux-packages-shipped-lintian-clean-in-ci-validate-qemu-step-repaired.md`)
 
@@ -215,9 +217,7 @@
 | 357 | ◻ OPEN | One-command pre-tag check: wrap `RELEASING.md` §2 (templ generate clean, build, vet, lint, race tests with coverage, the fuzz form, `nix flake check`, `nix build`, `goreleaser check`, the snapshot with the notes file, the notes preview) in a script that prints a verdict matrix — composing `buildflow` and the existing gates, never re-implementing them; the 2026-12-13 battery was hand-assembled from about fifteen commands | MED | S | `RELEASING.md` §2; report `docs/status/2026-12-13_10-56_*.md` §e |
 | 358 | ◻ OPEN | ROADMAP sweep after v0.7.0: re-read the `Build & release hardening` rows (SBOM deferral, fix-forward drill, `.goreleaser.yaml` prune) against the notes-from-CHANGELOG pipeline and prune or re-confirm each | LOW | S | `ROADMAP.md`; report `docs/status/2026-12-13_10-56_*.md` §f item 33 |
 | 361 | ◻ OPEN | Surface camera re-assert pending/mismatch in status/health/UI/Waybar/metrics; GitHub issue #54 | HIGH | M | `device.go:449`; issue #54 |
-| 362 | ◻ OPEN | Patch badge/preview on initial `/ui/events` connect (was `/api/events`) to close page-render vs SSE race; GitHub issue #55 | MED | S | `handlers.go:322-326`; issue #55 |
 | 363 | ◻ OPEN | Live-update document title, degraded banner and relative `Last synced`; GitHub issue #56 | MED | S | `templates.templ:87,111`; issue #56 |
-| 364 | ◻ OPEN | Add freshness/TTL to `lastFrameCache` so `/api/snapshot` cannot serve an old frame while online; GitHub issue #57 | MED | S | `stream.go:53-60`; `cache.go:15`; issue #57 |
 | 365 | ◻ OPEN | Update docs: `stream.privacy`, web-ui privacy placeholder, ADR addendum, TODO notes; GitHub issue #58 | MED | S | issue #58; website http-api/web-ui; ADR `2026-10-01_camera-intent-vs-connectivity` |
 | 366 | ◻ OPEN | Retire `queryTracking` nolint / decode V1+V2 mode readback (#59, #166) | MED | M | `device.go:272`; issue #59 |
 | 367 | ◻ OPEN | Follow up on the EMEET link request if it stays unanswered: pitched `partnership@marketing.emeet.com` on 2026-12-19 (From `me@lars.software`, subject "Linux app for the EMEET PIXY — link request", asking for one "Linux (community-built)" line in the Software Center's EMEET STUDIO downloads); on silence send the same text once through the contact form around 2027-01-05, then drop it; a yes → note the link source in `website/src/content/docs/getting-started/installation.mdx` | MED | S | Gmail work account, thread Message-ID `<CAFQ9fAOrcEqn77ux2nPgz2TJ4t_-o6-JcnBRZHNKTW17m-mUzQ@mail.gmail.com>`; contact page `emeet.com/en-eu/pages/contact-us` |
