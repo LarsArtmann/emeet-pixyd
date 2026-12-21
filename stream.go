@@ -23,6 +23,11 @@ const (
 	ffmpegShutdownTimeout = 2 * time.Second
 	ffmpegKillGrace       = 5 * time.Second
 	streamBufSize         = 64 * 1024
+
+	// snapshotFrameMaxAge bounds how old a cached frame may be when serving
+	// a snapshot: a still must come from a recent live stream pass, so frames
+	// older than this window are treated as absent, like a fresh stream start.
+	snapshotFrameMaxAge = 2 * time.Second
 )
 
 var errJPEGMaxIterations error = errorfamily.NewTransient(
@@ -63,8 +68,8 @@ func (s *webServer) handleSnapshot(responseWriter http.ResponseWriter, _ *http.R
 		return
 	}
 
-	frame := s.daemon.lastFrame.Get()
-	if len(frame) == 0 {
+	frame, fresh := s.daemon.lastFrame.Fresh(snapshotFrameMaxAge)
+	if !fresh {
 		writeStreamError(responseWriter, errStreamNoFrame)
 
 		return
