@@ -153,17 +153,13 @@ jobs:
           set -euo pipefail
           work="${RUNNER_TEMP}/emeet-pixyd-smoke"
           want="emeet-pixyd ${GITHUB_REF_NAME}"
-          # Ubuntu 26.04 folded the static emulators into qemu-user (named without
-          # the -static suffix); older runner images ship qemu-user-static alone.
-          if apt-cache show qemu-user-static > /dev/null 2>&1; then
-            sudo apt-get install -y qemu-user-static
-            aarch64_runner=qemu-aarch64-static
-            arm_runner=qemu-arm-static
-          else
-            sudo apt-get install -y qemu-user-binfmt
-            aarch64_runner=qemu-aarch64
-            arm_runner=qemu-arm
-          fi
+          # Ubuntu 26.04 moved the static emulators into qemu-user (qemu-aarch64,
+          # qemu-arm) and left qemu-user-static a virtual package; older runner
+          # images ship qemu-user-static alone. Install whichever exists and use
+          # the names it provides (apt-cache answers 0 for the virtual name).
+          sudo apt-get install -y qemu-user-static > /dev/null 2>&1 || sudo apt-get install -y qemu-user-binfmt
+          aarch64_runner="$(command -v qemu-aarch64-static || command -v qemu-aarch64)"
+          arm_runner="$(command -v qemu-arm-static || command -v qemu-arm)"
           for arch in arm64 armv7; do
             mkdir -p "${work}/extract-${arch}"
             tar -xzf "${work}/emeet-pixyd_linux_${arch}.tar.gz" -C "${work}/extract-${arch}"
