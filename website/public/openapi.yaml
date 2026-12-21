@@ -1746,6 +1746,9 @@ components:
             - tracking
             - privacy
           type: string
+        cameraReassertPending:
+          description: True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded.
+          type: boolean
         degraded:
           description: True while an optional capability is unavailable; see reasons.
           type: boolean
@@ -1984,6 +1987,9 @@ components:
             - tracking
             - privacy
           type: string
+        cameraReassertPending:
+          description: True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded.
+          type: boolean
         controllable:
           description: True while the HID node exists, i.e. vendor commands can be delivered.
           type: boolean

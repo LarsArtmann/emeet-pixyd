@@ -199,6 +199,7 @@ The body of `GET /api/status` and the `status` member of every action.
 | `trackMode` | string: `none`, `face`, `halfbody`, `fullbody` | always | Tracking target in effect: which subject the camera follows while tracking (face until it was set once). |
 | `speeds` | object `MotorSpeeds` | optional | Configured motor speeds; absent while no speed was ever set. |
 | `presets` | array of string | optional | Names of the saved presets, sorted; absent when none are saved. |
+| `cameraReassertPending` | boolean | optional | True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded. |
 
 ### `speeds`
 
