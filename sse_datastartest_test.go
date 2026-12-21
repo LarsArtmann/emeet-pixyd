@@ -43,9 +43,10 @@ func TestDatastarTest_PanelPatchTargetsStatusPanel(t *testing.T) {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
 
-	// Drain the initial on-connect patch so the handler is subscribed to the
-	// broadcaster before the state change is triggered.
-	datastartest.MustReadNEvents(t, resp.Body, 1)
+	// Drain the initial on-connect patches (status panel, device badge, and
+	// preview stage) so the handler is subscribed to the broadcaster before
+	// the state change is triggered.
+	datastartest.MustReadNEvents(t, resp.Body, 3)
 
 	d.broadcastStateChanged()
 
