@@ -153,15 +153,25 @@ jobs:
           set -euo pipefail
           work="${RUNNER_TEMP}/emeet-pixyd-smoke"
           want="emeet-pixyd ${GITHUB_REF_NAME}"
-          sudo apt-get install -y qemu-user-static
+          # Ubuntu 26.04 folded the static emulators into qemu-user (named without
+          # the -static suffix); older runner images ship qemu-user-static alone.
+          if apt-cache show qemu-user-static > /dev/null 2>&1; then
+            sudo apt-get install -y qemu-user-static
+            aarch64_runner=qemu-aarch64-static
+            arm_runner=qemu-arm-static
+          else
+            sudo apt-get install -y qemu-user-binfmt
+            aarch64_runner=qemu-aarch64
+            arm_runner=qemu-arm
+          fi
           for arch in arm64 armv7; do
             mkdir -p "${work}/extract-${arch}"
             tar -xzf "${work}/emeet-pixyd_linux_${arch}.tar.gz" -C "${work}/extract-${arch}"
           done
           bin64="${work}/extract-arm64/emeet-pixyd"
           bin7="${work}/extract-armv7/emeet-pixyd"
-          arm64="$(qemu-aarch64-static "${bin64}" --version)"
-          armv7="$(qemu-arm-static "${bin7}" --version)"
+          arm64="$("${aarch64_runner}" "${bin64}" --version)"
+          armv7="$("${arm_runner}" "${bin7}" --version)"
           echo "arm64 reports: ${arm64}; armv7 reports: ${armv7}"
           if [ "${arm64}" != "${want}" ] || [ "${armv7}" != "${want}" ]; then
             echo "::error::an arm binary's --version reported '${arm64}' / '${armv7}', want '${want}'"
