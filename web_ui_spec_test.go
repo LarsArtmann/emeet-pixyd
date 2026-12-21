@@ -86,9 +86,9 @@ var _ = Describe("Web control panel", func() {
 
 				Expect(html).To(ContainSubstring(want))
 			},
-			Entry("tracking", pixy.StateTracking, `<title>EMEET PIXY — tracking</title>`),
-			Entry("privacy", pixy.StatePrivacy, `<title>EMEET PIXY — privacy</title>`),
-			Entry("offline", pixy.StateOffline, `<title>EMEET PIXY — offline</title>`),
+			Entry("tracking", pixy.StateTracking, `<title data-text="'EMEET PIXY — ' + $documentTitle">EMEET PIXY — tracking</title>`),
+			Entry("privacy", pixy.StatePrivacy, `<title data-text="'EMEET PIXY — ' + $documentTitle">EMEET PIXY — privacy</title>`),
+			Entry("offline", pixy.StateOffline, `<title data-text="'EMEET PIXY — ' + $documentTitle">EMEET PIXY — offline</title>`),
 		)
 
 		DescribeTable("shows the connectivity badge matching the device state",
@@ -226,7 +226,7 @@ var _ = Describe("Web control panel", func() {
 				resp := specGet(server, "/")
 
 				Expect(resp.Status).To(Equal(http.StatusOK))
-				Expect(resp.Body).To(ContainSubstring(`<title>EMEET PIXY — tracking</title>`))
+				Expect(resp.Body).To(ContainSubstring(`<title data-text="'EMEET PIXY — ' + $documentTitle">EMEET PIXY — tracking</title>`))
 				Expect(resp.Body).To(ContainSubstring(`id="status-panel"`))
 				Expect(resp.Body).To(ContainSubstring(`class="mode-card mode-track active"`))
 			})
@@ -240,7 +240,7 @@ var _ = Describe("Web control panel", func() {
 				Expect(resp.Status).To(Equal(http.StatusOK))
 				// The panel titles the desired intent; only the badge and
 				// the preview placeholder observe connectivity.
-				Expect(resp.Body).To(ContainSubstring(`<title>EMEET PIXY — privacy</title>`))
+				Expect(resp.Body).To(ContainSubstring(`<title data-text="'EMEET PIXY — ' + $documentTitle">EMEET PIXY — privacy</title>`))
 				Expect(
 					resp.Body,
 				).To(ContainSubstring(`<span id="device-badge" class="header-badge header-badge-offline">Offline</span>`))
