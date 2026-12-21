@@ -202,7 +202,8 @@ func (s *webServer) handleStatusPanel(responseWriter http.ResponseWriter, reques
 
 // handleEvents is the persistent SSE connection. DataStar establishes this via
 // data-init="@get('/ui/events', {openWhenHidden: true})". It sends the current
-// panel on connect, then patches on every state-change broadcast.
+// panel, header badge, and preview stage on connect, then patches on every
+// state-change broadcast.
 func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *http.Request) {
 	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so this
 	// persistent stream needs no per-handler deadline reset. An abandoned client
@@ -226,6 +227,13 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 
 	status := s.getWebStatusWithPTZ(request.Context())
 	if err := sse.PatchElementTempl(statusPanel(status)); err != nil { //nolint:contextcheck
+		return
+	}
+
+	// The page HTML was rendered earlier, so the header badge and preview
+	// stage can be stale by the time this stream connects; correct them here
+	// too. lastPreview records the key actually patched.
+	if !patchDeviceStage(sse, status) { //nolint:contextcheck
 		return
 	}
 
