@@ -686,8 +686,8 @@ func registerPresetCommand(api huma.API, server *webServer, cmd commandSpec, mov
 // contract, so they are part of the document.
 func describeMediaOperations(api huma.API) {
 	describeMediaOperation(api, "getSnapshot", "/api/snapshot", "Capture a still frame",
-		"One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent, "+
-			"`stream.no_device` while the camera is offline and `stream.no_frame` before the first frame was captured.",
+		"One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent and "+
+			"`stream.no_frame` while the camera is offline or before the first frame was captured.",
 		"image/jpeg", "A single JPEG frame.", errStreamNoFrame)
 
 	describeMediaOperation(
