@@ -61,7 +61,7 @@ Lintian is not in nixpkgs and no container runtime runs here, so the checks belo
 - **Manual pages are compressed at package time, not committed as archives.** The `.1` sources stay reviewable text; `scripts/compress-man-pages.sh` produces the `gzip -9n` archives GoReleaser packages, and a Go test runs the hook and checks the header (no name, no timestamp, maximum compression) against the source page.
 - **One lintian override is temporary.** `initial-upload-closes-no-bugs` applies to a first upload to Debian, which never happens here; the line stays exactly as long as the package changelog has one entry, and a Go test says so.
 
-## Verification log (2026-12-20)
+## Verification log (2026-12-20 and 2026-12-21)
 
 | Gate                                                                                             | Result                                                                 |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -77,6 +77,8 @@ Lintian is not in nixpkgs and no container runtime runs here, so the checks belo
 | Snapshot with `release: 1`                                                                    | exit 0; deb `Version: 0.7.0~SNAPSHOT-<sha>-1`; `changelog.Debian.gz` opens with `emeet-pixyd (0.7.0-1) unstable; urgency=medium`; rpm changelog `Lars Artmann <git@lars.software> - 0.7.0-1`; Arch `pkgver = 0.7.0-1` |
 | Release smoke check, run locally against the built changelog                                  | matches `v0.7.0`, `v0.8.0` and `v0.8.0-rc1`; rejects a version the changelog lacks                              |
 | Compressed manual pages in the snapshot                                                        | `file`: `gzip compressed data, max compression`; header `1f 8b 08 00 00 00 00 00 02 03`; `.1.gz` listed in every deb, rpm and Arch package; `lexgrog` and `man --warnings` silent on the archives |
+| CI on `bacc7d5`, the first pushed state (runs 50675359436, 50675359349, 50675359375, 2026-12-20 21:22 CET) | `Go tests`: `test` job success, `validate` job failure only at its last step; lintian 2.129.0ubuntu2.2 on the built `.deb` (version `0.0.0~SNAPSHOT-bacc7d5-1`) printed no tag at error, warning or info level, `appstreamcli` printed "Validation was successful", the rpm and Arch inspection passed; the qemu step failed because `qemu-user-static` has no installation candidate on the Ubuntu 26.04 runner. `Website build` success with 38 browser checks; `Nix` success |
+| The repaired qemu step (2026-12-21)                                                                | Ubuntu 26.04 branch run locally with stubbed `apt-cache`/`sudo` and nixpkgs' qemu 11.1.2: exit 0, both arm binaries report the amd64 version; `actionlint` exit 0. Not run in CI yet |
 
 ## Errata found while executing
 
@@ -95,5 +97,6 @@ Lintian is not in nixpkgs and no container runtime runs here, so the checks belo
 - TODO_LIST #373: Home Manager module.
 - TODO_LIST #374: cut the next release, so the published assets match the website and the install guide.
 - TODO_LIST #375: report the MDX mis-slice upstream.
-- The CI `validate` job and the website workflow have not run on these commits: they exist only locally until the branch is pushed. The last pushed commit (`ded639f`) failed on lintian findings, a `golines` finding in the OpenAPI work and the MDX build; every cause is fixed in the tree, none re-run in CI.
-- Lintian on the final files is reasoned from its source, not observed. The first CI run after the push is the proof; if it reports a tag from the table above, the condition column names the check to read.
+- TODO_LIST #376: read the first `validate` run after the next push. The qemu step and its twin in the release smoke job were repaired on 2026-12-21: Ubuntu 26.04 renamed the emulators (`qemu-user-binfmt` provides the old name, `qemu-user` ships `qemu-aarch64` and `qemu-arm`), and both steps now ask `apt-cache show qemu-user-static` which name to use. The Ubuntu 26.04 branch is proven locally only; the smoke job's proof is the next tag.
+- The live install guide (deployed from `bacc7d5`) names `.deb`, `.rpm` and Arch downloads that v0.7.0 does not carry: `releases/latest/download/<package>` answers 404 until the next tag (TODO_LIST #374). The hero has a fallback; the guide does not.
+- Lintian on the final files is observed now: run 50675359436 printed no tag at error, warning or info level on `bacc7d5`. The check's source was read first (table above); every prediction held.
