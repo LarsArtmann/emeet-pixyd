@@ -334,6 +334,31 @@ var _ = Describe("Web control panel", func() {
 			})
 		})
 
+		Context("while a camera-mode write is still being reasserted", func() {
+			It("warns that the camera keeps retrying the mode", func() {
+				status := onlineStatus()
+				status.CameraReassertPending = true
+
+				html := renderPanel(status)
+
+				Expect(
+					html,
+				).To(ContainSubstring(`<div id="reassert-pending" class="degraded-banner" role="status">`))
+				Expect(
+					html,
+				).To(ContainSubstring("Camera mode pending — still being confirmed on hardware; the camera will retry automatically"))
+			})
+
+			It("hides the warning once the reassert settles", func() {
+				status := onlineStatus()
+				status.CameraReassertPending = false
+
+				html := renderPanel(status)
+
+				Expect(html).NotTo(ContainSubstring(`id="reassert-pending"`))
+			})
+		})
+
 		It("renders exactly three mode cards posting to their mode endpoints", func() {
 			html := renderPanel(onlineStatus())
 
