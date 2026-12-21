@@ -230,6 +230,11 @@ type statusSnapshot struct {
 	Speeds          pixy.SpeedValues
 	UnsupportedHint string // why a recognized-but-unsupported EMEET device is not controllable ("" when unset)
 
+	// CameraReassertPending is true while a device-appear camera-mode write
+	// failed and autoManage is still retrying it (TODO #361 / issue #54);
+	// see d.cameraReassertPending.
+	CameraReassertPending bool
+
 	// Update is the newer upstream release observed by the update checker
 	// (nil = none known; see update.go).
 	Update *UpdateInfo
@@ -259,6 +264,8 @@ func (d *Daemon) snapshot() statusSnapshot {
 		Speeds:          d.state.Speeds,
 		UnsupportedHint: d.unsupportedHint,
 		Update:          d.updates.get(),
+
+		CameraReassertPending: d.cameraReassertPending,
 
 		DegradedReasons: d.degradedReasonsSortedLocked(),
 	}
