@@ -33,3 +33,14 @@ Option C. The JSON shape is byte-compatible (the `Camera` field keeps its name a
 - Findings 1 (probe-miss clobber), 2 (stale `hadPersistedState`), 5/6 (surface disagreement), and 11 (metrics overload) dissolve at one root rather than five patches.
 - `StateOffline` survives as a display/projection value; `ValidDesired()` will reject it if anyone ever tries to persist it again.
 - `sync` still does not reconcile `Speeds`/`TrackMode` (no verified hardware readback — TODO #166); that remains documented, not implemented.
+
+## Addendum (2026-12-21): Authoritative-Belief Contract
+
+The 2026-12-17 privacy split-brain (a replug query timeout returned early, leaving the lens open while every surface said privacy) tightened Option C into an explicit contract:
+
+- Camera mode is **never** adopted from the V1 query (`09 01 01 01`): on the wired PIXY it answers constant `0x02` (`0x03` in the privacy-trap state) regardless of the real lens state (TODO #166). It is not consulted as a decision input at all — a query failure or a "matching" answer cannot skip the write.
+- `reconcileOnDeviceAppear` (startup, uevent, autoManage re-appear) and `syncStateLocked` (the explicit `sync`) always re-assert the believed camera mode — persisted user intent, or the privacy default on a fresh install — via `reassertCameraModeLocked`; the write is idempotent. Audio and gesture still adopt from hardware.
+- A failed re-assert sets `cameraReassertPending`, which the autoManage tick retries (`retryPendingCameraReassert`) until a successful write clears it. Belief stays authoritative through the retry window.
+- While `State.Camera` is privacy, `/api/stream` and `/api/snapshot` refuse frames with 503 `stream.privacy` — the server-side guard that keeps media surfaces honest while belief says privacy.
+
+Pinned by `reconcile_test.go` and the rewritten sync simulator tests.
