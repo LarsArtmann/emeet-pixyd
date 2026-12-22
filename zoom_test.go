@@ -149,11 +149,9 @@ func TestParsePTZValues_Contract(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		output     string
-		want       pixy.PTZValues
-		wantCode   string
-		wantDetail string
+		name   string
+		output string
+		want   pixy.PTZValues
 	}{
 		{
 			name:   "every axis in v4l2 units",
@@ -175,27 +173,56 @@ func TestParsePTZValues_Contract(t *testing.T) {
 			output: "pan_absolute: 0\ntilt_absolute: 0\nzoom_absolute: 400\n",
 			want:   pixy.PTZValues{Zoom: pixy.ZoomRange.Max},
 		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			commander := v4l2OutputCommander{output: []byte(tc.output)}
+			d := newTestDaemon(t, pixy.DesiredTracking, "", "", withCommander(commander))
+
+			position, err := d.parsePTZValues(t.Context(), testVideoDev)
+			if err != nil {
+				t.Fatalf("parsePTZValues: %v", err)
+			}
+
+			if position != tc.want {
+				t.Errorf("position = %+v, want %+v", position, tc.want)
+			}
+		})
+	}
+}
+
+// A position the daemon cannot fully read must not look like a real one: the
+// old reader answered {0 0 0}, and a zero zoom is a plausible wire value.
+func TestParsePTZValues_IncompleteOutputIsAnError(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		output     string
+		wantDetail string
+	}{
 		{
 			name:       "a missing axis is an error, not a zero",
 			output:     "pan_absolute: 0\ntilt_absolute: 0\n",
-			wantCode:   "ptz.read_incomplete",
 			wantDetail: "zoom",
 		},
 		{
 			name:       "an unreadable value is an error, not a zero",
 			output:     "pan_absolute: 0\ntilt_absolute: 0\nzoom_absolute: n/a\n",
-			wantCode:   "ptz.read_incomplete",
 			wantDetail: "zoom",
 		},
 		{
 			name:     "empty output is an error",
 			output:   "",
-			wantCode: "ptz.read_incomplete",
+			wantDetail: "",
 		},
 		{
 			name:     "an unrelated control is not a position",
 			output:   "brightness: 128\n",
-			wantCode: "ptz.read_incomplete",
+			wantDetail: "",
 		},
 	}
 
@@ -207,29 +234,16 @@ func TestParsePTZValues_Contract(t *testing.T) {
 			d := newTestDaemon(t, pixy.DesiredTracking, "", "", withCommander(commander))
 
 			position, err := d.parsePTZValues(t.Context(), testVideoDev)
-
-			if tc.wantCode == "" {
-				if err != nil {
-					t.Fatalf("parsePTZValues: %v", err)
-				}
-
-				if position != tc.want {
-					t.Errorf("position = %+v, want %+v", position, tc.want)
-				}
-
-				return
-			}
-
 			if err == nil {
-				t.Fatalf("parsePTZValues accepted %q as position %+v, want error %s", tc.output, position, tc.wantCode)
+				t.Fatalf("parsePTZValues accepted %q as position %+v, want an error", tc.output, position)
 			}
 
 			if position != (pixy.PTZValues{}) {
 				t.Errorf("a failed read returned position %+v, want none", position)
 			}
 
-			if code := errorfamily.Code(err); code != tc.wantCode {
-				t.Errorf("error code = %q, want %q (%v)", code, tc.wantCode, err)
+			if code := errorfamily.Code(err); code != "ptz.read_incomplete" {
+				t.Errorf("error code = %q, want ptz.read_incomplete (%v)", code, err)
 			}
 
 			if family := errorfamily.Classify(err); family != errorfamily.Transient {
@@ -334,15 +348,11 @@ func TestZoomCommand_RelativeBuildsOnTheCommandedPosition(t *testing.T) {
 		{"rel-500", "100"},
 	}
 
-	var got []string
-
-	for _, step := range steps {
-		got = append(got, runZoom(t, d, step.value))
-	}
-
+	got := make([]string, 0, len(steps))
 	want := make([]string, 0, len(steps))
 
 	for _, step := range steps {
+		got = append(got, runZoom(t, d, step.value))
 		want = append(want, "zoom set to "+step.want)
 	}
 

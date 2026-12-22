@@ -94,7 +94,7 @@ func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 	defer cancel()
 
 	// POST to PTZ endpoint with valid signals — should get patch-signals, not patch-elements.
-	resp := doSSE(t, ctx, server, http.MethodPost, "/ui/ptz/pan", strings.NewReader(`{"pan":50}`))
+	resp := doSSE(t, ctx, server, "/ui/ptz/pan", strings.NewReader(`{"pan":50}`))
 
 	defer resp.Body.Close()
 
@@ -592,7 +592,7 @@ func TestHandlePTZ_InvalidAxisReturns400(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	server := newTestWebServer(t, d)
 
-	resp := doSSE(t, t.Context(), server, http.MethodPost, "/ui/ptz/invalid", strings.NewReader(`{}`))
+	resp := doSSE(t, t.Context(), server, "/ui/ptz/invalid", strings.NewReader(`{}`))
 
 	defer func() { _ = resp.Body.Close() }()
 

@@ -81,7 +81,7 @@ func TestDatastarTest_SignalPatch(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	resp := doSSE(t, ctx, server, http.MethodPost, "/ui/ptz/pan", strings.NewReader(`{"pan":50}`))
+	resp := doSSE(t, ctx, server, "/ui/ptz/pan", strings.NewReader(`{"pan":50}`))
 
 	defer func() { _ = resp.Body.Close() }()
 

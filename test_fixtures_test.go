@@ -152,14 +152,14 @@ func doSSE(
 	t *testing.T,
 	ctx context.Context,
 	server *httptest.Server,
-	method, path string,
+	path string,
 	body io.Reader,
 ) *http.Response {
 	t.Helper()
 
-	req, err := http.NewRequestWithContext(ctx, method, server.URL+path, body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+path, body)
 	if err != nil {
-		t.Fatalf("new %s request: %v", method, err)
+		t.Fatalf("new POST request: %v", err)
 	}
 
 	if body != nil && body != http.NoBody {
@@ -168,7 +168,7 @@ func doSSE(
 
 	resp, err := server.Client().Do(req)
 	if err != nil {
-		t.Fatalf("%s %s: %v", method, path, err)
+		t.Fatalf("POST %s: %v", path, err)
 	}
 
 	return resp

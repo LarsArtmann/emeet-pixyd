@@ -69,10 +69,10 @@ func TestWebZoom_ClampsToTheHardwareRange(t *testing.T) {
 			d, moves := newZoomDaemon(t)
 			server := newTestWebServer(t, d)
 
-			response, body := postPTZSignals(t, server, "/ui/ptz/zoom", tc.posted)
+			status, body := postZoomBody(t, server, tc.posted)
 
-			if response.StatusCode != http.StatusOK {
-				t.Fatalf("POST zoom %s: status = %d, want 200; body: %s", tc.posted, response.StatusCode, body)
+			if status != http.StatusOK {
+				t.Fatalf("POST zoom %s: status = %d, want 200; body: %s", tc.posted, status, body)
 			}
 
 			if got, want := zoomWrites(*moves), []string{tc.want}; !slices.Equal(got, want) {
@@ -141,7 +141,7 @@ func TestWebZoom_AnswersTheCommandedZoomNotAMidTravelReading(t *testing.T) {
 	d, moves := newZoomDaemon(t, camera.option())
 	server := newTestWebServer(t, d)
 
-	_, body := postPTZSignals(t, server, "/ui/ptz/zoom", "140")
+	_, body := postZoomBody(t, server, "140")
 
 	if got, want := zoomWrites(*moves), []string{"140"}; !slices.Equal(got, want) {
 		t.Errorf("zoom writes = %q, want %q", got, want)
@@ -165,7 +165,7 @@ func TestSSEEndpoint_ZoomMovePatchesTheZoomSignal(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), datastarTestTimeout)
 	defer cancel()
 
-	resp := doSSE(t, ctx, server, http.MethodPost, "/ui/ptz/zoom", strings.NewReader(`{"zoom":125}`))
+	resp := doSSE(t, ctx, server, "/ui/ptz/zoom", strings.NewReader(`{"zoom":125}`))
 
 	defer func() { _ = resp.Body.Close() }()
 
