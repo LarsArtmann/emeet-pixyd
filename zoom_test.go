@@ -44,8 +44,11 @@ func (c v4l2OutputCommander) LookPath(string) (string, error) { return "", nil }
 type scriptedPTZ struct {
 	mu     sync.Mutex
 	script []pixy.PTZValues
-	err    error
-	reads  int
+	// failing is the number of leading reads that fail: a camera still
+	// waking up.
+	failing int
+	err     error
+	reads   int
 }
 
 // newScriptedPTZ scripts the positions a camera reports, one per read.
@@ -63,6 +66,10 @@ func (s *scriptedPTZ) read(context.Context, string) (pixy.PTZValues, error) {
 	defer s.mu.Unlock()
 
 	s.reads++
+
+	if s.reads <= s.failing {
+		return pixy.PTZValues{}, errPTZReadFailedForTest
+	}
 
 	if s.err != nil {
 		return pixy.PTZValues{}, s.err
@@ -436,6 +443,32 @@ func TestZoomCommand_AbsoluteMoveWorksWithoutAKnownPosition(t *testing.T) {
 
 	if _, known := d.ptzCache.Get(); known {
 		t.Error("pan and tilt are unknown, so the daemon must not claim a full position")
+	}
+}
+
+func TestZoomCommand_AbsoluteMoveReadsTheOtherAxesAfterTheMove(t *testing.T) {
+	t.Parallel()
+
+	// The camera answers no position before the move, as one still waking
+	// up does; afterwards it reports the other axes and the arriving zoom.
+	camera := &scriptedPTZ{
+		failing: 1,
+		script: []pixy.PTZValues{
+			{Pan: 30, Tilt: -10, Zoom: pixy.ZoomRange.Min},
+			{Pan: 30, Tilt: -10, Zoom: 130},
+			{Pan: 30, Tilt: -10, Zoom: 140},
+		},
+	}
+	d, moves := newZoomDaemon(t, camera.option())
+
+	runZoom(t, d, "130")
+
+	requireCachedPosition(t, d, pixy.PTZValues{Pan: 30, Tilt: -10, Zoom: 130})
+
+	runZoom(t, d, "rel+10")
+
+	if got, want := zoomWrites(*moves), []string{"130", "140"}; !slices.Equal(got, want) {
+		t.Errorf("zoom writes = %q, want %q: the step builds on the position read after the move", got, want)
 	}
 }
 
