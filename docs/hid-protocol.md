@@ -232,7 +232,7 @@ PTZ is controlled via V4L2 `v4l2-ctl`, not HID:
 | ------- | --------------- | ----------------- | ------------- |
 | Pan     | `pan_absolute`  | -540000 to 540000 | 1/3600 degree |
 | Tilt    | `tilt_absolute` | -324000 to 324000 | 1/3600 degree |
-| Zoom    | `zoom_absolute` | 100 to 150        | Multiplier    |
+| Zoom    | `zoom_absolute` | 100 to 150        | Percent       |
 
 **Conversion:** User-facing degrees × 3600 = V4L2 units (for pan/tilt only; zoom is not multiplied).
 
