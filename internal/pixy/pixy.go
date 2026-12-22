@@ -507,6 +507,12 @@ const (
 	ZoomDefault = 100
 )
 
+// HomePTZ is the position the center command moves to: pan and tilt at 0,
+// zoom at the wide end. Every axis is inside its range.
+func HomePTZ() PTZValues {
+	return PTZValues{Pan: 0, Tilt: 0, Zoom: ZoomDefault}
+}
+
 // Axis is a PTZ axis name: pan, tilt, or zoom.
 // The branded type prevents accidental substitution of arbitrary strings
 // into axis-keyed maps and functions.
