@@ -45,6 +45,14 @@ func postZoomBody(t *testing.T, server *httptest.Server, body string) (int, stri
 	return response.StatusCode, string(payload)
 }
 
+// postZoomSignal posts value as the zoom signal, the way the panel's slider
+// does, and answers the status and the response text.
+func postZoomSignal(t *testing.T, server *httptest.Server, value string) (int, string) {
+	t.Helper()
+
+	return postZoomBody(t, server, `{"zoom":`+value+`}`)
+}
+
 func TestWebZoom_ClampsToTheHardwareRange(t *testing.T) {
 	t.Parallel()
 
@@ -69,7 +77,7 @@ func TestWebZoom_ClampsToTheHardwareRange(t *testing.T) {
 			d, moves := newZoomDaemon(t)
 			server := newTestWebServer(t, d)
 
-			status, body := postZoomBody(t, server, tc.posted)
+			status, body := postZoomSignal(t, server, tc.posted)
 
 			if status != http.StatusOK {
 				t.Fatalf("POST zoom %s: status = %d, want 200; body: %s", tc.posted, status, body)
@@ -141,7 +149,7 @@ func TestWebZoom_AnswersTheCommandedZoomNotAMidTravelReading(t *testing.T) {
 	d, moves := newZoomDaemon(t, camera.option())
 	server := newTestWebServer(t, d)
 
-	_, body := postZoomBody(t, server, "140")
+	_, body := postZoomSignal(t, server, "140")
 
 	if got, want := zoomWrites(*moves), []string{"140"}; !slices.Equal(got, want) {
 		t.Errorf("zoom writes = %q, want %q", got, want)

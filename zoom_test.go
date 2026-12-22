@@ -215,13 +215,13 @@ func TestParsePTZValues_IncompleteOutputIsAnError(t *testing.T) {
 			wantDetail: "zoom",
 		},
 		{
-			name:     "empty output is an error",
-			output:   "",
+			name:       "empty output is an error",
+			output:     "",
 			wantDetail: "",
 		},
 		{
-			name:     "an unrelated control is not a position",
-			output:   "brightness: 128\n",
+			name:       "an unrelated control is not a position",
+			output:     "brightness: 128\n",
 			wantDetail: "",
 		},
 	}

@@ -52,8 +52,8 @@ func TestPTZAxisUnit(t *testing.T) {
 		t.Errorf("tilt unit = %q, want °", got)
 	}
 
-	if got := ptzAxes[pixy.AxisZoom].Unit; got != "x" {
-		t.Errorf("zoom unit = %q, want x", got)
+	if got := ptzAxes[pixy.AxisZoom].Unit; got != "%" {
+		t.Errorf("zoom unit = %q, want %% (the value is a wire percent, not a multiplier)", got)
 	}
 }
 
