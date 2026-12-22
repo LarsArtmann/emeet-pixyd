@@ -594,7 +594,7 @@ func registerPresetOperations(api huma.API, server *webServer) {
 				id:      "savePreset",
 				summary: "Save the current position as a preset",
 				description: "Stores the camera's current position under the name. An existing preset of that name is replaced. " +
-					"Answers 503 while the camera is offline, and with code `preset.position_unknown` when the camera did not " +
+					"Answers 503 while the camera is offline, and with code `ptz.position_unknown` when the camera did not " +
 					"report its position (nothing is stored then).",
 				tag:     tagPresets,
 				command: cmdPreset + " " + presetSave + " ",
