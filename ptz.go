@@ -396,8 +396,8 @@ func (d *Daemon) readbackPTZ(
 	deadline := time.Now().Add(ptzSettleTimeout)
 
 	var (
-		sample   pixy.PTZValues
-		sampled  bool
+		sample  pixy.PTZValues
+		sampled bool
 	)
 
 	for {
