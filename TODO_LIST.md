@@ -1,6 +1,8 @@
 # emeet-pixyd — TODO List
 
-**Updated:** 2026-12-21 (#363 landed — the web panel live-updates the document title, the degraded banner inside `#status-panel` and the relative `Last synced` line via a `data-timestamp` plus a client-side refresher; verified by Go web tests, 92 webui vitest tests and golangci-lint)
+**Updated:** 2026-12-22 (zoom hardening landed: the daemon keeps a position belief instead of guessing — failed position reads are errors, relative steps build on the last commanded position, the settle readback never shows a mid-travel value, reads and recalls are clamped, the zoom label is `%`, and `GET /api/ptz` answers `503` `ptz.position_unknown` instead of a made-up position; verified by the full `-race` suite, a 9-for-9 mutation check, the OpenAPI contract suite, 102 webui vitest tests and golangci-lint; new row #382 tracks the hardware verification of the settle timing)
+
+**Previous:** 2026-12-21 (#363 landed — the web panel live-updates the document title, the degraded banner inside `#status-panel` and the relative `Last synced` line via a `data-timestamp` plus a client-side refresher; verified by Go web tests, 92 webui vitest tests and golangci-lint)
 
 **Previous:** 2026-12-21 (#361 landed — camera re-assert pending/mismatch is now exposed additively in statusSnapshot, Status/Health JSON, webStatus, the web panel warning, Waybar JSON/tooltip/class and the OTel gauge; verified by API/OpenAPI/UI/Waybar/metric tests plus golangci-lint)
 
@@ -69,6 +71,7 @@
 | 200 | 🚫 BLOCKED | Execute the accessibility + real-device checklists; flip the two 🟡 FEATURES rows — needs a graphical session with Orca running against the daemon UI (this host is tty-only: no Orca, no at-spi), NVDA/VoiceOver machines for the other readers, and physical phone/iPad for the responsive matrix | MED | M | `docs/accessibility-audit.md`; FEATURES 🟡 rows; plan `2026-09-28_23-53` M18 |
 | 206 | 🚫 BLOCKED | Hardware-verify the Piko Dual (`328f:0101`, GitHub issue #26) — registered as PIXY-family on static evidence only (ADR `2026-12-04_piko-dual-pixy-family-classification.md`); on a real Piko Dual confirm: HID mode writes land (idle/tracking/privacy), V4L2 PTZ moves + limits (PIXY: pan ±150°, tilt ±90°, zoom 100–150), audio/gesture writes, battery + identity GETs answer; demote the PID if a surface contradicts the classification | HIGH | S | `internal/pixy/model.go`; reporter @eagleusb offered hardware time in GitHub issue #26 |
 | 368 | 🚫 BLOCKED | Hardware-verify the audio and gesture setters: a third-party helper reports that the daemon's config+commit frames "do not change hardware" on its camera and writes single reports taken from EMEET STUDIO 2.0.4 x64 instead — audio `09 05 00 03` payload `1/2/3`, gesture `09 04 02 00` payload `[2, enabled]`, gesture GET reads payload byte 9; unverified by us; both setters still ride `setDeviceState` although the V2 table knows both device categories; 2.0.4 is a newer specimen than the analyzed 2.0.3 / Beta.25 | HIGH | M | `device.go:106`, `device.go:115`, `device.go:16`; `internal/pixy/v2head.go:34-35`; `integration_hardware_test.go`; `guilhermeteodoro/omarchy-emeet-pixy` `bin/pixy` + README; related #166, #206 |
+| 382 | 🚫 BLOCKED | Hardware-verify the zoom position path of the 2026-12-22 zoom hardening (no PIXY was attached): sample `v4l2-ctl --get-ctrl=zoom_absolute` every 100 ms during a 100→150 move and confirm (a) the readback reports intermediate values while the motor travels (the settle loop's premise), (b) a full travel takes less than the 8 s `ptzSettleTimeout`, (c) a commanded value is echoed exactly (no rounding), (d) `zoom_absolute` 100–150 is a percentage, so the panel's `%` label is right; adjust `ptzSettleInterval`/`ptzSettleTimeout` or the label to what the camera answers | MED | S | `ptz.go` `readbackPTZ`, `ptzSettleTimeout`; `TestZoomReadback_*`; CHANGELOG Unreleased Fixed (zoom); related #166 |
 
 ### #166 bundle checklist (run in one wired session)
 
@@ -79,6 +82,7 @@
 - Decide panel honesty for the transient trap cover (lens covered while believed=tracking at tilt ≤ −85): re-assert fix hides the window, but a slow far-travel + fast click could still show Track with a black feed
 - Preset slot-count sweep + response-shape pin (mode-only GET vs full SET-echo) → #141
 - Live round-trip: `preset push` → `preset pull` → values match
+- Zoom settle timing → #382: sample `zoom_absolute` every 100 ms during a 100→150 move; confirm intermediate readings, the travel time against the 8 s `ptzSettleTimeout`, exact echo of the commanded value, and that 100–150 is a percentage (the panel's `%` label)
 - Optional (Lars's Q3): Windows usbmon capture of the official app to settle `MotorType`
 - Retake online screenshots → #129
 
