@@ -451,7 +451,10 @@ func registerPTZOperations(api huma.API, server *webServer) {
 	huma.Register[struct{}, ptzOutput](
 		api,
 		operation(
-			http.MethodGet, "/api/ptz", "getPTZ", "Read the camera position",
+			http.MethodGet,
+			"/api/ptz",
+			"getPTZ",
+			"Read the camera position",
 			"The current pan, tilt and zoom: the position the daemon commanded or last read back from the hardware, cached for a moment after a move. "+
 				"Answers 503 while the camera is offline, and with code `ptz.position_unknown` while it is online but has not reported a position.",
 			[]string{tagPTZ},
@@ -466,7 +469,7 @@ func registerPTZOperations(api huma.API, server *webServer) {
 		path:    "/api/center",
 		id:      "centerCamera",
 		summary: "Move every axis to its home position",
-		description: "Moves pan and tilt to 0 and zoom to the wide end, and answers with that commanded position; "+
+		description: "Moves pan and tilt to 0 and zoom to the wide end, and answers with that commanded position; " +
 			"getPTZ reports the camera's position once the move settles. Stops tracking first if it is active.",
 		tag:     tagPTZ,
 		command: cmdCenter,
@@ -601,13 +604,13 @@ func registerPresetOperations(api huma.API, server *webServer) {
 		},
 		{
 			command: commandSpec{
-				path:        "/api/preset/load/{name}",
-				id:          "loadPreset",
-				summary:     "Move the camera to a preset",
+				path:    "/api/preset/load/{name}",
+				id:      "loadPreset",
+				summary: "Move the camera to a preset",
 				description: "Moves every axis to the saved position and answers with that commanded position; " +
-				"getPTZ reports the camera's position once the move settles.",
-				tag:         tagPresets,
-				command:     cmdPreset + " " + presetLoad + " ",
+					"getPTZ reports the camera's position once the move settles.",
+				tag:     tagPresets,
+				command: cmdPreset + " " + presetLoad + " ",
 			},
 			moved: true,
 		},
@@ -1074,7 +1077,12 @@ func (s *webServer) readPTZ(ctx context.Context) (*ptzOutput, error) {
 
 	position, known := s.reportedPosition(ctx)
 	if !known {
-		return nil, newProblem(errorfamily.HTTPStatus(ErrPTZPositionUnknown), unknownPTZDetail, ErrPTZPositionUnknown, nil)
+		return nil, newProblem(
+			errorfamily.HTTPStatus(ErrPTZPositionUnknown),
+			unknownPTZDetail,
+			ErrPTZPositionUnknown,
+			nil,
+		)
 	}
 
 	return &ptzOutput{Body: position}, nil

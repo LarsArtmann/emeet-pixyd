@@ -417,7 +417,10 @@ func TestAPI_MoveReportsNoPositionWhileNoneIsKnown(t *testing.T) {
 	response.decode(t, &action)
 
 	if action.PTZ != nil {
-		t.Errorf("action.ptz = %+v, want none: pan and tilt were never read, so there is no full position to report", action.PTZ)
+		t.Errorf(
+			"action.ptz = %+v, want none: pan and tilt were never read, so there is no full position to report",
+			action.PTZ,
+		)
 	}
 
 	if got, want := action.Message, "zoom set to 130"; got != want {
@@ -437,12 +440,18 @@ func TestAPI_PresetSaveRefusesWhenThePositionIsUnknown(t *testing.T) {
 	response := callAPI(t, server, http.MethodPost, "/api/preset/save/desk", nil, "")
 	problem := requireProblem(t, response, http.StatusServiceUnavailable, "ptz.position_unknown", "transient")
 
-	assertContainsAll(t, problem.Detail, []string{`preset "desk" was not saved`, "could not be read", "move the camera first"})
+	assertContainsAll(
+		t,
+		problem.Detail,
+		[]string{`preset "desk" was not saved`, "could not be read", "move the camera first"},
+	)
 
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 
 	if _, saved := d.state.Presets["desk"]; saved {
-		t.Error("the preset was stored although the camera position is unknown: recalling it would move to a made-up position")
+		t.Error(
+			"the preset was stored although the camera position is unknown: recalling it would move to a made-up position",
+		)
 	}
 }
