@@ -79,6 +79,14 @@ var (
 	)
 	// ErrInvalidValue is returned when a PTZ value is out of range.
 	ErrInvalidValue error = errorfamily.NewRejection("ptz.value_invalid", "invalid value")
+	// ErrPTZPositionUnknown is returned when a command needs the camera's
+	// current position (a relative move, a preset save) and neither the
+	// cached position nor a hardware read can supply it. Transient: the read
+	// usually succeeds on a retry.
+	ErrPTZPositionUnknown error = errorfamily.NewTransient(
+		"ptz.position_unknown",
+		"camera position could not be read",
+	)
 	// errDeviceNotFound is returned when the video device path is empty.
 	errDeviceNotFound error = errorfamily.NewInfrastructure("device.not_found", "device not found")
 	// errPresetNotFound is returned when a preset command names a preset that

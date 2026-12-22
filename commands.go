@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	errorfamily "github.com/larsartmann/go-error-family"
 )
 
 const (
@@ -339,10 +340,14 @@ func (d *Daemon) handleCenterCommand(ctx context.Context) CommandResult {
 		return errResult(cmdCenter, err)
 	}
 
-	d.ptzCache.Set(
-		pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault},
-		ptzCacheTTL,
-	)
+	d.ptzCache.Set(pixy.HomePTZ(), ptzCacheTTL)
+
+	// The home position is the command; the hardware reading replaces it
+	// once the axes arrived (hardware may round differently).
+	if videoDev := d.videoDevice(); videoDev != "" {
+		d.schedulePTZReadback(ctx, videoDev, ptzAxisOrder...)
+	}
+
 	d.broadcastStateChanged()
 
 	return okResult(respCentered)
@@ -501,7 +506,16 @@ func (d *Daemon) handlePresetSave(ctx context.Context, name string) CommandResul
 		return errResult(cmdPreset+" "+presetSave+" "+name, errDeviceNotFound)
 	}
 
-	values := d.deps.parsePTZ(ctx, videoDev)
+	// The preset is the position the camera is at now. The cached position
+	// wins while it is fresh: right after a move it is the commanded target,
+	// and a hardware read taken while the motor still travels would save an
+	// intermediate position. Without any known position the save is refused:
+	// a preset must never hold a guessed one.
+	values, known := d.currentPTZ(ctx, videoDev)
+	if !known {
+		return errResult(cmdPreset+" "+presetSave+" "+name, presetPositionUnknown(name))
+	}
+
 	clamped := values.Clamp()
 
 	d.mu.Lock()
@@ -546,6 +560,11 @@ func (d *Daemon) handlePresetLoad(ctx context.Context, name string) CommandResul
 		return errResult("preset "+presetLoad+" "+name, errPresetNotFound)
 	}
 
+	// A preset from an older or hand-edited state file may carry a value
+	// outside the hardware range. Clamp it so the recall reaches the camera
+	// instead of failing on one axis after the others already moved.
+	values = values.Clamp()
+
 	if videoDev == "" {
 		return errResult("preset "+presetLoad+" "+name, errDeviceNotFound)
 	}
@@ -565,10 +584,21 @@ func (d *Daemon) handlePresetLoad(ctx context.Context, name string) CommandResul
 	}
 
 	d.ptzCache.Set(values.Clamp(), ptzCacheTTL)
-	d.schedulePTZReadback(ctx, videoDev)
+	d.schedulePTZReadback(ctx, videoDev, ptzAxisOrder...)
 	d.broadcastStateChanged()
 
 	return okResult(fmt.Sprintf("preset %q loaded: pan=%d tilt=%d zoom=%d", name, values.Pan, values.Tilt, values.Zoom))
+}
+
+// presetPositionUnknown explains a refused preset save and how to proceed.
+func presetPositionUnknown(name string) error {
+	return errorfamily.WrapTransientf(
+		ErrPTZPositionUnknown,
+		"preset.position_unknown",
+		"preset %q was not saved because the camera position could not be read; "+
+			"try again, or move the camera first",
+		name,
+	)
 }
 
 func (d *Daemon) handlePresetDelete(name string) CommandResult {

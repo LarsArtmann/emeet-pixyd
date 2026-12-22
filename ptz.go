@@ -106,7 +106,11 @@ func v4l2GetCtrlList() string {
 	return strings.Join(ctrls, ",")
 }
 
-func (d *Daemon) parsePTZValues(ctx context.Context, dev string) pixy.PTZValues {
+// parsePTZValues reads the camera position over v4l2-ctl. A nil error
+// guarantees every axis is inside its hardware range, so a position that
+// leaves this function is one the camera accepts; a failed or incomplete
+// read returns an error and no position.
+func (d *Daemon) parsePTZValues(ctx context.Context, dev string) (pixy.PTZValues, error) {
 	ctx, cancel := context.WithTimeout(ctx, v4l2CommandTimeout)
 	defer cancel()
 
@@ -115,12 +119,17 @@ func (d *Daemon) parsePTZValues(ctx context.Context, dev string) pixy.PTZValues 
 		"--get-ctrl="+v4l2GetCtrlList(),
 	)
 	if err != nil {
-		slog.Warn("parsePTZValues: v4l2-ctl read failed", "device", dev, "error", err)
-
-		return pixy.PTZValues{}
+		return pixy.PTZValues{}, errorfamily.Wrapf(
+			err,
+			errorfamily.Classify(err),
+			"ptz.read_failed",
+			"reading the camera position from %s",
+			dev,
+		)
 	}
 
-	var ptz pixy.PTZValues
+	ptz := pixy.PTZValues{}
+	found := make(map[pixy.Axis]bool, len(ptzAxes))
 
 	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 		key, rawVal, ok := strings.Cut(line, ":")
@@ -133,16 +142,34 @@ func (d *Daemon) parsePTZValues(ctx context.Context, dev string) pixy.PTZValues 
 			continue
 		}
 
-		axis, found := v4l2CtrlToAxis[strings.TrimSpace(key)]
-		if !found {
+		axis, known := v4l2CtrlToAxis[strings.TrimSpace(key)]
+		if !known {
 			continue
 		}
 
 		info := ptzAxes[axis]
-		ptz = ptz.Set(axis, v/info.Multiplier)
+		ptz = ptz.Set(axis, info.Range.Clamp(v/info.Multiplier))
+		found[axis] = true
 	}
 
-	return ptz
+	var missing []string
+
+	for _, axis := range ptzAxisOrder {
+		if !found[axis] {
+			missing = append(missing, string(axis))
+		}
+	}
+
+	if len(missing) > 0 {
+		return pixy.PTZValues{}, errorfamily.Newf(
+			errorfamily.Transient,
+			"ptz.read_incomplete",
+			"the camera did not report its %s position",
+			strings.Join(missing, ", "),
+		)
+	}
+
+	return ptz, nil
 }
 
 func (d *Daemon) handlePTZCommand(ctx context.Context, parts []string) CommandResult {
@@ -173,10 +200,18 @@ func (d *Daemon) handlePTZCommand(ctx context.Context, parts []string) CommandRe
 		return errResult(string(axis), errDeviceNotFound)
 	}
 
+	// Every move needs the current position: a relative one adds to it, an
+	// absolute one keeps the other two axes in the cache. A relative move
+	// refuses to guess when the position is unknown.
+	base, known := d.currentPTZ(ctx, videoDev)
+
 	if relative {
-		current := d.deps.parsePTZ(ctx, videoDev)
-		base, _ := current.Get(axis)
-		val = base + val
+		if !known {
+			return errResult(string(axis), relativePositionUnknown(axis, info.Range, parts[1]))
+		}
+
+		current, _ := base.Get(axis)
+		val = current + val
 	}
 
 	val = info.Range.Clamp(val)
@@ -203,53 +238,234 @@ func (d *Daemon) handlePTZCommand(ctx context.Context, parts []string) CommandRe
 		return errResult(string(axis), v4l2Err)
 	}
 
-	// Update cache with known value for immediate accurate readback
-	// (avoids stale hardware readback while motor is still moving)
-	if cached, valid := d.ptzCache.Get(); valid {
-		d.ptzCache.Set(cached.Set(axis, val), ptzCacheTTL)
+	// The cache carries the commanded position from here on: the panel shows
+	// the target at once instead of a reading taken while the motor travels,
+	// and a following relative move builds on it. Without a known base the
+	// other axes are unknown, so the cache stays invalid until the readback
+	// supplies a full position.
+	if known {
+		d.ptzCache.Set(base.Set(axis, val), ptzCacheTTL)
 	} else {
 		d.ptzCache.Invalidate()
 	}
 
-	// Schedule a delayed hardware readback to correct the cache with
-	// the actual motor position (hardware may round or clamp differently).
-	d.schedulePTZReadback(ctx, videoDev)
+	d.schedulePTZReadback(ctx, videoDev, axis)
 
 	d.broadcastStateChanged()
 
 	return okResult(fmt.Sprintf("%s set to %d", axis, val))
 }
 
-// ptzReadbackDelay is the time to wait after a PTZ set before reading
-// back the hardware value. Allows the motor to settle.
+// ptzReadbackDelay is the time before the first hardware readback after a
+// move; the motor needs it to get going.
 const ptzReadbackDelay = 500 * time.Millisecond
 
-func (d *Daemon) schedulePTZReadback(ctx context.Context, videoDev string) {
+const (
+	// ptzSettleInterval is the gap between readbacks while the hardware has
+	// not reached the commanded position yet.
+	ptzSettleInterval = 500 * time.Millisecond
+	// ptzSettleTimeout bounds that wait; past it the last reading is taken
+	// as the position.
+	ptzSettleTimeout = 8 * time.Second
+)
+
+// currentPTZ is the position a command builds on when it needs to know where
+// the camera is: a relative move, a preset save, or the other axes of an
+// absolute move. The cached position wins while it is fresh, because right
+// after a move it is the position the daemon commanded and a hardware read
+// taken while the motor still travels would be wrong. Otherwise the hardware
+// is read and cached. known is false when neither is available; callers must
+// then refuse rather than act on a guessed position.
+func (d *Daemon) currentPTZ(ctx context.Context, videoDev string) (pixy.PTZValues, bool) {
+	if cached, fresh := d.ptzCache.Get(); fresh {
+		return cached, true
+	}
+
+	read, err := d.deps.parsePTZ(ctx, videoDev)
+	if err != nil {
+		return pixy.PTZValues{}, false
+	}
+
+	read = read.Clamp()
+	d.ptzCache.Set(read, ptzCacheTTL)
+
+	return read, true
+}
+
+// displayedPTZ is the position the web panel and the API report: the cached
+// position while it is fresh, otherwise a hardware read. When the read
+// fails, the last position ever read stands in, because a stale position is
+// closer to the truth than a made-up one; a daemon that never read the
+// camera shows the home position. A failed read is never cached, so the next
+// render tries the hardware again.
+func (d *Daemon) displayedPTZ(ctx context.Context, videoDev string) pixy.PTZValues {
+	if cached, fresh := d.ptzCache.Get(); fresh {
+		return cached
+	}
+
+	read, err := d.deps.parsePTZ(ctx, videoDev)
+	if err != nil {
+		slog.Debug("camera position read failed", "device", videoDev, "error", err)
+
+		// The zero value is never a cached position (a zoom of 0 is outside
+		// the hardware range), so it means nothing was ever read.
+		if last, _ := d.ptzCache.Get(); last != (pixy.PTZValues{}) {
+			return last
+		}
+
+		return pixy.HomePTZ()
+	}
+
+	read = read.Clamp()
+	d.ptzCache.Set(read, ptzCacheTTL)
+
+	return read
+}
+
+// relativePositionUnknown explains a refused relative move: what was asked,
+// why it was refused, and how to proceed without a readable position.
+func relativePositionUnknown(axis pixy.Axis, limits pixy.Range, value string) error {
+	return errorfamily.WrapTransientf(
+		ErrPTZPositionUnknown,
+		"ptz.relative_position_unknown",
+		"cannot apply %s %s because the current %s position could not be read; "+
+			"use an absolute value from %d to %d",
+		axis,
+		value,
+		axis,
+		limits.Min,
+		limits.Max,
+	)
+}
+
+// schedulePTZReadback corrects the cached position with what the hardware
+// reports once the move is done (hardware may round or clamp differently
+// than the command). The commanded position stays cached while the motor
+// travels, so the panel never shows an intermediate reading; the hardware
+// reading replaces it as soon as the moved axes report the target or stop
+// changing. Only the axes in moved are compared: the others may be
+// travelling on their own (face tracking moves pan and tilt).
+//
+// A newer move supersedes the readback: each one carries the generation of
+// the move it belongs to and is dropped once that changes.
+func (d *Daemon) schedulePTZReadback(ctx context.Context, videoDev string, moved ...pixy.Axis) {
+	generation := d.ptzMoveGen.Add(1)
+	expected, commanded := d.ptzCache.Get()
+
+	if len(moved) == 0 {
+		moved = ptzAxisOrder
+	}
+
 	readbackCtx := context.WithoutCancel(ctx)
 
-	go func() {
-		timer := time.NewTimer(ptzReadbackDelay)
-		defer timer.Stop()
+	go d.readbackPTZ(readbackCtx, generation, videoDev, expected, commanded, moved)
+}
 
+// readbackPTZ samples the hardware until the move has settled and applies
+// the reading to the cache. It is the goroutine body of schedulePTZReadback;
+// ctx is already detached from the request that issued the move.
+func (d *Daemon) readbackPTZ(
+	ctx context.Context,
+	generation uint64,
+	videoDev string,
+	expected pixy.PTZValues,
+	commanded bool,
+	moved []pixy.Axis,
+) {
+	wait := time.NewTimer(ptzReadbackDelay)
+	defer wait.Stop()
+
+	deadline := time.Now().Add(ptzSettleTimeout)
+
+	var (
+		sample   pixy.PTZValues
+		sampled  bool
+	)
+
+	for {
 		select {
-		case <-readbackCtx.Done():
+		case <-ctx.Done():
 			return
-		case <-timer.C:
+		case <-wait.C:
 		}
 
-		actual := d.deps.parsePTZ(readbackCtx, videoDev)
-		clamped := actual.Clamp()
-		d.ptzCache.Set(clamped, ptzCacheTTL)
-
-		// Re-arm the privacy-trap window on arrival: the readback reflects
-		// where the head actually landed, so slow travels from far positions
-		// keep the race protection alive until the firmware settles.
-		if tilt, _ := clamped.Get(pixy.AxisTilt); tilt <= privacyTrapTilt {
-			d.armPrivacyTrap()
+		if d.ptzMoveGen.Load() != generation {
+			return
 		}
 
-		d.broadcastStateChanged()
-	}()
+		read, err := d.deps.parsePTZ(ctx, videoDev)
+		if d.ptzMoveGen.Load() != generation {
+			return
+		}
+
+		if err != nil {
+			slog.Debug(
+				"PTZ readback failed; the commanded position stays cached",
+				"device", videoDev,
+				"error", err,
+			)
+
+			return
+		}
+
+		read = read.Clamp()
+
+		atTarget := commanded && movedAxesEqual(read, expected, moved)
+		stopped := sampled && movedAxesEqual(read, sample, moved)
+
+		// The first reading ends the readback when nothing was commanded to
+		// compare it with; otherwise the target or a stop ends it.
+		if atTarget || stopped || (!sampled && !commanded) {
+			d.applyPTZReadback(read)
+
+			return
+		}
+
+		sample, sampled = read, true
+
+		if time.Now().After(deadline) {
+			d.applyPTZReadback(sample)
+
+			return
+		}
+
+		// Still travelling: the commanded position remains what the panel
+		// shows, so keep it fresh for the next sample.
+		if commanded {
+			d.ptzCache.Set(expected, ptzCacheTTL)
+		}
+
+		wait.Reset(ptzSettleInterval)
+	}
+}
+
+// movedAxesEqual reports whether a and b agree on every axis in moved.
+func movedAxesEqual(a, b pixy.PTZValues, moved []pixy.Axis) bool {
+	for _, axis := range moved {
+		av, _ := a.Get(axis)
+		bv, _ := b.Get(axis)
+
+		if av != bv {
+			return false
+		}
+	}
+
+	return true
+}
+
+// applyPTZReadback makes a settled hardware reading the cached position and
+// tells the clients.
+func (d *Daemon) applyPTZReadback(actual pixy.PTZValues) {
+	d.ptzCache.Set(actual, ptzCacheTTL)
+
+	// Re-arm the privacy-trap window on arrival: the readback reflects
+	// where the head actually landed, so slow travels from far positions
+	// keep the race protection alive until the firmware settles.
+	if tilt, _ := actual.Get(pixy.AxisTilt); tilt <= privacyTrapTilt {
+		d.armPrivacyTrap()
+	}
+
+	d.broadcastStateChanged()
 }
 
 // parsePTZValue parses a PTZ value string.

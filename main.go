@@ -87,6 +87,12 @@ type Daemon struct {
 
 	ptzCache ptzCache
 
+	// ptzMoveGen numbers the position commands (axis moves, center, preset
+	// recall). A scheduled readback carries the number of the move it
+	// belongs to and is dropped once a newer move superseded it, so a slow
+	// reading can never overwrite the position of a later command.
+	ptzMoveGen atomic.Uint64
+
 	// updates holds the update checker's observation (a newer upstream
 	// release or none), guarded by its own lock — see update.go.
 	updates updateState

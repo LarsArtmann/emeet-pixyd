@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -170,22 +171,7 @@ func (s *webServer) getWebStatusWithPTZ(ctx context.Context) webStatus {
 		return status
 	}
 
-	dev := status.Device
-
-	if values, valid := s.daemon.ptzCache.Get(); valid {
-		status.Pan = values.Pan
-		status.Tilt = values.Tilt
-		status.Zoom = values.Zoom
-
-		return status
-	}
-
-	ptz := s.daemon.deps.parsePTZ(ctx, dev)
-	s.daemon.ptzCache.Set(ptz, ptzCacheTTL)
-
-	status.Pan = ptz.Pan
-	status.Tilt = ptz.Tilt
-	status.Zoom = ptz.Zoom
+	status.PTZValues = s.daemon.displayedPTZ(ctx, status.Device)
 
 	return status
 }
@@ -398,14 +384,10 @@ func (s *webServer) handlePTZ(responseWriter http.ResponseWriter, request *http.
 		return
 	}
 
-	var signals pixy.PTZValues
-	if err := datastar.ReadSignals(request, &signals); err != nil {
-		http.Error(responseWriter, "invalid signals", http.StatusBadRequest)
-
+	val, ok := readAxisSignal(responseWriter, request, axis)
+	if !ok {
 		return
 	}
-
-	val, _ := signals.Get(axis)
 
 	info := ptzAxes[axis]
 	intVal := info.Range.Clamp(val)
@@ -426,6 +408,41 @@ func (s *webServer) handlePTZ(responseWriter http.ResponseWriter, request *http.
 	if err := sse.MarshalAndPatchSignals(status.PTZValues); err != nil {
 		slog.Debug("PTZ signal patch failed", "err", err)
 	}
+}
+
+// readAxisSignal reads the DataStar signals a slider posted and returns the
+// value addressed to axis. The signal must be present and an integer: a
+// missing, null or fractional value answers 400 and never reaches the
+// camera, because a defaulted 0 would be a real move (zoom 0 clamps to the
+// wide end).
+func readAxisSignal(
+	responseWriter http.ResponseWriter,
+	request *http.Request,
+	axis pixy.Axis,
+) (int, bool) {
+	var signals map[string]json.RawMessage
+
+	if err := datastar.ReadSignals(request, &signals); err != nil {
+		http.Error(responseWriter, "invalid signals", http.StatusBadRequest)
+
+		return 0, false
+	}
+
+	raw, present := signals[string(axis)]
+	if !present {
+		http.Error(responseWriter, "missing "+string(axis)+" signal", http.StatusBadRequest)
+
+		return 0, false
+	}
+
+	val, err := strconv.Atoi(string(raw))
+	if err != nil {
+		http.Error(responseWriter, "invalid "+string(axis)+" signal", http.StatusBadRequest)
+
+		return 0, false
+	}
+
+	return val, true
 }
 
 // presetAction builds a handler for the preset commands that address a
