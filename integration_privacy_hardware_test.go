@@ -67,9 +67,9 @@ func logHardwareSnapshot(t *testing.T, d *Daemon, dev HIDDevice, step string) {
 		t.Logf("[%-34s] v2 device-mode 09 02 01 00: %d bytes: %x", step, len(resp), resp)
 	}
 
-	values := d.deps.parsePTZ(t.Context(), d.videoDevice())
+	values, readErr := d.deps.parsePTZ(t.Context(), d.videoDevice())
 	tilt, _ := values.Get(pixy.AxisTilt)
-	t.Logf("[%-34s] v4l2 readback: tilt=%d (believed=%s)", step, tilt, readCameraState(d))
+	t.Logf("[%-34s] v4l2 readback: tilt=%d read=%v (believed=%s)", step, tilt, readErr, readCameraState(d))
 }
 
 func runDaemonCommand(t *testing.T, d *Daemon, cmd string) {
@@ -198,9 +198,9 @@ func lumaProbeWithTilt(t *testing.T, d *Daemon, videoDev string) func(string) fl
 
 		luma, ok := captureLuma(t, videoDev, step)
 		if ok {
-			values := d.deps.parsePTZ(t.Context(), videoDev)
+			values, readErr := d.deps.parsePTZ(t.Context(), videoDev)
 			tilt, _ := values.Get(pixy.AxisTilt)
-			t.Logf("[%-34s] frame: mean luma=%.1f tilt=%d believed=%s", step, luma, tilt, readCameraState(d))
+			t.Logf("[%-34s] frame: mean luma=%.1f tilt=%d read=%v believed=%s", step, luma, tilt, readErr, readCameraState(d))
 		}
 
 		return luma

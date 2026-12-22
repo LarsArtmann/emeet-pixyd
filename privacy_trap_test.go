@@ -334,8 +334,8 @@ func TestSchedulePTZReadback_RearmsTrapOnArrival(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withNoopParsePTZ())
 
-	d.deps.parsePTZ = func(_ context.Context, _ string) pixy.PTZValues {
-		return pixy.PTZValues{Pan: 0, Tilt: -88, Zoom: pixy.ZoomDefault}
+	d.deps.parsePTZ = func(_ context.Context, _ string) (pixy.PTZValues, error) {
+		return pixy.PTZValues{Pan: 0, Tilt: -88, Zoom: pixy.ZoomDefault}, nil
 	}
 
 	d.schedulePTZReadback(context.Background(), testVideoDev)

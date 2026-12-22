@@ -59,7 +59,10 @@ func TestIntegration_PTZRoundTrip(t *testing.T) {
 	time.Sleep(700 * time.Millisecond)
 
 	// Read back actual position
-	values := d.deps.parsePTZ(t.Context(), videoDev)
+	values, err := d.deps.parsePTZ(t.Context(), videoDev)
+	if err != nil {
+		t.Fatalf("position readback failed: %v", err)
+	}
 
 	if v, _ := values.Get(pixy.AxisPan); v != 30 {
 		t.Errorf("pan readback = %d, want 30", v)

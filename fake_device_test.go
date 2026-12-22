@@ -83,8 +83,8 @@ func withFakeDevices() testDaemonOption {
 		d.deps.ueventListener = noopUeventListener{}
 		d.deps.isCameraInUse = fakeUsage.IsCameraInUse
 		d.deps.commander = noopCommandRunner{}
-		d.deps.parsePTZ = func(context.Context, string) pixy.PTZValues {
-			return pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}
+		d.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {
+			return pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}, nil
 		}
 		d.deps.setTracking = func(_ context.Context, state pixy.CameraState) error {
 			d.mu.Lock()
@@ -115,8 +115,8 @@ func withFakeDevices() testDaemonOption {
 // withFakeParsePTZ sets a deterministic PTZ readback value for the fake harness.
 func withFakeParsePTZ(pan, tilt, zoom int) testDaemonOption {
 	return func(d *Daemon) {
-		d.deps.parsePTZ = func(context.Context, string) pixy.PTZValues {
-			return pixy.PTZValues{Pan: pan, Tilt: tilt, Zoom: zoom}
+		d.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {
+			return pixy.PTZValues{Pan: pan, Tilt: tilt, Zoom: zoom}, nil
 		}
 	}
 }

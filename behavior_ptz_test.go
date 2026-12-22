@@ -137,8 +137,8 @@ func TestBehavior_PTZAbsoluteNegativeTilt(t *testing.T) {
 	t.Parallel()
 
 	d, v4l2Calls := newPTZCaptureDaemon(t, func(d *Daemon) {
-		d.deps.parsePTZ = func(_ context.Context, _ string) pixy.PTZValues {
-			return pixy.PTZValues{Tilt: 10} // non-zero baseline
+		d.deps.parsePTZ = func(_ context.Context, _ string) (pixy.PTZValues, error) {
+			return pixy.PTZValues{Tilt: 10}, nil // non-zero baseline
 		}
 	})
 
@@ -154,8 +154,8 @@ func TestBehavior_PTZRelativeMath(t *testing.T) {
 	t.Parallel()
 
 	d, v4l2Calls := newPTZCaptureDaemon(t, func(d *Daemon) {
-		d.deps.parsePTZ = func(_ context.Context, _ string) pixy.PTZValues {
-			return pixy.PTZValues{Pan: 50}
+		d.deps.parsePTZ = func(_ context.Context, _ string) (pixy.PTZValues, error) {
+			return pixy.PTZValues{Pan: 50}, nil
 		}
 	})
 

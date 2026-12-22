@@ -67,8 +67,21 @@ func noopSetGesture(_ context.Context, _ bool) error { return nil }
 
 func noopCenterCamera(_ context.Context) error { return nil }
 
-func noopParsePTZ(_ context.Context, _ string) pixy.PTZValues {
-	return pixy.PTZValues{}
+// noopParsePTZ reports the home position: the position every fake harness
+// starts from.
+func noopParsePTZ(_ context.Context, _ string) (pixy.PTZValues, error) {
+	return pixy.HomePTZ(), nil
+}
+
+// errPTZReadFailedForTest is what a failing position read returns: the model
+// of a camera that cannot be read.
+var errPTZReadFailedForTest = errorfamily.NewTransient(
+	"ptz.read_failed",
+	"test: camera position unreadable",
+)
+
+func failingParsePTZ(context.Context, string) (pixy.PTZValues, error) {
+	return pixy.PTZValues{}, errPTZReadFailedForTest
 }
 
 func withNoopV4L2() testDaemonOption {
@@ -81,10 +94,25 @@ func withCommander(runner CommandRunner) testDaemonOption {
 	return func(d *Daemon) { d.deps.commander = runner }
 }
 
-// withNoopParsePTZ wires a deterministic parsePTZ stub so relative-mode PTZ
-// commands (e.g. "tilt -30") don't read real /dev/video0 hardware state.
+// withNoopParsePTZ wires a deterministic parsePTZ stub (the home position) so
+// relative-mode PTZ commands (e.g. "tilt -30") don't read real /dev/video0
+// hardware state.
 func withNoopParsePTZ() testDaemonOption {
 	return func(d *Daemon) { d.deps.parsePTZ = noopParsePTZ }
+}
+
+// withParsePTZ wires a position read that always reports position.
+func withParsePTZ(position pixy.PTZValues) testDaemonOption {
+	return func(d *Daemon) {
+		d.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {
+			return position, nil
+		}
+	}
+}
+
+// withFailingParsePTZ wires a position read that always fails.
+func withFailingParsePTZ() testDaemonOption {
+	return func(d *Daemon) { d.deps.parsePTZ = failingParsePTZ }
 }
 
 func withNoopTracking() testDaemonOption {

@@ -854,8 +854,8 @@ func withPixySimulator(opts ...simulatorOption) (*pixySimulator, testDaemonOptio
 		d.deps.ueventListener = noopUeventListener{}
 		d.deps.isCameraInUse = func(string) bool { return false }
 		d.deps.commander = noopCommandRunner{}
-		d.deps.parsePTZ = func(context.Context, string) pixy.PTZValues {
-			return pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}
+		d.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {
+			return pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}, nil
 		}
 		d.deps.centerCamera = func(context.Context) error { return nil }
 		d.deps.v4l2Set = func(context.Context, string, string, string) error { return nil }

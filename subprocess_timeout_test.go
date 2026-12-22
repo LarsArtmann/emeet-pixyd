@@ -78,10 +78,16 @@ func TestParsePTZValues_HungCommanderIsBounded(t *testing.T) {
 
 	start := time.Now()
 
-	vals := d.parsePTZValues(ctx, "/dev/video0")
+	vals, err := d.parsePTZValues(ctx, "/dev/video0")
 
 	if vals != (pixy.PTZValues{}) {
 		t.Errorf("expected zero PTZValues on read failure, got %+v", vals)
+	}
+
+	if err == nil {
+		t.Error("expected an error on read failure, got nil")
+	} else if errorfamily.Classify(err) != errorfamily.Transient {
+		t.Errorf("read failure classifies as %v, want Transient", errorfamily.Classify(err))
 	}
 
 	if elapsed := time.Since(start); elapsed > time.Second {

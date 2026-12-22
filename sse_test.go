@@ -278,10 +278,10 @@ func TestSSEEndpoint_ChangeBetweenSnapshotAndLoopIsDelivered(t *testing.T) {
 			// getWebStatusWithPTZ reads the daemon state first and asks for
 			// the PTZ position only afterwards, so the change above lands
 			// between that state snapshot and the handler's wait loop.
-			daemon.deps.parsePTZ = func(context.Context, string) pixy.PTZValues {
+			daemon.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {
 				changeState()
 
-				return pixy.PTZValues{Zoom: pixy.ZoomDefault}
+				return pixy.PTZValues{Zoom: pixy.ZoomDefault}, nil
 			}
 		},
 	)

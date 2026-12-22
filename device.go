@@ -139,20 +139,21 @@ func (d *Daemon) centerCamera(
 		return errorfamily.WrapInfrastructuref(pixy.ErrPIXYNotConnected, "camera.center_nodevice", "centerCamera")
 	}
 
-	controls := map[string]string{
-		ptzAxes[pixy.AxisPan].V4L2Ctrl:  "0",
-		ptzAxes[pixy.AxisTilt].V4L2Ctrl: "0",
-		ptzAxes[pixy.AxisZoom].V4L2Ctrl: strconv.Itoa(pixy.ZoomDefault),
-	}
-	for ctrl, val := range controls {
-		err := d.deps.v4l2Set(ctx, videoDev, ctrl, val)
+	// Fixed order, so a failure names a deterministic axis.
+	home := pixy.HomePTZ()
+
+	for _, axis := range ptzAxisOrder {
+		info := ptzAxes[axis]
+		val, _ := home.Get(axis)
+
+		err := d.deps.v4l2Set(ctx, videoDev, info.V4L2Ctrl, strconv.Itoa(val*info.Multiplier))
 		if err != nil {
 			return errorfamily.Wrapf(
 				err,
 				errorfamily.Classify(err),
 				"camera.center_v4l2",
-				"centerCamera %s=%s",
-				ctrl,
+				"centerCamera %s=%d",
+				info.V4L2Ctrl,
 				val,
 			)
 		}
@@ -547,16 +548,19 @@ func (d *Daemon) getStatus(ctx context.Context) string {
 		)
 	}
 
-	ptz := d.deps.parsePTZ(ctx, s.Device)
+	// A position is reported only when the camera answered; "?" is honest
+	// where a guessed 0 would be a real (and for zoom invalid) value.
+	position := "pan=? tilt=? zoom=?"
+	if ptz, known := d.currentPTZ(ctx, s.Device); known {
+		position = fmt.Sprintf("pan=%d tilt=%d zoom=%d", ptz.Pan, ptz.Tilt, ptz.Zoom)
+	}
 
 	base := fmt.Sprintf(
-		"camera=%s audio=%s gesture=%v pan=%d tilt=%d zoom=%d in_call=%s auto=%s device=%s",
+		"camera=%s audio=%s gesture=%v %s in_call=%s auto=%s device=%s",
 		pixy.DisplayCameraState(s.Online, s.Camera),
 		s.Audio,
 		s.Gesture,
-		ptz.Pan,
-		ptz.Tilt,
-		ptz.Zoom,
+		position,
 		boolStr(s.InCall, "yes", "no"),
 		s.Auto,
 		s.Device,

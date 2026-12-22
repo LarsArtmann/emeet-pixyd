@@ -35,9 +35,13 @@ func TestParsePTZValues_InvalidDevice(t *testing.T) {
 
 	d := testDaemonNoDevice(t)
 
-	ptz := d.parsePTZValues(context.Background(), "/dev/nonexistent")
+	ptz, err := d.parsePTZValues(context.Background(), "/dev/nonexistent")
+	if err == nil {
+		t.Errorf("expected an error for a nonexistent device, got position %+v", ptz)
+	}
+
 	if ptz.Pan != 0 || ptz.Tilt != 0 || ptz.Zoom != 0 {
-		t.Errorf("expected zero values for nonexistent device, got pan=%d tilt=%d zoom=%d",
+		t.Errorf("expected no position for nonexistent device, got pan=%d tilt=%d zoom=%d",
 			ptz.Pan, ptz.Tilt, ptz.Zoom)
 	}
 }
