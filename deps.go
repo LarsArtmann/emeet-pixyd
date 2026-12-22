@@ -25,5 +25,8 @@ type Dependencies struct {
 	setGesture     func(ctx context.Context, enabled bool) error
 	centerCamera   func(ctx context.Context) error
 	v4l2Set        func(ctx context.Context, dev, ctrl, val string) error
-	parsePTZ       func(ctx context.Context, dev string) pixy.PTZValues
+	// parsePTZ reads the camera position. A nil error guarantees every axis
+	// is inside its hardware range; an error means the position is unknown
+	// and callers must not act on the zero value.
+	parsePTZ func(ctx context.Context, dev string) (pixy.PTZValues, error)
 }
