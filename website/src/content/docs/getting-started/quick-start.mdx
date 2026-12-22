@@ -23,13 +23,10 @@ emeet-pixyd status
 Output:
 
 ```
-Camera:  tracking
-Audio:   nc
-Gesture: off
-PTZ:     pan=0 tilt=0 zoom=100
-In call: false
-Auto:    full
+camera=tracking audio=nc gesture=false pan=0 tilt=0 zoom=100 in_call=no auto=full device=/dev/video0
 ```
+
+One line, with a `battery=` value appended when the camera reports one. The position reads `pan=? tilt=? zoom=?` while the camera's position cannot be read, never a guessed value.
 
 If the camera shows `offline`, check your USB connection and udev rules:
 
