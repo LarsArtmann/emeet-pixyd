@@ -281,7 +281,7 @@ templ statusPanel(s webStatus) {
 							<div class="ptz-controls">
 								@ptzSlider("Pan", "pan", pixy.PanRange.Min, pixy.PanRange.Max, s.Pan, "°")
 								@ptzSlider("Tilt", "tilt", pixy.TiltRange.Min, pixy.TiltRange.Max, s.Tilt, "°")
-								@ptzSlider("Zoom", "zoom", pixy.ZoomRange.Min, pixy.ZoomRange.Max, s.Zoom, "x")
+								@ptzSlider("Zoom", "zoom", pixy.ZoomRange.Min, pixy.ZoomRange.Max, s.Zoom, "%")
 							</div>
 						</div>
 						<div class="spacer"></div>
@@ -509,7 +509,9 @@ templ presetChip(name string) {
 
 // ---------------------------------------------------------------------------
 // PTZ Slider — data-on:input sets signal as number, debounced @post to server.
-// Value display is reactive via data-text referencing the signal.
+// Value display is reactive via data-text referencing the signal. The unit
+// is what the wire value IS: degrees for pan and tilt, percent of the wide
+// end for zoom (100% = 1x), never a magnification claim.
 // ---------------------------------------------------------------------------
 templ ptzSlider(label, axis string, min, max, value int, unit string) {
 	<div class="slider-row" id={ "ptz-" + axis }>
@@ -521,6 +523,9 @@ templ ptzSlider(label, axis string, min, max, value int, unit string) {
 			min={ fmt.Sprintf("%d", min) }
 			max={ fmt.Sprintf("%d", max) }
 			value={ fmt.Sprintf("%d", value) }
+			aria-label={ label }
+			aria-valuetext={ fmt.Sprintf("%d%s", value, unit) }
+			data-attr:aria-valuetext={ fmt.Sprintf("$%s + '%s'", axis, unit) }
 			data-bind={ axis }
 			data-on:input={ fmt.Sprintf("$%s = Number(evt.target.value)", axis) }
 			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/ui/ptz/%s')", axis) }
@@ -571,6 +576,7 @@ templ speedSlider(label, axis, signal, value string) {
 			max="100"
 			step="1"
 			value={ value }
+			aria-label={ label + " speed" }
 			data-bind={ signal }
 			data-on:input={ fmt.Sprintf("$%s = Number(evt.target.value)", signal) }
 			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/ui/speed/%s')", axis) }
