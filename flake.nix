@@ -93,9 +93,9 @@
               owner = "a-h";
               repo = "templ";
               rev = "v0.3.1100";
-              hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+              hash = "sha256-QViQAMtCqaXS4GodlSCW/nE4Sox+EF49sbb7h9RBIS0=";
             };
-            vendorHash = "sha256-9hSbqAGLEr5K+uyP+Qe3V7mc0UVZe05JZ0OSahVBH0M=";
+            vendorHash = "sha256-MMAoHofeZzGNFsjxY4nrPRyaiKOk4fLYY+kIVmdAL3g=";
             subPackages = [ "cmd/templ" ];
             ldflags = [
               "-s"
