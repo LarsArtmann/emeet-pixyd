@@ -151,7 +151,7 @@ func (s *webServer) getWebStatus(ctx context.Context) webStatus {
 	}
 
 	if status.Online {
-		status.PTZValues = pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}
+		status.PTZValues = pixy.HomePTZ()
 	}
 
 	// Battery reads take d.mu themselves (v2Read guards), so they happen

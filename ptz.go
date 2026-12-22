@@ -186,10 +186,7 @@ func (d *Daemon) handlePTZCommand(ctx context.Context, parts []string) CommandRe
 
 	val, relative, parseErr := parsePTZValue(parts[1])
 	if parseErr != nil {
-		return errResult(
-			string(axis),
-			errorfamily.Wrap(ErrInvalidValue, errorfamily.Classify(ErrInvalidValue), "ptz.parse_error", "parse error"),
-		)
+		return errResult(string(axis), invalidPTZValue(axis, info.Range, parts[1]))
 	}
 
 	d.mu.RLock()
@@ -254,6 +251,20 @@ func (d *Daemon) handlePTZCommand(ctx context.Context, parts []string) CommandRe
 	d.broadcastStateChanged()
 
 	return okResult(fmt.Sprintf("%s set to %d", axis, val))
+}
+
+// invalidPTZValue explains a value that is neither a number nor a relative
+// step, and names the accepted forms.
+func invalidPTZValue(axis pixy.Axis, limits pixy.Range, value string) error {
+	return errorfamily.WrapRejectionf(
+		ErrInvalidValue,
+		"ptz.parse_error",
+		"cannot read %q as a %s value; use %d to %d, or rel+N / rel-N for a step from the current position",
+		value,
+		axis,
+		limits.Min,
+		limits.Max,
+	)
 }
 
 // ptzReadbackDelay is the time before the first hardware readback after a
