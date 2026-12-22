@@ -3,7 +3,7 @@ title: PTZ Control
 description: Pan, tilt, zoom, relative positioning, and hardware limits
 ---
 
-The EMEET PIXY supports pan, tilt, and zoom via V4L2 controls. The daemon provides a user-friendly interface in degrees and zoom factors.
+The EMEET PIXY supports pan, tilt, and zoom via V4L2 controls. The daemon provides a user-friendly interface in degrees for the head and in the camera's own zoom steps.
 
 ## Hardware Limits
 
@@ -13,9 +13,9 @@ These ranges were verified empirically against the PIXY hardware via `v4l2-ctl -
 | ---- | ---- | --- | ------- |
 | Pan  | -150 | 150 | degrees |
 | Tilt | -90  | 90  | degrees |
-| Zoom | 100  | 150 | times   |
+| Zoom | 100  | 150 | percent |
 
-All values are automatically clamped to these ranges.
+All values are automatically clamped to these ranges. The zoom value is the camera's `zoom_absolute` control, passed through unchanged: 100 is the wide end, 150 the narrowest field of view. The daemon labels it `%` because that is what the wire value is; it never converts it into a magnification factor, which the vendor does not document.
 
 :::caution[Verified on the original PIXY]
 These ranges were measured on the original PIXY. The Piko Dual is classified as the same family but is not hardware-verified yet, so its limits may differ.
@@ -31,9 +31,11 @@ emeet-pixyd pan -90      # Full left
 emeet-pixyd pan 90       # Full right
 emeet-pixyd tilt 45      # Halfway up
 emeet-pixyd tilt -30     # Slightly down
-emeet-pixyd zoom 100     # No zoom
-emeet-pixyd zoom 150     # Max zoom
+emeet-pixyd zoom 100     # Wide end (no zoom)
+emeet-pixyd zoom 150     # Maximum zoom
 ```
+
+An absolute move works even when the camera's position cannot be read, because it does not depend on where the camera is now.
 
 ## Relative Positioning
 
@@ -44,11 +46,17 @@ emeet-pixyd pan rel+10   # Pan 10 degrees right
 emeet-pixyd pan rel-10   # Pan 10 degrees left
 emeet-pixyd tilt rel+5   # Tilt 5 degrees up
 emeet-pixyd tilt rel-5   # Tilt 5 degrees down
-emeet-pixyd zoom rel+5   # Zoom in 5
-emeet-pixyd zoom rel-5   # Zoom out 5
+emeet-pixyd zoom rel+5   # Zoom in 5 steps
+emeet-pixyd zoom rel-5   # Zoom out 5 steps
 ```
 
-Relative commands read the current position from the hardware, compute the new value, and clamp to valid range.
+A relative step builds on the position the daemon last commanded or read back, so steps that arrive faster than the motor travels still add up: `zoom 120` followed by `rel+10` lands on 130 even while the camera still reports its old position. The result is clamped to the hardware range.
+
+When the daemon has no position yet, it reads the camera first. When the camera cannot be read, the step is refused with the error `ptz.relative_position_unknown` instead of guessing, and names the absolute values that work anyway:
+
+```text
+error: zoom rel+5: [transient:ptz.relative_position_unknown] cannot apply zoom rel+5 because the current zoom position could not be read; use an absolute value from 100 to 150
+```
 
 ## Web UI Sliders
 
@@ -70,6 +78,8 @@ The web UI provides three sliders with live updates:
 | `-`         | Zoom out      |
 | `C`         | Center camera |
 
+At either end of a range a step sends nothing, so holding a key at the limit does not command the camera to the position it already holds.
+
 ## V4L2 Details
 
 Internally, the daemon communicates with `v4l2-ctl`:
@@ -78,7 +88,15 @@ Internally, the daemon communicates with `v4l2-ctl`:
 - Zoom uses `zoom_absolute` directly (no unit conversion)
 - The daemon multiplies user-facing degrees by 3600 before sending
 
-After each PTZ set, a delayed (500ms) hardware readback corrects the cache with the actual motor position.
+## What the Displayed Position Means
+
+A motorised axis needs time to travel, so the daemon keeps a position belief instead of showing every reading:
+
+1. A move shows its target at once: the sliders, the CLI `status` line and the web panel jump to the value you asked for.
+2. The daemon then reads the camera back (first after 500 ms, then every 500 ms). The reading replaces the target as soon as the moved axes report it or stop changing, so a value from the middle of the travel never flashes through the UI. A move the camera never confirms gives up after 8 seconds and takes the camera's last reading.
+3. A newer move cancels the readback of the one before it.
+
+When the camera cannot be read at all, the commanded position stays, `emeet-pixyd status` prints `zoom=?`, and `GET /api/ptz` answers `503` with the code `ptz.position_unknown` rather than a made-up value. The web sliders show the home position as a placeholder in that case, because a slider needs a value inside its range.
 
 ## Motor Speed
 

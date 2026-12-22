@@ -64,9 +64,9 @@ Three sliders for pan, tilt, and zoom:
 | ---- | ------------ | ------- |
 | Pan  | -150 to +150 | degrees |
 | Tilt | -90 to +90   | degrees |
-| Zoom | 100 to 150   | times   |
+| Zoom | 100 to 150   | percent |
 
-Positive tilt = up. No sign inversion anywhere.
+Positive tilt = up. No sign inversion anywhere. A slider shows the position you commanded as soon as you release it and follows the camera once the move settles.
 
 ### Radar
 
@@ -87,7 +87,7 @@ The radar updates live as you drag sliders.
 | `-` / `_`  | Zoom out (step of 10)      |
 | `C`        | Center camera              |
 
-Shortcuts are ignored when typing in an input field.
+Shortcuts are ignored when typing in an input field. At either end of a range a step sends nothing.
 
 Press `?` to toggle the keyboard shortcut legend (bottom-left panel). `Escape` closes it.
 
