@@ -155,6 +155,9 @@
     var min = parseInt(slider.min, 10);
     var max = parseInt(slider.max, 10);
     next = Math.max(min, Math.min(max, next));
+    /* At the limit the step changes nothing: skip the post so the camera
+       is not commanded to the position it already holds. */
+    if (next === current) return;
     slider.value = String(next);
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   });
