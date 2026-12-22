@@ -1104,7 +1104,7 @@
     },
     "/api/preset/save/{name}": {
       "post": {
-        "description": "Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline, and with code `preset.position_unknown` when the camera did not report its position (nothing is stored then).",
+        "description": "Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline, and with code `ptz.position_unknown` when the camera did not report its position (nothing is stored then).",
         "operationId": "savePreset",
         "parameters": [
           {
