@@ -41,8 +41,7 @@ func TestZoomReadback_WaitsForTheMotorAndNeverShowsAnIntermediateZoom(t *testing
 		pixy.HomePTZ(),            // before the move
 		pixy.PTZValues{Zoom: 112}, // setting off
 		pixy.PTZValues{Zoom: 121},
-		pixy.PTZValues{Zoom: 130},
-		pixy.PTZValues{Zoom: 130}, // arrived, confirmed by a second reading
+		pixy.PTZValues{Zoom: 130}, // arrived: this reading is applied
 	)
 	d, _ := newZoomDaemon(t, camera.option())
 
@@ -62,7 +61,8 @@ func TestZoomReadback_WaitsForTheMotorAndNeverShowsAnIntermediateZoom(t *testing
 	}
 
 	if got, want := camera.calls(), len(camera.script); got != want {
-		t.Fatalf("the camera was read %d times, want %d: one per scripted position", got, want)
+		t.Fatalf("the camera was read %d times, want %d: one per scripted position, stopping at the one that reached the target",
+			got, want)
 	}
 
 	if !slices.Equal(shown, []int{130}) {
