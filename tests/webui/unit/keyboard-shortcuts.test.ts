@@ -301,6 +301,55 @@ describe("Keyboard shortcuts", () => {
     },
   );
 
+  it.each([
+    { key: "ArrowLeft", axis: "pan", start: "-150" },
+    { key: "ArrowRight", axis: "pan", start: "150" },
+    { key: "ArrowUp", axis: "tilt", start: "90" },
+    { key: "ArrowDown", axis: "tilt", start: "-90" },
+    { key: "+", axis: "zoom", start: "150" },
+    { key: "=", axis: "zoom", start: "150" },
+    { key: "-", axis: "zoom", start: "100" },
+    { key: "_", axis: "zoom", start: "100" },
+  ])(
+    "fires no input event when the user presses $key at the $axis limit, so the camera is not told to hold its position",
+    ({ key, axis, start }) => {
+      loadPage();
+      slider(axis).value = start;
+      const inputs = inputSpy(slider(axis));
+
+      const event = pressKey(key);
+
+      expect(inputs).not.toHaveBeenCalled();
+      expect(slider(axis).value).toBe(start);
+      expect(event.defaultPrevented).toBe(true);
+    },
+  );
+
+  it.each([
+    { key: "+", name: "zoom in", start: "100", steps: ["110", "120", "130", "140", "150"] },
+    { key: "-", name: "zoom out", start: "150", steps: ["140", "130", "120", "110", "100"] },
+  ])(
+    "passes through every step of a $name key repeat and posts nothing once the end is reached",
+    ({ key, start, steps }) => {
+      loadPage();
+      slider("zoom").value = start;
+      const inputs = inputSpy(slider("zoom"));
+      const last = steps[steps.length - 1];
+
+      for (const value of steps) {
+        pressKey(key);
+
+        expect(slider("zoom").value).toBe(value);
+      }
+      expect(inputs).toHaveBeenCalledTimes(steps.length);
+
+      pressKey(key);
+
+      expect(slider("zoom").value).toBe(last);
+      expect(inputs).toHaveBeenCalledTimes(steps.length);
+    },
+  );
+
   it.each(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "_"])(
     "prevents the default and throws nothing when the user presses $key with no sliders on the page",
     (key) => {
