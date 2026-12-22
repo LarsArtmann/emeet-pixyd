@@ -279,9 +279,9 @@ templ statusPanel(s webStatus) {
 						<div class="ptz-layout">
 							@ptzRadar(s.Pan, s.Tilt, s.Zoom)
 							<div class="ptz-controls">
-								@ptzSlider("Pan", "pan", pixy.PanRange.Min, pixy.PanRange.Max, s.Pan, "°")
-								@ptzSlider("Tilt", "tilt", pixy.TiltRange.Min, pixy.TiltRange.Max, s.Tilt, "°")
-								@ptzSlider("Zoom", "zoom", pixy.ZoomRange.Min, pixy.ZoomRange.Max, s.Zoom, "%")
+								@ptzSlider("Pan", "pan", pixy.PanRange.Min, pixy.PanRange.Max, s.Pan)
+								@ptzSlider("Tilt", "tilt", pixy.TiltRange.Min, pixy.TiltRange.Max, s.Tilt)
+								@ptzSlider("Zoom", "zoom", pixy.ZoomRange.Min, pixy.ZoomRange.Max, s.Zoom)
 							</div>
 						</div>
 						<div class="spacer"></div>
@@ -513,7 +513,7 @@ templ presetChip(name string) {
 // is what the wire value IS: degrees for pan and tilt, percent of the wide
 // end for zoom (100% = 1x), never a magnification claim.
 // ---------------------------------------------------------------------------
-templ ptzSlider(label, axis string, min, max, value int, unit string) {
+templ ptzSlider(label, axis string, min, max, value int) {
 	<div class="slider-row" id={ "ptz-" + axis }>
 		<span class="slider-label">{ label }</span>
 		<input
@@ -524,13 +524,13 @@ templ ptzSlider(label, axis string, min, max, value int, unit string) {
 			max={ fmt.Sprintf("%d", max) }
 			value={ fmt.Sprintf("%d", value) }
 			aria-label={ label }
-			aria-valuetext={ fmt.Sprintf("%d%s", value, unit) }
-			data-attr:aria-valuetext={ fmt.Sprintf("$%s + '%s'", axis, unit) }
+			aria-valuetext={ fmt.Sprintf("%d%s", value, ptzUnit(axis)) }
+			data-attr:aria-valuetext={ fmt.Sprintf("$%s + '%s'", axis, ptzUnit(axis)) }
 			data-bind={ axis }
 			data-on:input={ fmt.Sprintf("$%s = Number(evt.target.value)", axis) }
 			data-on:input__debounce.300ms={ fmt.Sprintf("@post('/ui/ptz/%s')", axis) }
 		/>
-		<span class="slider-value" id={ "val-" + axis } data-text={ fmt.Sprintf("$%s + '%s'", axis, unit) }>{ fmt.Sprintf("%d%s", value, unit) }</span>
+		<span class="slider-value" id={ "val-" + axis } data-text={ fmt.Sprintf("$%s + '%s'", axis, ptzUnit(axis)) }>{ fmt.Sprintf("%d%s", value, ptzUnit(axis)) }</span>
 	</div>
 }
 

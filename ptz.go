@@ -43,9 +43,16 @@ var ptzAxes = map[pixy.Axis]ptzAxisInfo{
 		V4L2Ctrl: "tilt_absolute", Multiplier: v4l2UnitsPerDegree,
 	},
 	pixy.AxisZoom: {
-		Range: pixy.ZoomRange, Label: "Zoom", Unit: "x",
+		Range: pixy.ZoomRange, Label: "Zoom", Unit: "%",
 		V4L2Ctrl: "zoom_absolute", Multiplier: 1,
 	},
+}
+
+// ptzUnit is the unit a position value is shown in for one axis. Zoom is
+// shown in percent of the wide end (100 = 1x): that is what the wire value
+// is, where a multiplier label would rest on unverified UVC semantics.
+func ptzUnit(axis string) string {
+	return ptzAxes[pixy.Axis(axis)].Unit
 }
 
 // ptzAxisOrder defines the deterministic order for V4L2 control listing.
