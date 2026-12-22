@@ -81,8 +81,8 @@ Motor position and speed of the three axes.
 
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/center` | `centerCamera` | Move every axis to its home position. Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. Stops tracking first if it is active. | `200`, `500`, `503` |
-| `GET` | `/api/ptz` | `getPTZ` | Read the camera position. The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). Answers 503 while the camera is offline. | `200`, `500`, `503` |
+| `POST` | `/api/center` | `centerCamera` | Move every axis to its home position. Moves pan and tilt to 0 and zoom to the wide end, and answers with that commanded position; getPTZ reports the camera's position once the move settles. Stops tracking first if it is active. | `200`, `500`, `503` |
+| `GET` | `/api/ptz` | `getPTZ` | Read the camera position. The current pan, tilt and zoom: the position the daemon commanded or last read back from the hardware, cached for a moment after a move. Answers 503 while the camera is offline, and with code `ptz.position_unknown` while it is online but has not reported a position. | `200`, `500`, `503` |
 | `POST` | `/api/ptz/pan` | `setPan` | Move pan to an absolute position. Moves the head horizontally. Values outside the hardware range are rejected; compute a relative move client-side from getPTZ. | `200`, `400`, `415`, `422`, `500`, `503` |
 | `POST` | `/api/ptz/tilt` | `setTilt` | Move tilt to an absolute position. Moves the head vertically. At or below -85 degrees, while tracking or idle, the firmware covers the lens (the hardware privacy trap); the daemon re-asserts the camera mode once the head settles, so a mode command issued right after this move still lands. | `200`, `400`, `415`, `422`, `500`, `503` |
 | `POST` | `/api/ptz/zoom` | `setZoom` | Move zoom to an absolute position. Changes the zoom level in percent; 100 is the wide end. | `200`, `400`, `415`, `422`, `500`, `503` |
@@ -98,10 +98,10 @@ Named positions and their hardware mirror.
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/preset` | `getPresets` | List the saved presets. Every saved preset with its position, sorted by name, and the maximum number of presets the daemon stores. | `200`, `500` |
 | `POST` | `/api/preset/delete/{name}` | `deletePreset` | Delete a preset. Removes the preset. The camera does not move. | `200`, `400`, `404`, `422`, `500` |
-| `POST` | `/api/preset/load/{name}` | `loadPreset` | Move the camera to a preset. Moves every axis to the saved position and answers with the position the camera reports afterwards. | `200`, `400`, `404`, `422`, `500`, `503` |
+| `POST` | `/api/preset/load/{name}` | `loadPreset` | Move the camera to a preset. Moves every axis to the saved position and answers with that commanded position; getPTZ reports the camera's position once the move settles. | `200`, `400`, `404`, `422`, `500`, `503` |
 | `POST` | `/api/preset/pull` | `pullPresets` | Import the hardware slots as presets. Reads the camera's motor-slot memory and stores every occupied slot as a preset named `hw-<slot>`; existing names are never overwritten. With `dryRun=true` nothing is stored and the message alone reports the sweep. | `200`, `422`, `500`, `503` |
 | `POST` | `/api/preset/push/{name}` | `pushPreset` | Mirror a preset into a hardware slot. Moves the physical camera to the preset position and stores it in the camera's own motor-slot memory (slots follow the alphabetical preset order, at most 8). Answers 404 for an unknown preset and 400 when the preset maps to no slot. | `200`, `400`, `404`, `422`, `500`, `503` |
-| `POST` | `/api/preset/save/{name}` | `savePreset` | Save the current position as a preset. Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline. | `200`, `400`, `422`, `500`, `503` |
+| `POST` | `/api/preset/save/{name}` | `savePreset` | Save the current position as a preset. Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline, and with code `preset.position_unknown` when the camera did not report its position (nothing is stored then). | `200`, `400`, `422`, `500`, `503` |
 
 ### Maintenance
 

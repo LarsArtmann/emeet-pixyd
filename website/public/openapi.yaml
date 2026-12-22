@@ -184,7 +184,7 @@ paths:
         - Automation
   /api/center:
     post:
-      description: Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. Stops tracking first if it is active.
+      description: Moves pan and tilt to 0 and zoom to the wide end, and answers with that commanded position; getPTZ reports the camera's position once the move settles. Stops tracking first if it is active.
       operationId: centerCamera
       responses:
         "200":
@@ -520,7 +520,7 @@ paths:
         - Presets
   /api/preset/load/{name}:
     post:
-      description: Moves every axis to the saved position and answers with the position the camera reports afterwards.
+      description: Moves every axis to the saved position and answers with that commanded position; getPTZ reports the camera's position once the move settles.
       operationId: loadPreset
       parameters:
         - description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
@@ -754,7 +754,7 @@ paths:
         - Presets
   /api/preset/save/{name}:
     post:
-      description: Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline.
+      description: Stores the camera's current position under the name. An existing preset of that name is replaced. Answers 503 while the camera is offline, and with code `preset.position_unknown` when the camera did not report its position (nothing is stored then).
       operationId: savePreset
       parameters:
         - description: Name of the preset. 1 to 32 characters without whitespace; path separators and control characters are rejected.
@@ -894,7 +894,7 @@ paths:
         - Maintenance
   /api/ptz:
     get:
-      description: The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). Answers 503 while the camera is offline.
+      description: "The current pan, tilt and zoom: the position the daemon commanded or last read back from the hardware, cached for a moment after a move. Answers 503 while the camera is offline, and with code `ptz.position_unknown` while it is online but has not reported a position."
       operationId: getPTZ
       responses:
         "200":
