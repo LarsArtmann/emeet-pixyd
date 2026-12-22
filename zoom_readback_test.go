@@ -61,8 +61,11 @@ func TestZoomReadback_WaitsForTheMotorAndNeverShowsAnIntermediateZoom(t *testing
 	}
 
 	if got, want := camera.calls(), len(camera.script); got != want {
-		t.Fatalf("the camera was read %d times, want %d: one per scripted position, stopping at the one that reached the target",
-			got, want)
+		t.Fatalf(
+			"the camera was read %d times, want %d: one per scripted position, stopping at the one that reached the target",
+			got,
+			want,
+		)
 	}
 
 	if !slices.Equal(shown, []int{130}) {
@@ -111,8 +114,11 @@ func TestZoomReadback_NewerMoveSupersedesTheOlderReadback(t *testing.T) {
 	requireCachedPosition(t, d, pixy.HomePTZ())
 
 	if got, want := camera.calls(), 3; got != want {
-		t.Errorf("the camera was read %d times, want %d: one before the first move, then samples of the newest readback only",
-			got, want)
+		t.Errorf(
+			"the camera was read %d times, want %d: one before the first move, then samples of the newest readback only",
+			got,
+			want,
+		)
 	}
 }
 
@@ -152,8 +158,11 @@ func TestZoomReadback_IgnoresAxesThatWereNotMoved(t *testing.T) {
 	time.Sleep(1300 * time.Millisecond)
 
 	if got, want := camera.calls(), 2; got != want {
-		t.Errorf("the camera was read %d times, want %d: the first reading carried the zoom target, so pan and tilt must not keep the readback polling",
-			got, want)
+		t.Errorf(
+			"the camera was read %d times, want %d: the first reading carried the zoom target, so pan and tilt must not keep the readback polling",
+			got,
+			want,
+		)
 	}
 
 	position, known := d.ptzCache.Get()

@@ -200,7 +200,14 @@ func lumaProbeWithTilt(t *testing.T, d *Daemon, videoDev string) func(string) fl
 		if ok {
 			values, readErr := d.deps.parsePTZ(t.Context(), videoDev)
 			tilt, _ := values.Get(pixy.AxisTilt)
-			t.Logf("[%-34s] frame: mean luma=%.1f tilt=%d read=%v believed=%s", step, luma, tilt, readErr, readCameraState(d))
+			t.Logf(
+				"[%-34s] frame: mean luma=%.1f tilt=%d read=%v believed=%s",
+				step,
+				luma,
+				tilt,
+				readErr,
+				readCameraState(d),
+			)
 		}
 
 		return luma

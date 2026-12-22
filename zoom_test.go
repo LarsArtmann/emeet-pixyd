@@ -271,7 +271,10 @@ func TestZoomUnit_IsShownInPercent(t *testing.T) {
 	t.Parallel()
 
 	if got := ptzUnit("zoom"); got != "%" {
-		t.Errorf("the zoom unit is shown as %q, want percent: the value is the wire value, a multiplier label would rest on unverified semantics", got)
+		t.Errorf(
+			"the zoom unit is shown as %q, want percent: the value is the wire value, a multiplier label would rest on unverified semantics",
+			got,
+		)
 	}
 }
 

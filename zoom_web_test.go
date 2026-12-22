@@ -119,7 +119,11 @@ func TestWebZoom_RejectsSignalsThatAreNotAWholeNumber(t *testing.T) {
 			}
 
 			if len(*moves) != 0 {
-				t.Errorf("POST %s moved the camera to %+v: a defaulted 0 would be a real move to the wide end", tc.body, *moves)
+				t.Errorf(
+					"POST %s moved the camera to %+v: a defaulted 0 would be a real move to the wide end",
+					tc.body,
+					*moves,
+				)
 			}
 
 			if zoom, known := cachedZoom(t, d); known && zoom != pixy.ZoomDefault {
@@ -292,8 +296,10 @@ func TestAPI_ZoomAcceptsOnlyTheHardwareRange(t *testing.T) {
 	t.Run("outside or not a whole number", func(t *testing.T) {
 		t.Parallel()
 
-		for _, body := range []string{`{"zoom":99}`, `{"zoom":0}`, `{"zoom":-5}`, `{"zoom":151}`, `{"zoom":1000}`,
-			`{"zoom":120.5}`, `{"zoom":"120"}`, `{"zoom":null}`, `{}`} {
+		for _, body := range []string{
+			`{"zoom":99}`, `{"zoom":0}`, `{"zoom":-5}`, `{"zoom":151}`, `{"zoom":1000}`,
+			`{"zoom":120.5}`, `{"zoom":"120"}`, `{"zoom":null}`, `{}`,
+		} {
 			_, moves, server := newZoomAPIDaemon(t, newScriptedPTZ(pixy.HomePTZ()))
 
 			requireProblem(t, callAPI(t, server, http.MethodPost, "/api/ptz/zoom", body, ""),
