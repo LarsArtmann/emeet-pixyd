@@ -45,6 +45,11 @@ const (
 	// offline: there is no hardware to read a position from.
 	offlinePTZDetail = "the camera is offline; there is no position to read"
 
+	// unknownPTZDetail is what GET /api/ptz answers while the camera is
+	// online but the daemon has no position: the daemon never invents one.
+	unknownPTZDetail = "the camera is online but did not report its position; " +
+		"move the camera first, or read the position again"
+
 	// Tags group the operations in generated documentation and clients.
 	tagStatus      = "Status"
 	tagCamera      = "Camera"
@@ -447,8 +452,8 @@ func registerPTZOperations(api huma.API, server *webServer) {
 		api,
 		operation(
 			http.MethodGet, "/api/ptz", "getPTZ", "Read the camera position",
-			"The current pan, tilt and zoom, read back from the hardware (cached for a moment after a move). "+
-				"Answers 503 while the camera is offline.",
+			"The current pan, tilt and zoom: the position the daemon commanded or last read back from the hardware, cached for a moment after a move. "+
+				"Answers 503 while the camera is offline, and with code `ptz.position_unknown` while it is online but has not reported a position.",
 			[]string{tagPTZ},
 			append(readErrors(), http.StatusServiceUnavailable)...,
 		),
@@ -461,8 +466,8 @@ func registerPTZOperations(api huma.API, server *webServer) {
 		path:    "/api/center",
 		id:      "centerCamera",
 		summary: "Move every axis to its home position",
-		description: "Moves pan and tilt to 0 and zoom to the wide end, and answers with the position the camera reports afterwards. " +
-			"Stops tracking first if it is active.",
+		description: "Moves pan and tilt to 0 and zoom to the wide end, and answers with that commanded position; "+
+			"getPTZ reports the camera's position once the move settles. Stops tracking first if it is active.",
 		tag:     tagPTZ,
 		command: cmdCenter,
 		moved:   true,
@@ -586,7 +591,8 @@ func registerPresetOperations(api huma.API, server *webServer) {
 				id:      "savePreset",
 				summary: "Save the current position as a preset",
 				description: "Stores the camera's current position under the name. An existing preset of that name is replaced. " +
-					"Answers 503 while the camera is offline.",
+					"Answers 503 while the camera is offline, and with code `preset.position_unknown` when the camera did not " +
+					"report its position (nothing is stored then).",
 				tag:     tagPresets,
 				command: cmdPreset + " " + presetSave + " ",
 				// Saving reads the position but never looks a preset up.
@@ -598,7 +604,8 @@ func registerPresetOperations(api huma.API, server *webServer) {
 				path:        "/api/preset/load/{name}",
 				id:          "loadPreset",
 				summary:     "Move the camera to a preset",
-				description: "Moves every axis to the saved position and answers with the position the camera reports afterwards.",
+				description: "Moves every axis to the saved position and answers with that commanded position; " +
+				"getPTZ reports the camera's position once the move settles.",
 				tag:         tagPresets,
 				command:     cmdPreset + " " + presetLoad + " ",
 			},
@@ -980,8 +987,12 @@ func (s *webServer) act(ctx context.Context, command string, moved bool) (*actio
 
 	body := Action{Message: result.Message, Status: s.status(ctx), PTZ: nil}
 	if moved {
-		position := s.readPosition(ctx)
-		body.PTZ = &position
+		// A position is reported only when the daemon has one: after a move
+		// that is the commanded position, never a reading taken while the
+		// motor travels or a made-up placeholder.
+		if position, known := s.reportedPosition(ctx); known {
+			body.PTZ = &position
+		}
 	}
 
 	return &actionOutput{Body: body}, nil
@@ -1049,7 +1060,8 @@ func (s *webServer) health() *healthOutput {
 	return &healthOutput{Status: status, Body: body}
 }
 
-// readPTZ answers the current position, or the offline Problem.
+// readPTZ answers the current position, the offline Problem, or the Problem
+// for a camera that is online but has not reported a position.
 func (s *webServer) readPTZ(ctx context.Context) (*ptzOutput, error) {
 	if !s.daemon.snapshot().Online {
 		return nil, newProblem(
@@ -1060,15 +1072,20 @@ func (s *webServer) readPTZ(ctx context.Context) (*ptzOutput, error) {
 		)
 	}
 
-	return &ptzOutput{Body: s.readPosition(ctx)}, nil
+	position, known := s.reportedPosition(ctx)
+	if !known {
+		return nil, newProblem(errorfamily.HTTPStatus(ErrPTZPositionUnknown), unknownPTZDetail, ErrPTZPositionUnknown, nil)
+	}
+
+	return &ptzOutput{Body: position}, nil
 }
 
-// readPosition is the position the panel shows: the cached readback after a
-// move, otherwise read from the hardware.
-func (s *webServer) readPosition(ctx context.Context) PTZPosition {
-	web := s.getWebStatusWithPTZ(ctx)
+// reportedPosition is the position the daemon can vouch for: the one it
+// commanded or read back most recently. known is false while it has none.
+func (s *webServer) reportedPosition(ctx context.Context) (PTZPosition, bool) {
+	position, known := s.daemon.reportedPTZ(ctx, s.daemon.videoDevice())
 
-	return PTZPosition{Pan: web.Pan, Tilt: web.Tilt, Zoom: web.Zoom}
+	return PTZPosition{Pan: position.Pan, Tilt: position.Tilt, Zoom: position.Zoom}, known
 }
 
 func (s *webServer) presets() PresetList {
