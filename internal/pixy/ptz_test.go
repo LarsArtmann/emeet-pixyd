@@ -2,7 +2,10 @@
 
 package pixy
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestPTZValues_Clamp(t *testing.T) {
 	t.Parallel()
@@ -74,5 +77,73 @@ func TestPTZValues_Set(t *testing.T) {
 
 	if got := ptz.Set(Axis("unknown"), 999); got != ptz {
 		t.Errorf("Set(unknown, 999) should return unchanged copy")
+	}
+}
+
+// TestZoomRange_ClampAnchorsAtBothEnds pins the two ends every zoom value
+// is folded into: a failed or out-of-range reading can never leave the wide
+// end below or the tele end above.
+func TestZoomRange_ClampAnchorsAtBothEnds(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		zoom int
+		want int
+	}{
+		{"far below the wide end", math.MinInt, ZoomRange.Min},
+		{"one below the wide end", ZoomRange.Min - 1, ZoomRange.Min},
+		{"the wide end", ZoomRange.Min, ZoomRange.Min},
+		{"mid range", 125, 125},
+		{"the tele end", ZoomRange.Max, ZoomRange.Max},
+		{"one above the tele end", ZoomRange.Max + 1, ZoomRange.Max},
+		{"far above the tele end", math.MaxInt, ZoomRange.Max},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := ZoomRange.Clamp(tc.zoom); got != tc.want {
+				t.Errorf("ZoomRange.Clamp(%d) = %d, want %d", tc.zoom, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestZoomRange_ClampKeepsThePositionValid pins that clamping one axis of a
+// position moves no other axis, so a corrected zoom leaves pan and tilt.
+func TestZoomRange_ClampKeepsThePositionValid(t *testing.T) {
+	t.Parallel()
+
+	position := PTZValues{Pan: 33, Tilt: -41, Zoom: 0}
+
+	if got, want := position.Clamp(), (PTZValues{Pan: 33, Tilt: -41, Zoom: ZoomRange.Min}); got != want {
+		t.Errorf("Clamp() = %+v, want %+v", got, want)
+	}
+}
+
+// TestHomePTZ_IsValid pins the position the center command moves to: inside
+// every range, its own clamp, and zoom at the wide end.
+func TestHomePTZ_IsValid(t *testing.T) {
+	t.Parallel()
+
+	home := HomePTZ()
+
+	if home != home.Clamp() {
+		t.Errorf("HomePTZ() = %+v, want a position inside every range", home)
+	}
+
+	zoom, ok := home.Get(AxisZoom)
+	if !ok || zoom != ZoomDefault || zoom != ZoomRange.Min {
+		t.Errorf("home zoom = (%d, %v), want the wide end %d", zoom, ok, ZoomRange.Min)
+	}
+
+	if pan, _ := home.Get(AxisPan); pan != 0 {
+		t.Errorf("home pan = %d, want 0", pan)
+	}
+
+	if tilt, _ := home.Get(AxisTilt); tilt != 0 {
+		t.Errorf("home tilt = %d, want 0", tilt)
 	}
 }

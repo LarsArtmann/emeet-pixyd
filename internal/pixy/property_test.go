@@ -79,6 +79,41 @@ func TestProperty_RangeClamp_IdentityInBounds(t *testing.T) {
 	}
 }
 
+// TestProperty_ZoomClamp_Idempotent pins that clamping a zoom twice changes
+// nothing the second time, whatever was read the first time.
+func TestProperty_ZoomClamp_Idempotent(t *testing.T) {
+	t.Parallel()
+
+	prop := func(zoom int) bool {
+		once := ZoomRange.Clamp(zoom)
+
+		return ZoomRange.Clamp(once) == once
+	}
+
+	if err := quick.Check(prop, &quick.Config{MaxCount: 10000}); err != nil {
+		t.Errorf("ZoomRange.Clamp idempotent failed: %v", err)
+	}
+}
+
+// TestProperty_ZoomClamp_OrderPreserving pins that a larger zoom never comes
+// out of the clamp behind a smaller one, so stepping in and out stays sane.
+func TestProperty_ZoomClamp_OrderPreserving(t *testing.T) {
+	t.Parallel()
+
+	prop := func(first, second int) bool {
+		lower, higher := first, second
+		if lower > higher {
+			lower, higher = higher, lower
+		}
+
+		return ZoomRange.Clamp(lower) <= ZoomRange.Clamp(higher)
+	}
+
+	if err := quick.Check(prop, &quick.Config{MaxCount: 10000}); err != nil {
+		t.Errorf("ZoomRange.Clamp order-preserving failed: %v", err)
+	}
+}
+
 func TestProperty_ValidatePresetName_ValidNamesAccepted(t *testing.T) {
 	t.Parallel()
 
