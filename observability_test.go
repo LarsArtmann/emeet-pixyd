@@ -294,7 +294,11 @@ func TestUpdateMetrics_CheckOutcomeDrivesGauges(t *testing.T) {
 
 	failed := gaugeValue(t, "emeet_pixyd_update_last_check_timestamp_seconds")
 	if failed <= found {
-		t.Errorf("update_last_check_timestamp_seconds = %v, want it to advance past %v after a failed check", failed, found)
+		t.Errorf(
+			"update_last_check_timestamp_seconds = %v, want it to advance past %v after a failed check",
+			failed,
+			found,
+		)
 	}
 
 	requireGaugeValue(t, "emeet_pixyd_update_available", 1)
@@ -310,7 +314,11 @@ func TestUpdateMetrics_CheckOutcomeDrivesGauges(t *testing.T) {
 
 	cleared := gaugeValue(t, "emeet_pixyd_update_last_check_timestamp_seconds")
 	if cleared <= failed {
-		t.Errorf("update_last_check_timestamp_seconds = %v, want it to advance past %v on the cleared verdict", cleared, failed)
+		t.Errorf(
+			"update_last_check_timestamp_seconds = %v, want it to advance past %v on the cleared verdict",
+			cleared,
+			failed,
+		)
 	}
 }
 
