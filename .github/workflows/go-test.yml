@@ -74,6 +74,20 @@ jobs:
             exit 1
           fi
 
+      # Runs each Ginkgo suite three times in separate `go test` invocations:
+      # Ginkgo rejects `-count` above 1, and the repetition catches order
+      # dependence (the v0.7.0 tag's first verify failed on an environment
+      # race between the parallel internal/pixy suite and ConfigFromEnv tests).
+      - name: Run Ginkgo suites three times
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            echo "Repetition $i"
+            GOWORK=off go test -count=1 -race -run '^TestMainSuite$' .
+            GOWORK=off go test -count=1 -race -run '^TestPixySuite$' ./internal/pixy/
+            GOWORK=off go test -count=1 -race -run '^TestDevicetablesSuite$' ./internal/devicetables/
+          done
+
       - name: Cache fuzz corpus
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
