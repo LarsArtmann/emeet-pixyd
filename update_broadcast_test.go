@@ -21,6 +21,7 @@ func newBroadcastObservingFixture(t *testing.T, current string) *broadcastObserv
 
 	fixture := &broadcastObservingFixture{updateCheckFixture: newUpdateCheckFixture(t, current)}
 	fixture.notifications = fixture.broadcaster.Subscribe()
+
 	t.Cleanup(func() { fixture.broadcaster.Unsubscribe(fixture.notifications) })
 
 	return fixture
