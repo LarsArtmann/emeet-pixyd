@@ -4,10 +4,11 @@ package main
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-	errorfamily "github.com/larsartmann/go-error-family"
 )
 
 // audioQueryRequest is the daemon's audio readback (it rides the
@@ -27,48 +28,75 @@ func gestureQueryRequest() []byte {
 	}
 }
 
+// queryAudioOf and queryGestureOf run the two runtime readbacks against dev.
+func queryAudioOf(ctx context.Context, dev HIDDevice) (pixy.AudioMode, error) {
+	return queryHIDState(ctx, dev, audioQueryRequest(), func(p hidResponse) pixy.AudioMode {
+		return p.Audio
+	})
+}
+
+func queryGestureOf(ctx context.Context, dev HIDDevice) (bool, error) {
+	return queryHIDState(ctx, dev, gestureQueryRequest(), func(p hidResponse) bool {
+		return p.Gesture
+	})
+}
+
+// assertRejectedQuery fails when a readback adopts a value from a frame it did
+// not request. echoMismatch says whether the frame was refused by the echo
+// rule (same interface, another head) or already as an unrecognized interface.
+func assertRejectedQuery(t *testing.T, err error, echoMismatch bool) {
+	t.Helper()
+
+	if !errors.Is(err, errUnrecognizedHID) {
+		t.Fatalf("error %v must wrap errUnrecognizedHID", err)
+	}
+
+	gotMismatch := strings.Contains(err.Error(), "hid.query_echo_mismatch")
+	if gotMismatch != echoMismatch {
+		t.Errorf("echo-mismatch refusal: got %t, want %t (err %v)", gotMismatch, echoMismatch, err)
+	}
+}
+
 // The wired camera pushes a mode-change frame and a privacy event nobody
 // asked for (captured 2026-12-22). A readback adopts a value only from a
 // frame that echoes its own request head.
 func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 	t.Parallel()
 
-	audioHead := [4]byte{cameraConfigPrefix, hidInterfaceAudio, audioConfigMarker, 0x04}
-	gestureHead := [4]byte{cameraConfigPrefix, hidInterfaceGesture, gestureConfigMark1, gestureConfigMark2}
+	pushedModeChange := [4]byte{cameraConfigPrefix, hidInterfaceTracking, 0x01, 0x01}
+	pushedPrivacyEvent := [4]byte{cameraConfigPrefix, 0x02, 0x00, 0x02}
+	staleAudioHead := [4]byte{cameraConfigPrefix, hidInterfaceAudio, cameraConfigMarker, 0x00}
+	staleGestureHead := [4]byte{cameraConfigPrefix, hidInterfaceGesture, cameraConfigMarker, 0x00}
 
 	tests := []struct {
-		name        string
-		frame       []byte
-		audioCode   string
-		gestureCode string
+		name            string
+		frame           []byte
+		audioEchoMiss   bool
+		gestureEchoMiss bool
 	}{
 		{
-			name:        "pushed mode-change frame",
-			frame:       capturedHIDFrame([4]byte{cameraConfigPrefix, hidInterfaceTracking, 0x01, 0x01}, hidBytePrivacy),
-			audioCode:   "hid.query_unrecognized",
-			gestureCode: "hid.query_unrecognized",
+			name:            "pushed mode-change frame",
+			frame:           capturedHIDFrame(pushedModeChange, hidBytePrivacy),
+			audioEchoMiss:   false,
+			gestureEchoMiss: false,
 		},
 		{
-			name:        "pushed privacy event",
-			frame:       capturedHIDFrame([4]byte{cameraConfigPrefix, 0x02, 0x00, 0x02}, 0x03),
-			audioCode:   "hid.query_unrecognized",
-			gestureCode: "hid.query_unrecognized",
+			name:            "pushed privacy event",
+			frame:           capturedHIDFrame(pushedPrivacyEvent, 0x03),
+			audioEchoMiss:   false,
+			gestureEchoMiss: false,
 		},
 		{
-			name: "stale audio answer with another head",
-			frame: capturedHIDFrame(
-				[4]byte{cameraConfigPrefix, hidInterfaceAudio, cameraConfigMarker, 0x00}, hidByteLive,
-			),
-			audioCode:   "hid.query_echo_mismatch",
-			gestureCode: "hid.query_unrecognized",
+			name:            "stale audio answer with another head",
+			frame:           capturedHIDFrame(staleAudioHead, hidByteLive),
+			audioEchoMiss:   true,
+			gestureEchoMiss: false,
 		},
 		{
-			name: "stale gesture answer with another head",
-			frame: capturedHIDFrame(
-				[4]byte{cameraConfigPrefix, hidInterfaceGesture, cameraConfigMarker, 0x00}, gestureConfigMark3, gestureEnabledByte,
-			),
-			audioCode:   "hid.query_unrecognized",
-			gestureCode: "hid.query_echo_mismatch",
+			name:            "stale gesture answer with another head",
+			frame:           capturedHIDFrame(staleGestureHead, gestureConfigMark3, gestureEnabledByte),
+			audioEchoMiss:   false,
+			gestureEchoMiss: true,
 		},
 	}
 
@@ -80,19 +108,11 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 			fake := newFakeHIDDevice()
 			fake.sendRecvFn = func([]byte) ([]byte, error) { return tc.frame, nil }
 
-			_, audioErr := queryHIDState(ctx, fake, audioQueryRequest(), func(p hidResponse) pixy.AudioMode {
-				return p.Audio
-			})
-			if code := errorfamily.Code(audioErr); code != tc.audioCode {
-				t.Errorf("audio query: code %q, want %q (err %v)", code, tc.audioCode, audioErr)
-			}
+			_, audioErr := queryAudioOf(ctx, fake)
+			assertRejectedQuery(t, audioErr, tc.audioEchoMiss)
 
-			_, gestureErr := queryHIDState(ctx, fake, gestureQueryRequest(), func(p hidResponse) bool {
-				return p.Gesture
-			})
-			if code := errorfamily.Code(gestureErr); code != tc.gestureCode {
-				t.Errorf("gesture query: code %q, want %q (err %v)", code, tc.gestureCode, gestureErr)
-			}
+			_, gestureErr := queryGestureOf(ctx, fake)
+			assertRejectedQuery(t, gestureErr, tc.gestureEchoMiss)
 		})
 	}
 
@@ -100,14 +120,15 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 		t.Parallel()
 
 		ctx := context.Background()
+		audioHead := [4]byte{cameraConfigPrefix, hidInterfaceAudio, audioConfigMarker, 0x04}
+		gestureHead := [4]byte{cameraConfigPrefix, hidInterfaceGesture, gestureConfigMark1, gestureConfigMark2}
+
 		fake := newFakeHIDDevice()
 		fake.sendRecvFn = func([]byte) ([]byte, error) {
 			return capturedHIDFrame(audioHead, hidByteLive), nil
 		}
 
-		audio, err := queryHIDState(ctx, fake, audioQueryRequest(), func(p hidResponse) pixy.AudioMode {
-			return p.Audio
-		})
+		audio, err := queryAudioOf(ctx, fake)
 		if err != nil || audio != pixy.AudioLive {
 			t.Errorf("audio query: got %s, %v; want %s, <nil>", audio, err, pixy.AudioLive)
 		}
@@ -116,9 +137,7 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 			return capturedHIDFrame(gestureHead, gestureConfigMark3, gestureEnabledByte), nil
 		}
 
-		gesture, err := queryHIDState(ctx, fake, gestureQueryRequest(), func(p hidResponse) bool {
-			return p.Gesture
-		})
+		gesture, err := queryGestureOf(ctx, fake)
 		if err != nil || !gesture {
 			t.Errorf("gesture query: got %t, %v; want true, <nil>", gesture, err)
 		}
@@ -131,6 +150,7 @@ func TestHIDRequestHead_PairsUnderTheRoutingMask(t *testing.T) {
 	t.Parallel()
 
 	request := []byte{cameraConfigPrefix, 0x03, 0x01, 0x02}
+
 	head, ok := hidRequestHead(request)
 	if !ok {
 		t.Fatal("a 4-byte request carries a head")
