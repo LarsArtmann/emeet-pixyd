@@ -221,7 +221,7 @@ test.describe("Web control panel", () => {
 
     const response = await snapshot;
     expect(response.status()).toBe(503);
-    const toast = page.locator("#toast-container .toast");
+    const toast = page.locator("#toast-container .toast", { hasText: "Snapshot unavailable" });
     await expect(toast).toHaveText(["Snapshot unavailable"]);
     await expect(toast).toHaveClass(/\btoast-error\b/u);
   });
