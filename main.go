@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -579,17 +578,7 @@ func main() {
 	}
 
 	if len(os.Args) > 1 {
-		cmd := strings.Join(os.Args[1:], " ")
-
-		resp, err := sendCommand(cfg, cmd)
-		exitWithDaemonError(err)
-
-		_, printErr := fmt.Fprintln(os.Stdout, resp)
-		if printErr != nil {
-			slog.Debug("failed to print response", "error", printErr)
-		}
-
-		return
+		os.Exit(runClientCommand(cfg, os.Args[1:], os.Stdout))
 	}
 
 	d, err := NewDaemon(cfg)
