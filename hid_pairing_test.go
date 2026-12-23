@@ -68,6 +68,9 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 	staleAudioHead := [4]byte{cameraConfigPrefix, hidInterfaceAudio, cameraConfigMarker, 0x00}
 	staleGestureHead := [4]byte{cameraConfigPrefix, hidInterfaceGesture, cameraConfigMarker, 0x00}
 
+	// parseHIDResponse routes a frame by ITS interface byte, whichever query
+	// is pending, so every frame of a routed interface (0x01, 0x04, 0x05)
+	// reaches the echo rule; only an unrouted one is refused as unrecognized.
 	tests := []struct {
 		name            string
 		frame           []byte
@@ -75,8 +78,6 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 		gestureEchoMiss bool
 	}{
 		{
-			// The frame parses as a tracking answer for ANY query, so only
-			// the echo rule refuses it.
 			name:            "pushed mode-change frame",
 			frame:           capturedHIDFrame(pushedModeChange, hidBytePrivacy),
 			audioEchoMiss:   true,
@@ -92,12 +93,12 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 			name:            "stale audio answer with another head",
 			frame:           capturedHIDFrame(staleAudioHead, hidByteLive),
 			audioEchoMiss:   true,
-			gestureEchoMiss: false,
+			gestureEchoMiss: true,
 		},
 		{
 			name:            "stale gesture answer with another head",
 			frame:           capturedHIDFrame(staleGestureHead, gestureConfigMark3, gestureEnabledByte),
-			audioEchoMiss:   false,
+			audioEchoMiss:   true,
 			gestureEchoMiss: true,
 		},
 	}
