@@ -123,7 +123,7 @@ func cleanupFFmpegTimeouts(cmd *exec.Cmd, shutdownTimeout, killGrace time.Durati
 		if waitErr != nil {
 			slog.Debug("ffmpeg exited nonzero", "err", waitErr)
 		}
-	case <-time.After(ffmpegShutdownTimeout):
+	case <-time.After(shutdownTimeout):
 		if killErr := cmd.Process.Kill(); killErr != nil {
 			slog.Warn("ffmpeg kill after shutdown timeout failed", "pid", cmd.Process.Pid, "err", killErr)
 		}
@@ -133,7 +133,7 @@ func cleanupFFmpegTimeouts(cmd *exec.Cmd, shutdownTimeout, killGrace time.Durati
 			if waitErr != nil {
 				slog.Debug("ffmpeg wait after kill failed", "err", waitErr)
 			}
-		case <-time.After(ffmpegKillGrace):
+		case <-time.After(killGrace):
 			slog.Warn("ffmpeg did not exit after kill; abandoning its reaper", "pid", cmd.Process.Pid)
 		}
 	}
