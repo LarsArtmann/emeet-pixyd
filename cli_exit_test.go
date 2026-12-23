@@ -154,7 +154,8 @@ func TestCLIRunClientCommand_PrintsAnswerUnchangedAndReturnsExitCode(t *testing.
 
 			cfg := pixy.Config{StateDir: shortSocketDir(t)}
 
-			listener, listenErr := net.Listen("unix", cfg.SocketPath())
+			listenConfig := net.ListenConfig{}
+			listener, listenErr := listenConfig.Listen(t.Context(), "unix", cfg.SocketPath())
 			if listenErr != nil {
 				t.Fatalf("listen on %s: %v", cfg.SocketPath(), listenErr)
 			}
