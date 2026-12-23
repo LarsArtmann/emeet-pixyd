@@ -11,6 +11,9 @@ buildGoModule {
 
   inherit src;
 
+  # The daemon's module-set hash, declared once: flake.nix reads it off this
+  # derivation for its lint check (TODO #311), so a dependency bump edits this
+  # line alone. `nix build` prints the new value in its `got:` line.
   vendorHash = "sha256-KmUokIjNPM1rANA3lRuUtcO+B50agg9PnGETtkTaYPU=";
   proxyVendor = true;
 

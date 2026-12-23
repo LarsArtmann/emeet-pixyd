@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -13,6 +12,7 @@ const (
 	placeholderPrefix = "sha256-AAAA" // lib.fakeSha256 and its padded forms
 	fakeHashValue     = "sha256-Te42V01rQu0r7WUzR3e9M/kucDAHdYlOGYaNJNeNw38="
 	packageHashCount  = 1
+	flakeHashCount    = 1
 )
 
 // TestNixFiles_CarryNoPlaceholderHash pins that flake.nix and package.nix hold
@@ -35,10 +35,12 @@ func TestNixFiles_CarryNoPlaceholderHash(t *testing.T) {
 	}
 }
 
-// TestNixDaemonVendorHash_IsShared pins the AGENTS.md rule that flake.nix and
-// package.nix carry the same vendorHash for the daemon package: a dependency
-// bump that lands in only one of them breaks the nix build with a mismatch.
-func TestNixDaemonVendorHash_IsShared(t *testing.T) {
+// TestNixDaemonVendorHash_IsDeclaredOnce pins the AGENTS.md rule that the
+// daemon's vendorHash has exactly one home, package.nix: flake.nix reads it off
+// the package derivation for its lint check instead of repeating the literal.
+// While two copies existed (TODO #311) every dependency bump edited both by
+// hand, and buildflow's nix-hash-fix refused the repair as ambiguous.
+func TestNixDaemonVendorHash_IsDeclaredOnce(t *testing.T) {
 	t.Parallel()
 
 	packageHashes := vendorHashes(readRegistryFile(t, packagePath))
@@ -49,9 +51,15 @@ func TestNixDaemonVendorHash_IsShared(t *testing.T) {
 			packagePath, len(packageHashes), packageHashCount, packageHashes)
 	}
 
-	if !slices.Contains(flakeHashes, packageHashes[0]) {
-		t.Fatalf("%s and %s disagree on the daemon vendorHash: %q vs %q (bump both together)",
-			packagePath, flakePath, packageHashes, flakeHashes)
+	if len(flakeHashes) != flakeHashCount {
+		t.Fatalf("%s carries %d vendorHash lines, want only the %d of templPinned: %q "+
+			"(the daemon's hash lives in %s; read it off config.packages.default instead of repeating it)",
+			flakePath, len(flakeHashes), flakeHashCount, flakeHashes, packagePath)
+	}
+
+	if flakeHashes[0] == packageHashes[0] {
+		t.Fatalf("%s repeats the daemon vendorHash %q of %s: declare it once",
+			flakePath, packageHashes[0], packagePath)
 	}
 }
 

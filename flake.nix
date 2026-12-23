@@ -185,7 +185,9 @@
               pname = "emeet-pixyd-lint";
               inherit version;
               src = checkSrc;
-              vendorHash = "sha256-KmUokIjNPM1rANA3lRuUtcO+B50agg9PnGETtkTaYPU=";
+              # Read off the package instead of repeating package.nix's literal:
+              # two copies drifted apart on every dependency bump (TODO #311).
+              vendorHash = config.packages.default.vendorHash;
               proxyVendor = true;
               doCheck = false;
 
