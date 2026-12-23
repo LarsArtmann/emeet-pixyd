@@ -1601,10 +1601,10 @@ response  09 &lt;iface&gt; &lt;cat&gt; &lt;id&gt; 00 0N 00 0N [N payload bytes] 
               <tbody>
                 <tr>
                   <td>1. Fix the host side of the protocol</td>
-                  <td>Pair every answer by echoed head, discard unsolicited events, read the payload length from bytes 4 to 7, take the gesture bit from payload byte 1</td>
+                  <td>Pair every answer by echoed head, discard unsolicited events, take the gesture bit from payload byte 1 (reading the declared length in every parser is still open)</td>
                   <td>Low</td>
                   <td class="yes">None</td>
-                  <td class="yes">Do now</td>
+                  <td class="yes">Done 2026-12-22</td>
                 </tr>
                 <tr>
                   <td>2. Firmware update checker</td>
@@ -1647,11 +1647,12 @@ response  09 &lt;iface&gt; &lt;cat&gt; &lt;id&gt; 00 0N 00 0N [N payload bytes] 
 
           <h3>1. Fix the host side (now)</h3>
           <p>
-            Every finding in the protocol section is actionable in the daemon. The
-            reads must match the echoed head, use the declared length and ignore
+            Every finding in the protocol section is actionable in the daemon, and
+            the first slice has landed: reads match the echoed head and ignore
             pushed events. That retires the last undecoded corner of the mode
             readback: the SET_DEVICE_MODE word is a privacy flag, and
-            GET_DEVICE_MODE is a constant.
+            GET_DEVICE_MODE is a constant. Reading the declared payload length
+            from bytes 4 to 7 in every parser is still open.
           </p>
 
           <h3>2. Firmware update checker (next)</h3>
@@ -1737,9 +1738,12 @@ response  09 &lt;iface&gt; &lt;cat&gt; &lt;id&gt; 00 0N 00 0N [N payload bytes] 
             <div class="migration-content">
               <h3>Land the host-side protocol fixes</h3>
               <p>
-                Echo pairing, declared lengths, the gesture bit, and the retired
-                unused mode query. These are small, testable against the simulator,
-                and independent of the update.
+                Done the same day (TODO #366, GitHub issue #59): the HID read
+                pairs every answer by its echoed head under a read deadline and
+                skips the frames the camera pushes, the gesture readback takes
+                its bit from the payload, and the unused mode query is gone. On
+                this camera <code>sync</code> now adopts <code>audio=live</code>
+                and <code>gesture=true</code>, the state the hardware reports.
               </p>
             </div>
           </div>
