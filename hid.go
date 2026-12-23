@@ -48,7 +48,7 @@ const (
 
 	hidBufSize     = 32
 	hidRespBufSize = 64
-	 hidMinLen      = 9
+	hidMinLen      = 9
 	hidDebugLen    = 16
 	hidHeadLen     = 4
 
@@ -58,14 +58,14 @@ const (
 
 	hidResponseMs = 500
 
-	cameraConfigPrefix byte = 0x09
-	cameraConfigMarker byte = 0x01
-	audioConfigMarker  byte = 0x00
-	gestureConfigMark1 byte = 0x02
-	gestureConfigMark2 byte = 0x01
-	gestureConfigMark3    byte = 0x02
-	gestureEnabledByte     byte = 0x01
-	gestureEnabledOffset        = 9
+	cameraConfigPrefix   byte = 0x09
+	cameraConfigMarker   byte = 0x01
+	audioConfigMarker    byte = 0x00
+	gestureConfigMark1   byte = 0x02
+	gestureConfigMark2   byte = 0x01
+	gestureConfigMark3   byte = 0x02
+	gestureEnabledByte   byte = 0x01
+	gestureEnabledOffset      = 9
 
 	hidCommandSleepMs = 200
 
