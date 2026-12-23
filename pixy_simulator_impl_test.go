@@ -602,8 +602,9 @@ func TestSimulator_SyncState_ReassertsCameraAndAdoptsSecondary(t *testing.T) {
 	sim.state.gesture = true
 	sim.state.mu.Unlock()
 
-	// syncState never adopts camera mode from the unreliable V1 query; it
-	// re-asserts the daemon's belief and adopts audio/gesture from hardware.
+	// syncState never adopts camera mode from the SET_DEVICE_MODE privacy
+	// flag; it re-asserts the daemon's belief and adopts audio/gesture from
+	// hardware.
 	result := d.syncState(context.Background())
 	if result.Err != nil {
 		t.Fatalf("syncState failed: %v", result.Err)
