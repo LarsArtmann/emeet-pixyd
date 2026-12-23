@@ -1,0 +1,87 @@
+name: Web UI tests
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - static/**
+      - templates.templ
+      - templates_templ.go
+      - tests/webui/**
+      - webui_e2e_test.go
+      - .github/workflows/webui.yml
+  pull_request:
+    branches: [master]
+    paths:
+      - static/**
+      - templates.templ
+      - templates_templ.go
+      - tests/webui/**
+      - webui_e2e_test.go
+      - .github/workflows/webui.yml
+  workflow_dispatch:
+
+# One run per ref at a time: a newer push cancels a stale run instead of
+# queueing behind it (same pattern as the website workflow).
+concurrency:
+  group: webui-${{ github.ref }}
+  cancel-in-progress: true
+
+# CI workflows never publish; the fleet #CIWorkflow policy pins the floor.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: off
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+
+      - name: Set up pnpm (version pinned via packageManager in package.json)
+        run: corepack enable
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('tests/webui/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      # Frozen install doubles as the lockfile-drift guard for tests/webui.
+      - name: Install dependencies
+        working-directory: tests/webui
+        run: pnpm install --frozen-lockfile
+
+      # happy-dom unit suite (vitest.config.ts), no browser needed.
+      - name: Unit tests (vitest)
+        working-directory: tests/webui
+        run: pnpm test
+
+      # The Playwright specs launch Chromium through
+      # PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH (launchOptions.executablePath in
+      # playwright.config.ts, the same knob NixOS uses), so the downloaded
+      # browser's path is resolved and exported for the Go runner below.
+      - name: Install Playwright Chromium
+        working-directory: tests/webui
+        run: |
+          set -euo pipefail
+          pnpm exec playwright install --with-deps chromium
+          chromium_path=$(node --input-type=module -e "import { chromium } from '@playwright/test'; process.stdout.write(chromium.executablePath())")
+          test -x "${chromium_path}"
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=${chromium_path}" >> "$GITHUB_ENV"
+
+      # Serves a simulated daemon on an ephemeral port and runs the
+      # Playwright panel spec against it (webui_e2e_test.go). It inherits
+      # pnpm from corepack and the Chromium path from the step above; GOWORK
+      # comes from the job env.
+      - name: Browser runner (TestWebUIE2E)
+        env:
+          REQUIRE_WEBUI_E2E: "1"
+        run: go test -tags=e2e -count=1 -run '^TestWebUIE2E$' .
