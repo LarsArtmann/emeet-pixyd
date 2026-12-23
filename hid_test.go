@@ -204,6 +204,10 @@ func TestParseHIDResponseGesture(t *testing.T) {
 
 	gestureHead := [4]byte{cameraConfigPrefix, hidInterfaceGesture, gestureConfigMark1, gestureConfigMark2}
 
+	// The old last-byte rule would read this padded frame as enabled.
+	paddedTailSet := capturedHIDFrame(gestureHead, gestureConfigMark3, 0x00)
+	paddedTailSet[len(paddedTailSet)-1] = gestureEnabledByte
+
 	tests := []struct {
 		name     string
 		data     []byte
@@ -211,7 +215,7 @@ func TestParseHIDResponseGesture(t *testing.T) {
 	}{
 		{"captured, enabled", capturedHIDFrame(gestureHead, gestureConfigMark3, gestureEnabledByte), true},
 		{"captured, disabled", capturedHIDFrame(gestureHead, gestureConfigMark3, 0x00), false},
-		{"last byte set, payload bit clear", append(capturedHIDFrame(gestureHead, gestureConfigMark3, 0x00)[:31], gestureEnabledByte), false},
+		{"last byte set, payload bit clear", paddedTailSet, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
