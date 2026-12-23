@@ -97,6 +97,10 @@ const (
 	exitScript = "echo ready; exit 0"
 	// shutdownHangSlack is how much longer than the shutdown timeout a shutdown may take.
 	shutdownHangSlack = 10 * time.Second
+	// specShutdownTimeout is the SIGTERM grace the shutdown specs inject.
+	specShutdownTimeout = 150 * time.Millisecond
+	// specKillGrace is the post-SIGKILL grace the shutdown specs inject.
+	specKillGrace = 200 * time.Millisecond
 	// existenceProbe is the signal that only reports whether a process still exists.
 	existenceProbe = 0
 )
@@ -409,8 +413,9 @@ func (standIn *ffmpegStandIn) awaitExit() {
 	Expect(string(output)).To(Equal(readyLine))
 }
 
-// shutDown runs cleanupFFmpeg on the command in the background and returns how
-// long it took, failing the spec if it has not returned within the hang bound.
+// shutDown runs the shutdown with the specs' short injected graces on the
+// command in the background and returns how long it took, failing the spec if
+// it has not returned within the hang bound.
 func shutDown(cmd *exec.Cmd) time.Duration {
 	GinkgoHelper()
 
@@ -420,10 +425,10 @@ func shutDown(cmd *exec.Cmd) time.Duration {
 	go func() {
 		defer close(returned)
 
-		cleanupFFmpeg(cmd)
+		cleanupFFmpegTimeouts(cmd, specShutdownTimeout, specKillGrace)
 	}()
 
-	Eventually(returned, ffmpegShutdownTimeout+shutdownHangSlack).Should(
+	Eventually(returned, specShutdownTimeout+shutdownHangSlack).Should(
 		BeClosed(),
 		"cleanupFFmpeg must return once it killed and reaped the process",
 	)
@@ -628,7 +633,7 @@ var _ = Describe("ffmpeg shutdown", func() {
 
 			elapsed := shutDown(standIn.cmd)
 
-			Expect(elapsed).To(BeNumerically("<", ffmpegShutdownTimeout))
+			Expect(elapsed).To(BeNumerically("<", specShutdownTimeout))
 			Expect(standIn.cmd.ProcessState).NotTo(BeNil())
 			Expect(terminationSignal(standIn.cmd.ProcessState)).To(Equal(syscall.SIGTERM))
 			expectProcessGone(standIn.pid())
@@ -642,7 +647,7 @@ var _ = Describe("ffmpeg shutdown", func() {
 
 			elapsed := shutDown(standIn.cmd)
 
-			Expect(elapsed).To(BeNumerically("<", ffmpegShutdownTimeout))
+			Expect(elapsed).To(BeNumerically("<", specShutdownTimeout))
 			Expect(standIn.cmd.ProcessState).NotTo(BeNil())
 			Expect(standIn.cmd.ProcessState.Exited()).To(BeTrue())
 			expectProcessGone(standIn.pid())
@@ -656,7 +661,7 @@ var _ = Describe("ffmpeg shutdown", func() {
 
 			elapsed := shutDown(standIn.cmd)
 
-			Expect(elapsed).To(BeNumerically(">=", ffmpegShutdownTimeout))
+			Expect(elapsed).To(BeNumerically(">=", specShutdownTimeout))
 			expectProcessGone(standIn.pid())
 		})
 	})

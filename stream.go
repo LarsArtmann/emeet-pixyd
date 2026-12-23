@@ -99,6 +99,10 @@ func ffmpegStreamCmd(ctx context.Context, device string) *exec.Cmd {
 }
 
 func cleanupFFmpeg(cmd *exec.Cmd) {
+	cleanupFFmpegTimeouts(cmd, ffmpegShutdownTimeout, ffmpegKillGrace)
+}
+
+func cleanupFFmpegTimeouts(cmd *exec.Cmd, shutdownTimeout, killGrace time.Duration) {
 	if cmd.Process == nil {
 		if waitErr := cmd.Wait(); waitErr != nil {
 			slog.Debug("ffmpeg wait before start failed", "err", waitErr)
