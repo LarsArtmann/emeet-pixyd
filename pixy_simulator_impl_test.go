@@ -697,7 +697,10 @@ func TestSimulator_SendRecvResponse_ProducesCorrectBytes(t *testing.T) {
 	if !bytes.Equal(resp[:len(expected)], expected) {
 		t.Errorf("response bytes mismatch:\n got: %x\nwant: %x", resp[:len(expected)], expected)
 	}
-	if !bytes.Equal(resp[len(expected):], make([]byte, hidRespBufSize-len(expected))) {
+
+	zeroTail := make([]byte, hidRespBufSize-len(expected))
+
+	if !bytes.Equal(resp[len(expected):], zeroTail) {
 		t.Error("response tail is not zero-padded")
 	}
 }

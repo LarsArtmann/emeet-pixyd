@@ -270,7 +270,9 @@ func hidReadDeadline(ctx context.Context) time.Time {
 
 // hidRequestHead returns the first four bytes of a request as the head its
 // answer must echo; ok is false for a report too short to carry a head.
-func hidRequestHead(report []byte) (head pixy.V2Head, ok bool) {
+func hidRequestHead(report []byte) (pixy.V2Head, bool) {
+	var head pixy.V2Head
+
 	if len(report) < len(head) {
 		return head, false
 	}
