@@ -200,7 +200,30 @@ The user unit that runs the daemon.
 .B error:
 and carries a machine-readable code in brackets, for example
 .BR [rejection:preset.not_found] ,
-then exits non-zero. A refused connection means no daemon is running.
+then exits with the failure's family code:
+.TP
+.B 1
+The command was rejected or the usage was wrong: unknown command, missing
+argument, unknown preset, and usage errors that carry no bracketed code.
+.TP
+.B 65
+Corruption: data the daemon read is damaged.
+.TP
+.B 69
+Infrastructure: the camera cannot serve the command because it is offline
+or its HID node is gone, for example a
+.B track
+while the camera is unplugged.
+.TP
+.B 70
+Orchestration: an internal daemon failure.
+.TP
+.B 75
+Transient: a temporary failure worth retrying, for example a camera
+position that could not be read for a relative move.
+.PP
+A refused connection means no daemon is running; it also exits non-zero,
+with the transport failure's own code.
 .SH SEE ALSO
 .BR systemctl (1)
 .PP
