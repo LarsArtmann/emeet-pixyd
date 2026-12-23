@@ -175,14 +175,14 @@ func (h V2Head) WithIface(iface byte) V2Head {
 // V2PayloadSize is the byte count of a [motorType:u8][speed:f32 LE] payload.
 const V2PayloadSize = 5
 
-// V2ResponsePayloadOffset is where the payload starts in a V2 GET response.
-// EVIDENCE (static, Beta.25 x64 parser disassembly, TODO #166 for hardware):
-// every official CMD_*_VAL parser validates that the response's first four
-// bytes ECHO the request head, requires len >= 9, and reads the first
-// payload byte at offset 8 — bytes 4..7 are a reserved dword of unknown
-// meaning. Our previous offset-4 assumption is provably wrong against this;
-// the offset, the head-echo check, and the simulator's response builder all
-// use this constant so they evolve together.
+// V2ResponsePayloadOffset is where the payload starts in a HID response.
+// EVIDENCE (static: Beta.25 x64 parser disassembly; hardware: single-reader
+// capture on the PIXY 4K, 2026-12-22, 15+ answered heads): the first four
+// bytes ECHO the request head, bytes 4..7 carry the payload length TWICE as
+// a big-endian u16 (a 1-byte answer reads `00 01 00 01`), and the payload
+// starts at offset 8. Input reports are 32 bytes, zero-padded after the
+// payload. The offset, the head-echo check, and the simulator's response
+// builder all use this constant so they evolve together.
 const V2ResponsePayloadOffset = 8
 
 // v2EchoMatches compares the response's 4-byte head echo against the head AS
@@ -197,8 +197,25 @@ func v2EchoMatches(echo, want V2Head) bool {
 		echo[3] == want[3]
 }
 
+// EchoesHead reports whether resp begins with the echo of the request head
+// want, under the official routing mask. It is the one pairing rule for every
+// HID answer: the camera pushes unsolicited frames (a mode-change frame and a
+// privacy event were captured on 2026-12-22), so a report that does not echo
+// the request is never its answer.
+func EchoesHead(resp []byte, want V2Head) bool {
+	if len(resp) < len(want) {
+		return false
+	}
+
+	var echo V2Head
+
+	copy(echo[:], resp[:len(want)])
+
+	return v2EchoMatches(echo, want)
+}
+
 // v2Payload validates the response framing and returns the payload slice:
-// a 4-byte request-head echo, the reserved dword (bytes 4..7), then the
+// a 4-byte request-head echo, the length dword (bytes 4..7), then the
 // payload. need is the required payload length in bytes.
 func v2Payload(want V2Head, resp []byte, need int) ([]byte, error) {
 	if len(resp) < len(want) {
