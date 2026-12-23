@@ -11,7 +11,7 @@ buildGoModule {
 
   inherit src;
 
-  vendorHash = "sha256-9hSbqAGLEr5K+uyP+Qe3V7mc0UVZe05JZ0OSahVBH0M=";
+  vendorHash = "sha256-KmUokIjNPM1rANA3lRuUtcO+B50agg9PnGETtkTaYPU=";
   proxyVendor = true;
 
   doCheck = false;

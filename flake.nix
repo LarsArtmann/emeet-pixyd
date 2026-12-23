@@ -88,14 +88,14 @@
           # github.com/a-h/templ.
           templPinned = pkgs.buildGoModule.override { go = pkgs.go_1_27; } {
             pname = "templ";
-            version = "0.3.1100";
+            version = "0.3.1118";
             src = pkgs.fetchFromGitHub {
               owner = "a-h";
               repo = "templ";
-              rev = "v0.3.1100";
-              hash = "sha256-QViQAMtCqaXS4GodlSCW/nE4Sox+EF49sbb7h9RBIS0=";
+              rev = "v0.3.1118";
+              hash = "sha256-4ARBfwLD37FSCC3pgYWomsXRThl8NkHLte8awD0/Ddo=";
             };
-            vendorHash = "sha256-MMAoHofeZzGNFsjxY4nrPRyaiKOk4fLYY+kIVmdAL3g=";
+            vendorHash = "sha256-SI3Y7eqw+sLvBmRi7r4Oc30ovIKvFRGxdXF8fyKog9g=";
             subPackages = [ "cmd/templ" ];
             ldflags = [
               "-s"
@@ -185,7 +185,7 @@
               pname = "emeet-pixyd-lint";
               inherit version;
               src = checkSrc;
-              vendorHash = "sha256-9hSbqAGLEr5K+uyP+Qe3V7mc0UVZe05JZ0OSahVBH0M=";
+              vendorHash = "sha256-KmUokIjNPM1rANA3lRuUtcO+B50agg9PnGETtkTaYPU=";
               proxyVendor = true;
               doCheck = false;
 
