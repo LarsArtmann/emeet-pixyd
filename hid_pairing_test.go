@@ -75,10 +75,12 @@ func TestQueryHIDState_AdoptsOnlyAnEchoingAnswer(t *testing.T) {
 		gestureEchoMiss bool
 	}{
 		{
+			// The frame parses as a tracking answer for ANY query, so only
+			// the echo rule refuses it.
 			name:            "pushed mode-change frame",
 			frame:           capturedHIDFrame(pushedModeChange, hidBytePrivacy),
-			audioEchoMiss:   false,
-			gestureEchoMiss: false,
+			audioEchoMiss:   true,
+			gestureEchoMiss: true,
 		},
 		{
 			name:            "pushed privacy event",
