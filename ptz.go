@@ -494,9 +494,12 @@ func movedAxesEqual(a, b pixy.PTZValues, moved []pixy.Axis) bool {
 func (d *Daemon) applyPTZReadback(actual pixy.PTZValues) {
 	d.ptzCache.Set(actual, ptzCacheTTL)
 
-	// Re-arm the privacy-trap window on arrival: the readback reflects
-	// where the head actually landed, so slow travels from far positions
-	// keep the race protection alive until the firmware settles.
+	// Re-arm the privacy-trap window when the reading sits in the trap
+	// zone. On the wired firmware the readback echoes the commanded target
+	// about ptzReadbackDelay after the SET, so it confirms the write
+	// landed rather than the head's position; the re-arm stays because it
+	// extends the window on a firmware that does report travel (see
+	// privacyTrapArmWindow).
 	if tilt, _ := actual.Get(pixy.AxisTilt); tilt <= privacyTrapTilt {
 		d.armPrivacyTrap()
 	}

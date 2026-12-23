@@ -23,6 +23,13 @@ import (
 const (
 	// privacyTrapTilt is the tilt angle at (or below) which the trap engages.
 	privacyTrapTilt = -85
+
+	// privacyTrapDangerWindow is the measured upper bound of the firmware's
+	// drop-and-poison window after physical arrival at privacyTrapTilt (the
+	// header comment's ~1.5-3s). The firmware reports no position, so when
+	// the head actually arrives is unknowable; privacyTrapArmWindow adds
+	// the worst travel the daemon itself assumes on top of this window.
+	privacyTrapDangerWindow = 3 * time.Second
 )
 
 // privacyTrapReassertDelay re-sends the commanded camera mode this long after
@@ -32,10 +39,17 @@ const (
 //nolint:gochecknoglobals
 var privacyTrapReassertDelay = 3 * time.Second
 
-// privacyTrapArmWindow is how long a tilt arrival in the trap zone keeps the
-// race protection armed. Measured from the tilt command and re-armed by the
-// delayed PTZ readback, so slow travels from far positions stay covered.
-const privacyTrapArmWindow = 6 * time.Second
+// privacyTrapArmWindow is how long a tilt command into the trap zone keeps
+// the race protection armed. It is derived from the daemon's own travel
+// assumptions so the two cannot drift: ptzReadbackDelay before the first
+// readback, ptzSettleTimeout as the travel budget, then the measured danger
+// window. On the wired firmware the V4L2 readback answers the commanded
+// target within ~100ms of the SET and never an intermediate value
+// (hardware-measured 2026-12-23, TODO #382), so it confirms the write
+// landed rather than where the head is; the window must therefore cover the
+// whole assumed travel itself, and the re-arm in applyPTZReadback only
+// extends it on a firmware that does report travel.
+const privacyTrapArmWindow = ptzReadbackDelay + ptzSettleTimeout + privacyTrapDangerWindow
 
 // armPrivacyTrap records that the head just moved into the trap zone. Mode
 // writes issued while armed get one deferred re-assert (see setTracking).

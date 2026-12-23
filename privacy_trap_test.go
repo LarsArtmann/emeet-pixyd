@@ -293,6 +293,10 @@ func TestHandleCommand_TrackDuringTrapSchedulesReassert(t *testing.T) {
 }
 
 // TestHandlePTZCommand_ArmsPrivacyTrap pins which moves arm the race window.
+// Arming moves also pin the window's reach: it must last at least the
+// worst-case travel the daemon assumes (ptzSettleTimeout) plus the measured
+// danger window past the move itself, so a slow far travel cannot arrive
+// after the protection expired.
 func TestHandlePTZCommand_ArmsPrivacyTrap(t *testing.T) {
 	t.Parallel()
 
@@ -315,12 +319,33 @@ func TestHandlePTZCommand_ArmsPrivacyTrap(t *testing.T) {
 			d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev,
 				withCaptureV4L2(&[]v4l2Call{}), withNoopParsePTZ())
 
+			moveStart := time.Now()
+
 			if result := d.handleCommand(context.Background(), tc.cmd); result.IsError() {
 				t.Fatalf("%s failed: %v", tc.cmd, result)
 			}
 
+			d.mu.RLock()
+			armedUntil := d.trapArmedUntil
+			d.mu.RUnlock()
+
 			if got := d.privacyTrapArmed(); got != tc.arm {
 				t.Errorf("privacyTrapArmed() after %q = %v, want %v", tc.cmd, got, tc.arm)
+			}
+
+			if !tc.arm {
+				if !armedUntil.IsZero() {
+					t.Errorf("trapArmedUntil after %q = %v, want zero (move must not arm)", tc.cmd, armedUntil)
+				}
+
+				return
+			}
+
+			worst := moveStart.Add(ptzReadbackDelay + ptzSettleTimeout + privacyTrapDangerWindow)
+
+			if armedUntil.Before(worst) {
+				t.Errorf("trapArmedUntil after %q = %v, want at least %v (worst-case travel + danger window)",
+					tc.cmd, armedUntil, worst)
 			}
 		})
 	}
@@ -363,5 +388,21 @@ func TestPrivacyTrapArmedWindowExpiry(t *testing.T) {
 
 	if d.privacyTrapArmed() {
 		t.Error("trap must not stay armed past its window")
+	}
+}
+
+// TestPrivacyTrapArmWindowCoversWorstCase pins that the armed window can
+// never drop below the worst case the daemon itself assumes: the readback
+// delay plus the settle timeout as the travel budget plus the measured
+// danger window. Shrinking any factor without growing the window would let
+// a slow far travel arrive after the protection expired.
+func TestPrivacyTrapArmWindowCoversWorstCase(t *testing.T) {
+	t.Parallel()
+
+	worst := ptzReadbackDelay + ptzSettleTimeout + privacyTrapDangerWindow
+
+	if privacyTrapArmWindow < worst {
+		t.Errorf("privacyTrapArmWindow = %v, want at least %v (readback delay + travel budget + danger window)",
+			privacyTrapArmWindow, worst)
 	}
 }
