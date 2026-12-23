@@ -184,18 +184,47 @@ func TestParseHIDResponseUnknownTrackingByte(t *testing.T) {
 	}
 }
 
+// capturedHIDFrame builds a 32-byte answer in the shape the wired camera
+// sends (captured 2026-12-22): head echo, payload length twice, payload.
+func capturedHIDFrame(head [4]byte, payload ...byte) []byte {
+	frame := make([]byte, hidBufSize)
+	copy(frame, head[:])
+	frame[5] = byte(len(payload))
+	frame[7] = byte(len(payload))
+	copy(frame[pixy.V2ResponsePayloadOffset:], payload)
+
+	return frame
+}
+
+// TestParseHIDResponseGesture pins the gesture bit to payload byte 1 of the
+// captured answer. The report is zero-padded, so its last byte never carries
+// the bit: the old last-byte rule read "disabled" from every real answer.
 func TestParseHIDResponseGesture(t *testing.T) {
 	t.Parallel()
 
+	gestureHead := [4]byte{cameraConfigPrefix, hidInterfaceGesture, gestureConfigMark1, gestureConfigMark2}
+
 	tests := []struct {
+		name     string
 		data     []byte
 		expected bool
 	}{
-		{[]byte{0x09, 0x04, 0x02, 0x00, 0x00, 0x01, 0x00, 0x01, 0x02, 0x01}, true},
-		{[]byte{0x09, 0x04, 0x02, 0x00, 0x00, 0x01, 0x00, 0x01, 0x02, 0x00}, false},
+		{"captured, enabled", capturedHIDFrame(gestureHead, gestureConfigMark3, gestureEnabledByte), true},
+		{"captured, disabled", capturedHIDFrame(gestureHead, gestureConfigMark3, 0x00), false},
+		{"last byte set, payload bit clear", append(capturedHIDFrame(gestureHead, gestureConfigMark3, 0x00)[:31], gestureEnabledByte), false},
 	}
-	for _, testCase := range tests {
-		assertGesture(t, parseHIDResponse(testCase.data), testCase.expected)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			assertGesture(t, parseHIDResponse(tc.data), tc.expected)
+		})
+	}
+
+	// A frame without the second payload byte is no answer.
+	resp := parseHIDResponse(capturedHIDFrame(gestureHead)[:gestureEnabledOffset])
+	if resp.Got {
+		t.Error("expected Got=false for a gesture frame without the enabled byte")
 	}
 }
 
