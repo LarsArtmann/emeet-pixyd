@@ -43,6 +43,18 @@ jobs:
             fi
           done
 
+      - name: Committed templ output is canonical
+        # The step above regenerated the workspace before anything compiles it,
+        # so a stale committed *_templ.go never fails a later step here, while
+        # the nix build compiles the committed file as it is. A diff means the
+        # committed output was not made by the go.mod-pinned generator.
+        run: |
+          if ! git diff --quiet -- '*_templ.go'; then
+            echo "::error title=Stale templ output::committed *_templ.go differ from what templ $(templ version) generates; run 'templ generate' with the go.mod-pinned CLI and commit the result"
+            git --no-pager diff --stat -- '*_templ.go'
+            exit 1
+          fi
+
       - name: Vet
         run: go vet ./...
 
