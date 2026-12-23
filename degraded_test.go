@@ -208,3 +208,77 @@ func waitFor(t *testing.T, timeout time.Duration, cond func() bool) bool {
 
 	return cond()
 }
+
+// TestDegraded_CLIStatusLinesPerDependency pins the TODO #270 CLI contract:
+// the status text gains one line per degraded dependency naming it plus its
+// fix hint (the web banner's hint wording).
+func TestDegraded_CLIStatusLinesPerDependency(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		reason DegradedReason
+		want   string
+	}{
+		{
+			name:   "web_server",
+			reason: degradedWebServer,
+			want:   "degraded: web-server (restart fixes it)",
+		},
+		{
+			name:   "socket_accept",
+			reason: degradedSocketAccept,
+			want:   "degraded: socket-accept (restart fixes it)",
+		},
+		{
+			name:   "extdep_ffmpeg",
+			reason: ExternalDepReason(ffmpegBin),
+			want:   "degraded: extdep:ffmpeg (install ffmpeg, then restart the daemon)",
+		},
+		{
+			name:   "extdep_v4l2ctl",
+			reason: ExternalDepReason(v4l2ctl),
+			want:   "degraded: extdep:v4l2-ctl (install v4l2-ctl, then restart the daemon)",
+		},
+		{
+			name:   "extdep_wpctl",
+			reason: ExternalDepReason(wpctl),
+			want:   "degraded: extdep:wpctl (install wpctl, then restart the daemon)",
+		},
+		{
+			name:   "extdep_notify_send",
+			reason: ExternalDepReason(notifySend),
+			want:   "degraded: extdep:notify-send (install notify-send, then restart the daemon)",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := testDaemonNoDevice(t)
+			d.markDegraded(tc.reason)
+
+			resp := d.handleCommand(t.Context(), cmdStatus)
+
+			assertCommandContains(t, resp.String(), tc.want, "status response")
+		})
+	}
+}
+
+// TestDegraded_CLIStatusLinesSorted pins the multi-reason shape: one line
+// per reason, joined in the sorted order of the /api reasons array.
+func TestDegraded_CLIStatusLinesSorted(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonNoDevice(t)
+	d.markDegraded(degradedSocketAccept)
+	d.markDegraded(ExternalDepReason(v4l2ctl))
+
+	resp := d.handleCommand(t.Context(), cmdStatus)
+
+	want := "\ndegraded: extdep:v4l2-ctl (install v4l2-ctl, then restart the daemon)\n" +
+		"degraded: socket-accept (restart fixes it)"
+
+	assertCommandContains(t, resp.String(), want, "status response")
+}

@@ -232,3 +232,60 @@ func TestWaybarBatteryClass(t *testing.T) {
 		t.Errorf("charging output class = %q, must not also tag discharging", out.Class)
 	}
 }
+
+// TestWaybarGoldenJSON_Degraded pins the TODO #270 additive Waybar shape:
+// degraded adds the boolean flag, a class tag, and one tooltip line per
+// degraded dependency, reasons sorted like the /api reasons array. The
+// healthy goldens above prove the healthy output stays byte-identical.
+func TestWaybarGoldenJSON_Degraded(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonWithState(t, pixy.DesiredTracking, false)
+	d.markDegraded(ExternalDepReason(v4l2ctl))
+	d.markDegraded(degradedSocketAccept)
+
+	output := d.waybarOutput(t.Context())
+
+	expected := waybarJSON{
+		Text: "\uf030 CAM",
+		Tooltip: "EMEET PIXY: tracking\nAudio: nc\nAuto: full\n" +
+			"Degraded: extdep:v4l2-ctl (install v4l2-ctl, then restart the daemon)\n" +
+			"Degraded: socket-accept (restart fixes it)",
+		Class:    "custom-camera tracking degraded",
+		Degraded: true,
+	}
+
+	expectedJSON, err := json.Marshal(expected)
+	if err != nil {
+		t.Fatalf("marshal expected: %v", err)
+	}
+
+	if output != string(expectedJSON) {
+		t.Errorf("golden JSON mismatch:\nwant: %s\ngot:  %s", expectedJSON, output)
+	}
+}
+
+// TestWaybarDegradedFlagOnlyWhenDegraded pins the flag omission while
+// healthy and the class tag while degraded.
+func TestWaybarDegradedFlagOnlyWhenDegraded(t *testing.T) {
+	t.Parallel()
+
+	healthy := decodeWaybar(t, testDaemonWithState(t, pixy.DesiredTracking, false))
+	if _, present := healthy["degraded"]; present {
+		t.Errorf("healthy waybar JSON must omit degraded, got: %v", healthy["degraded"])
+	}
+
+	degradedDaemon := testDaemonWithState(t, pixy.DesiredTracking, false)
+	degradedDaemon.markDegraded(degradedWebServer)
+
+	degraded := decodeWaybar(t, degradedDaemon)
+
+	if flag, ok := degraded["degraded"].(bool); !ok || !flag {
+		t.Errorf("degraded waybar JSON must carry degraded=true, got: %v", degraded["degraded"])
+	}
+
+	class, ok := degraded["class"].(string)
+	if !ok || !strings.Contains(class, " degraded") {
+		t.Errorf("degraded waybar class must carry the degraded tag, got: %v", degraded["class"])
+	}
+}

@@ -299,3 +299,38 @@ func TestHandleCommand_EmptyCommandReturnsStatus(t *testing.T) {
 	resp := d.handleCommand(context.Background(), "")
 	assertCommandContains(t, resp.String(), "camera=", "status response")
 }
+
+// TestHandleStatus_HealthyByteIdentical pins the TODO #270 additive
+// contract: a healthy daemon's status text is exactly the getStatus output,
+// with no degraded line appended.
+func TestHandleStatus_HealthyByteIdentical(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonNoDevice(t)
+
+	resp := d.handleCommand(t.Context(), cmdStatus)
+
+	assertEqual(t, resp.String(), d.getStatus(t.Context()))
+
+	if strings.Contains(resp.String(), "degraded") {
+		t.Errorf("healthy status must not mention degradation, got: %s", resp.String())
+	}
+}
+
+// TestHandleVersion_DegradedStaysSingleLine pins the TODO #270 decision for
+// the version surface: it keeps its single-line format, so no degraded line
+// is appended there (status and waybar carry the dimension).
+func TestHandleVersion_DegradedStaysSingleLine(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonNoDevice(t)
+	d.markDegraded(degradedWebServer)
+
+	resp := d.handleQueryCommand(t.Context(), []string{cmdVersion})
+
+	assertStatusPrefix(t, resp.String(), "emeet-pixyd ", "version")
+
+	if strings.Contains(resp.String(), "\n") || strings.Contains(resp.String(), "degraded") {
+		t.Errorf("version must stay single-line without degraded lines, got: %q", resp.String())
+	}
+}
