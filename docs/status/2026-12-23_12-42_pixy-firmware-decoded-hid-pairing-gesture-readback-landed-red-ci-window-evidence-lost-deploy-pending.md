@@ -41,14 +41,14 @@
 
 Three requests, all answered. Your PIXY runs firmware 2.0.4 (the HID version word equals the USB `bcdDevice`); the newest public manifest, written for the PIXY 2K, is 2.0.5 with MCU 2.0.7, so updating through EMEET STUDIO is reasonable, with a re-verification of the protocol afterwards. The teardown of the vendor package is written up in `docs/reviews/2026-12-22_pixy-firmware-teardown.html`. TODO #366 / GitHub issue #59 is resolved in code: the `09 01 01 01` word is a privacy flag and not a mode, the unused `queryTracking` is gone, HID answers are paired to their request under a read deadline, and the gesture readback reads the payload bit. On your camera `sync` now adopts `audio=live` and `gesture=true`.
 
-Four things are wrong or unfinished. CI on `origin/master` was red for about two hours and fifteen minutes because a new test file landed before the implementation that makes it pass, and I did not look at CI once during the session. The probe program and the raw captures behind the decode lived in `/tmp` and are wiped. The fix is not deployed: your running daemon is commit `d546244` and still reports `gesture:false`. The gesture write path is still unverified and, on this firmware, ineffective.
+Four things are wrong or unfinished. CI on `origin/master` was red for about two hours and twenty minutes because a new test file landed before the implementation that makes it pass, and I did not look at CI once during the session. The probe program and the raw captures behind the decode lived in `/tmp` and are wiped. The fix is not deployed: your running daemon is commit `d546244` and still reports `gesture:false`. The gesture write path is still unverified and, on this firmware, ineffective.
 
 ## Self-review
 
 ### What I forgot
 
 1. **The repo's own write-discipline lesson (2026-12-13).** I wrote `hid_pairing_test.go` first and the implementation in `hid.go` later. The daemon committed the test at 02:06:49 CET (`13df941`) and pushed two states in which it failed. The rule is in `AGENTS.md` Gotchas: write a test, run it and lint it in the step that writes it.
-2. **To read CI.** Every "green" I reported was a local run. The two failed runs were found while writing this report, eight hours later.
+2. **To read CI.** Every "green" I reported was a local run. The two failed runs were found while writing this report, ten hours later.
 3. **Where evidence goes.** `AGENTS.md` says keep it under `~/.cache/<topic>/`, never `/tmp`. The single-reader probe, the three clean captures and the hidraw deadline proof were all in `/tmp`; all gone by 12:40 CET.
 4. **That the fix is not live until SystemNix bumps this repo.** I restarted the daemon and called it done; it still runs `d546244`.
 5. **GitHub issue #59.** Resolved in code, untouched on GitHub; the draft comment `docs/drafts/2026-12-17_issue-08-query-tracking-unused.md` still describes the problem as open.
@@ -130,8 +130,8 @@ Four things are wrong or unfinished. CI on `origin/master` was red for about two
 
 | # | What | Severity | Root cause | Mitigation |
 | --- | --- | --- | --- | --- |
-| 1 | **`origin/master` was red in `Go tests` from 02:19:59 CET to 04:40 CET.** Run 51217379424 on `8915d30` and run 51218444489 on `c9094cd` failed in `TestQueryHIDState_AdoptsOnlyAnEchoingAnswer` (`hid_pairing_test.go:112-117`: `echo-mismatch refusal: got true, want false`); the first run also failed `TestMainSuite` (not isolated). First green: run 51239808118 on `243186e`. | No user impact (no release); a red badge for 2 h 15 min | I wrote the test file first (`13df941`, 02:06:49 CET) and the pairing in `hid.go` afterwards; the daemon's gate is `go build` + `go vet` only | None applied; green since 04:40 CET |
-| 2 | **I reported "all gates green" without reading CI.** | Process; masked d-1 for eight hours | Local runs taken for the whole truth | None yet (see e-2) |
+| 1 | **`origin/master` was red in `Go tests` from 02:19:59 CET to 04:40 CET.** Run 51217379424 on `8915d30` and run 51218444489 on `c9094cd` failed in `TestQueryHIDState_AdoptsOnlyAnEchoingAnswer` (`hid_pairing_test.go:112-117`: `echo-mismatch refusal: got true, want false`); the first run also failed `TestMainSuite` (not isolated). First green: run 51239808118 on `243186e`. | No user impact (no release); a red badge for 2 h 20 min | I wrote the test file first (`13df941`, 02:06:49 CET) and the pairing in `hid.go` afterwards; the daemon's gate is `go build` + `go vet` only | None applied; green since 04:40 CET |
+| 2 | **I reported "all gates green" without reading CI.** | Process; masked d-1 for ten hours | Local runs taken for the whole truth | None yet (see e-2) |
 | 3 | **The raw evidence of the hardware decode is lost.** `/tmp/pixyprobe` (probe program, `run4.txt` to `run6.txt`), `/tmp/hiddeadline`, `/tmp/fwreport`, `/tmp/epx-new`: all absent at 12:40 CET. | No user impact; the map doc's "hardware-verified" rows can no longer be checked against a capture | Evidence kept in `/tmp` against the written rule | Re-capture with a rewritten probe (c-3) |
 | 4 | **The running daemon reports `gesture:false` while the camera says gestures are on.** Same wrong readback in every released version after a `sync`. | User-visible wrong state; harmless to the hardware | The old parser read the zero padding | Fix is on master; deploy pending (b-8) |
 | 5 | **`TestOpenAPI_OfflineExamplesAreRealAnswers` failed on any machine with a camera attached** since it was written (reproduced on untouched `HEAD` in a temporary worktree). | Latent; CI has no camera | The test drove the real sysfs probe | Fixed this session |
@@ -144,7 +144,7 @@ Four things are wrong or unfinished. CI on `origin/master` was red for about two
 
 | # | Pattern | Impact | Suggested fix |
 | --- | --- | --- | --- |
-| 1 | New tests land in a watched repo before they can pass | Red CI windows (2 h 15 min this session, same class as 2026-12-13) | Write implementation and test in one step, or keep a new test file outside the tree until it is green, then move it in |
+| 1 | New tests land in a watched repo before they can pass | Red CI windows (2 h 20 min this session, same class as 2026-12-13) | Write implementation and test in one step, or keep a new test file outside the tree until it is green, then move it in |
 | 2 | CI is read by nobody during a session | Red states go unnoticed for hours | `gh run list --limit 5` at the end of every work block; consider a local hook that prints the latest run after each push |
 | 3 | Evidence in `/tmp` | Decodes become unreproducible | Probe tools in `tools/`, captures under `testdata/`, scratch under `~/.cache/<topic>/` |
 | 4 | Every HID parser slices offsets by hand and ignores the declared length | Wrong-length frames pass; the gesture bug lived here | One `Frame` decoder (head, length, payload) with length validation, used by `queryHIDState` and the V2 parsers |
