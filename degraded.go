@@ -5,6 +5,7 @@ package main
 import (
 	"log/slog"
 	"slices"
+	"strings"
 )
 
 // DegradedReason is a stable degradation identifier surfaced by
@@ -86,4 +87,35 @@ func (d *Daemon) degradedReasonsSortedLocked() []string {
 	slices.Sort(reasons)
 
 	return reasons
+}
+
+// degradedFixHint returns the actionable fix for one degradation reason:
+// the web banner's "restart fixes it", or installing the missing helper
+// binary and restarting for the extdep family.
+func degradedFixHint(reason string) string {
+	if binary, ok := strings.CutPrefix(reason, degradedExternalDepPrefix); ok {
+		return "install " + binary + ", then restart the daemon"
+	}
+
+	return "restart fixes it"
+}
+
+// degradedStatusLines returns one human-readable CLI line per active
+// degradation (sorted like the /api reasons array); nil while healthy so
+// healthy CLI output stays byte-identical.
+func (d *Daemon) degradedStatusLines() []string {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	reasons := d.degradedReasonsSortedLocked()
+	if len(reasons) == 0 {
+		return nil
+	}
+
+	lines := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		lines = append(lines, "degraded: "+reason+" ("+degradedFixHint(reason)+")")
+	}
+
+	return lines
 }

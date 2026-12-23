@@ -60,14 +60,14 @@ const (
 func (d *Daemon) handleCommand(ctx context.Context, cmd string) CommandResult {
 	parts := strings.Fields(cmd)
 	if len(parts) == 0 {
-		return okResult(d.getStatus(ctx))
+		return okResult(d.appendDegradedLines(d.getStatus(ctx)))
 	}
 
 	var result CommandResult
 
 	switch parts[0] {
 	case cmdStatus:
-		result = okResult(d.getStatus(ctx))
+		result = okResult(d.appendDegradedLines(d.getStatus(ctx)))
 
 	case cmdBattery:
 		result = d.handleBatteryCommand(ctx)
@@ -101,6 +101,18 @@ func (d *Daemon) handleCommand(ctx context.Context, cmd string) CommandResult {
 	recordCommandMetric(ctx, parts[0], result)
 
 	return result
+}
+
+// appendDegradedLines appends one CLI line per degraded dependency
+// (TODO #270) to a status text; a healthy daemon's output stays
+// byte-identical because degradedStatusLines returns nil then.
+func (d *Daemon) appendDegradedLines(status string) string {
+	lines := d.degradedStatusLines()
+	if len(lines) == 0 {
+		return status
+	}
+
+	return status + "\n" + strings.Join(lines, "\n")
 }
 
 // handleMutatingCommandWithV4L2Lock scopes a move-path mutating command

@@ -25,6 +25,10 @@ type waybarJSON struct {
 	// absent while no camera write is being retried, so existing consumers
 	// keep parsing unchanged.
 	CameraReassertPending bool `json:"cameraReassertPending,omitzero"`
+
+	// Degraded is additive (TODO #270): absent while the daemon runs
+	// healthy, so existing consumers keep parsing unchanged.
+	Degraded bool `json:"degraded,omitzero"`
 }
 
 const tooltipInitSize = 64
@@ -63,6 +67,13 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 	// not be on the hardware yet.
 	if s.CameraReassertPending {
 		class += " reassert-pending"
+	}
+
+	// Degraded daemon (TODO #270): tag the class so user CSS can style a
+	// bar whose daemon misses optional capabilities (the same conditional
+	// suffix slot as " in-call" and " reassert-pending").
+	if len(s.DegradedReasons) > 0 {
+		class += " degraded"
 	}
 
 	var tooltip strings.Builder
@@ -106,6 +117,17 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		tooltip.WriteString(s.Update.Version)
 	}
 
+	// Degraded daemon (TODO #270): one line per degraded dependency so the
+	// tooltip explains which optional capability is missing; wording mirrors
+	// the web banner's fix hint.
+	for _, reason := range s.DegradedReasons {
+		tooltip.WriteString("\nDegraded: ")
+		tooltip.WriteString(reason)
+		tooltip.WriteString(" (")
+		tooltip.WriteString(degradedFixHint(reason))
+		tooltip.WriteString(")")
+	}
+
 	// Battery line (TODO #139) appears only when the device answers the
 	// official HID battery queries; waybar output stays stable otherwise.
 	// A reading additionally tags the class with charging/discharging so
@@ -138,6 +160,8 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		UnsupportedHint: s.UnsupportedHint,
 
 		CameraReassertPending: s.CameraReassertPending,
+
+		Degraded: len(s.DegradedReasons) > 0,
 	}
 
 	data, err := json.Marshal(out)
