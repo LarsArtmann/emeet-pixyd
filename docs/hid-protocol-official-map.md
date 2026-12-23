@@ -270,7 +270,7 @@ privacy state:
 | `09 02 01 01`               | CMD_SET_PRIVACY_TRIGGER_TIME     | 4 zero bytes                           | Privacy timer off                                                 |
 | `09 02 02 00`               | CMD_GET_PRIVACY_TRIGGER_TIME     | `20`                                   | Constant                                                          |
 | `09 05 00 04`               | CMD_SET_MUSIC_MODE               | `02` = live                            | The audio readback (riding the SET head)                          |
-| `09 04 02 01`               | CMD_SET_GESTURE_RECOG_STA        | `02 01` = [type 2][enabled]            | Enabled bit at payload byte 1 (offset 9); unchanged by our config+commit write (#368) |
+| `09 04 02 01`               | CMD_SET_GESTURE_RECOG_STA        | `02 01` = `[type 2][enabled]`        | Enabled bit at payload byte 1 (offset 9); unchanged by our config+commit write (#368) |
 | `09 04 01 01`               | CMD_SET_TARGET_TRACK             | 21 zero bytes                          | Variant 0 = none                                                  |
 | `09 01 00 03`               | CMD_GET_POWER_MANAGE_MODE        | 12 ASCII digits                        | A per-device identifier (deliberately not published)             |
 | `09 01 00 04`               | CMD_GET_SN                       | `04 20` = 0x2004                       | Version word, equal to USB `bcdDevice`                           |
