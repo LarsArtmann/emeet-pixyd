@@ -56,6 +56,7 @@ func newFeedJSONServer(t *testing.T, status int, body string) *httptest.Server {
 	return newJSONServer(t, status, body)
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_Success(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusOK, `{"tag_name":"v0.8.0","html_url":"https://example.com/v0.8.0"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -70,6 +71,7 @@ func TestFetchLatestReleaseFeed_Success(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP403(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusForbidden, `{"message":"forbidden"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -83,6 +85,7 @@ func TestFetchLatestReleaseFeed_HTTP403(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP404(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -96,6 +99,7 @@ func TestFetchLatestReleaseFeed_HTTP404(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP429(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusTooManyRequests, `{"message":"rate limited"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -109,6 +113,7 @@ func TestFetchLatestReleaseFeed_HTTP429(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP500(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusInternalServerError, `{"message":"boom"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -122,6 +127,7 @@ func TestFetchLatestReleaseFeed_HTTP500(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_MalformedJSON(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusOK, `not-json{`)
 	overrideUpdateHTTPClient(t, server)
@@ -135,6 +141,7 @@ func TestFetchLatestReleaseFeed_MalformedJSON(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.decode")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_TransportError(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusOK, `{}`)
 	overrideUpdateHTTPClient(t, server)
@@ -149,6 +156,7 @@ func TestFetchLatestReleaseFeed_TransportError(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.fetch")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_ContextCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -165,6 +173,7 @@ func TestFetchLatestReleaseFeed_ContextCancelled(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.fetch")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_Success(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusOK, `{"status":"behind","behind_by":5}`)
 	overrideUpdateHTTPClient(t, server)
@@ -179,6 +188,7 @@ func TestFetchReleaseCompare_Success(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_HTTP403(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusForbidden, `{"message":"rate limited"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -192,6 +202,7 @@ func TestFetchReleaseCompare_HTTP403(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_HTTP404(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -205,6 +216,7 @@ func TestFetchReleaseCompare_HTTP404(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_HTTP500(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusInternalServerError, `{"message":"boom"}`)
 	overrideUpdateHTTPClient(t, server)
@@ -218,6 +230,7 @@ func TestFetchReleaseCompare_HTTP500(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_MalformedJSON(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusOK, `{invalid`)
 	overrideUpdateHTTPClient(t, server)
@@ -231,6 +244,7 @@ func TestFetchReleaseCompare_MalformedJSON(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.decode")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_TransportError(t *testing.T) {
 	server := newFeedJSONServer(t, http.StatusOK, `{}`)
 	overrideUpdateHTTPClient(t, server)
@@ -245,6 +259,7 @@ func TestFetchReleaseCompare_TransportError(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.fetch")
 }
 
+//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_ContextDeadlineExceeded(t *testing.T) {
 	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()

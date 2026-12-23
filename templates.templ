@@ -166,7 +166,7 @@ templ previewStage(s webStatus) {
 // ---------------------------------------------------------------------------
 templ statusPanel(s webStatus) {
 	<div id="status-panel" style="position:relative">
-		<span id="document-title-signal" hidden data-signals:documentTitle={ fmt.Sprintf("'%s'", s.Camera) }></span>
+		<span id="document-title-signal" hidden data-signals={ fmt.Sprintf("{documentTitle:'%s'}", s.Camera) }></span>
 		if s.Degraded {
 			<div id="degraded-banner" class="degraded-banner" role="alert">
 				<span class="offline-dot"></span>
