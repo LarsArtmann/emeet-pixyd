@@ -327,6 +327,7 @@ func TestUpdateMetrics_DevBuildAndDisabledCheckNeverRecord(t *testing.T) {
 
 	requireGaugeValue(t, "emeet_pixyd_update_available", 0)
 	requireGaugeValue(t, "emeet_pixyd_update_last_check_timestamp_seconds", 0)
+
 	if dev.releaseCalls != 0 {
 		t.Errorf("release feed calls = %d, want 0 for an uncomparable version", dev.releaseCalls)
 	}
@@ -339,6 +340,7 @@ func TestUpdateMetrics_DevBuildAndDisabledCheckNeverRecord(t *testing.T) {
 
 	requireGaugeValue(t, "emeet_pixyd_update_available", 0)
 	requireGaugeValue(t, "emeet_pixyd_update_last_check_timestamp_seconds", 0)
+
 	if disabled.releaseCalls != 0 {
 		t.Errorf("release feed calls = %d, want 0 while disabled", disabled.releaseCalls)
 	}
