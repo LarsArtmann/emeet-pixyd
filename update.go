@@ -54,8 +54,9 @@ type UpdateInfo struct {
 // lock (never d.mu — availability changes on a slow network cadence fully
 // independent of camera state, and snapshot() only reads it as a leaf lock).
 type updateState struct {
-	mu     sync.RWMutex
-	update *UpdateInfo
+	mu        sync.RWMutex
+	update    *UpdateInfo
+	lastCheck time.Time
 }
 
 // get returns the currently known update, nil when none is known.
@@ -84,6 +85,25 @@ func sameUpdate(a, b *UpdateInfo) bool {
 	}
 
 	return a.Version == b.Version && a.URL == b.URL
+}
+
+func (u *updateState) markChecked(at time.Time) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	u.lastCheck = at
+}
+
+func (u *updateState) metricsSnapshot() (bool, float64) {
+	u.mu.RLock()
+	defer u.mu.RUnlock()
+
+	available := u.update != nil
+	if u.lastCheck.IsZero() {
+		return available, 0
+	}
+
+	return available, float64(u.lastCheck.UnixNano()) / float64(time.Second)
 }
 
 // githubRelease is the subset of the GitHub releases/latest payload the
@@ -290,6 +310,13 @@ func isHexDigit(ch rune) bool {
 	return ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'f' || ch >= 'A' && ch <= 'F'
 }
 
+func (d *Daemon) recordCompletedUpdateCheck(ctx context.Context) {
+	d.updates.markChecked(time.Now())
+
+	available, lastCheck := d.updates.metricsSnapshot()
+	recordUpdateMetrics(ctx, available, lastCheck)
+}
+
 // checkForUpdate runs one upstream release check against the injected feed
 // functions and records the verdict. current is the running buildVersion. A
 // version that cannot be compared ("dev") returns before any network use;
@@ -309,11 +336,15 @@ func (d *Daemon) checkForUpdate(ctx context.Context, current string) {
 	if err != nil {
 		slog.Debug("update check failed", "error", err, "current", current)
 
+		d.recordCompletedUpdateCheck(ctx)
+
 		return
 	}
 
 	newer, err := d.newerThanCurrent(ctx, current, release)
 	if err != nil {
+		d.recordCompletedUpdateCheck(ctx)
+
 		return // already debug-logged; keep the last known observation
 	}
 
@@ -328,6 +359,8 @@ func (d *Daemon) checkForUpdate(ctx context.Context, current string) {
 	if d.updates.set(update) {
 		d.broadcastStateChanged()
 	}
+
+	d.recordCompletedUpdateCheck(ctx)
 }
 
 // commitBehindRelease resolves the flake-build channel: the running build
