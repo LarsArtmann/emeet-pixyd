@@ -602,8 +602,9 @@ func TestSimulator_SyncState_ReassertsCameraAndAdoptsSecondary(t *testing.T) {
 	sim.state.gesture = true
 	sim.state.mu.Unlock()
 
-	// syncState never adopts camera mode from the unreliable V1 query; it
-	// re-asserts the daemon's belief and adopts audio/gesture from hardware.
+	// syncState never adopts camera mode from the SET_DEVICE_MODE privacy
+	// flag; it re-asserts the daemon's belief and adopts audio/gesture from
+	// hardware.
 	result := d.syncState(context.Background())
 	if result.Err != nil {
 		t.Fatalf("syncState failed: %v", result.Err)
@@ -686,18 +687,22 @@ func TestSimulator_SendRecvResponse_ProducesCorrectBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Verify response uses the same byte layout the daemon expects
-	expected := make([]byte, hidRespBufSize)
-	expected[0] = cameraConfigPrefix
-	expected[1] = hidInterfaceTracking
-	expected[2] = cameraConfigMarker
-	expected[5] = cameraConfigMarker
-	expected[7] = cameraConfigMarker
-	expected[8] = hidBytePrivacy
+	// The response uses the layout the wired camera answers with (captured
+	// 2026-12-22): head echo, payload length twice, payload at offset 8.
+	expected := []byte{
+		cameraConfigPrefix, hidInterfaceTracking, 0x01, 0x01,
+		0x00, 0x01, 0x00, 0x01,
+		hidBytePrivacy,
+	}
 
-	// Only check the meaningful bytes (rest is zero-padded)
-	if !bytes.Equal(resp[:9], expected[:9]) {
-		t.Errorf("response bytes mismatch:\n got: %x\nwant: %x", resp[:9], expected[:9])
+	if !bytes.Equal(resp[:len(expected)], expected) {
+		t.Errorf("response bytes mismatch:\n got: %x\nwant: %x", resp[:len(expected)], expected)
+	}
+
+	zeroTail := make([]byte, hidRespBufSize-len(expected))
+
+	if !bytes.Equal(resp[len(expected):], zeroTail) {
+		t.Error("response tail is not zero-padded")
 	}
 }
 
@@ -1242,16 +1247,13 @@ func TestBuildResponse_ByteLayout(t *testing.T) {
 				t.Errorf("[1]: got 0x%02x, want 0x%02x", resp[1], tc.wantIface)
 			}
 
-			if resp[2] != cameraConfigMarker {
-				t.Errorf("[2]: got 0x%02x, want 0x%02x", resp[2], cameraConfigMarker)
+			if !bytes.Equal(resp[:hidHeadLen], tc.query[:hidHeadLen]) {
+				t.Errorf("head: got %x, want the request head %x", resp[:hidHeadLen], tc.query[:hidHeadLen])
 			}
 
-			if resp[5] != cameraConfigMarker {
-				t.Errorf("[5]: got 0x%02x, want 0x%02x", resp[5], cameraConfigMarker)
-			}
-
-			if resp[7] != cameraConfigMarker {
-				t.Errorf("[7]: got 0x%02x, want 0x%02x", resp[7], cameraConfigMarker)
+			// A 1-byte payload is declared twice as a big-endian u16.
+			if want := []byte{0x00, 0x01, 0x00, 0x01}; !bytes.Equal(resp[4:8], want) {
+				t.Errorf("length dword: got %x, want %x", resp[4:8], want)
 			}
 
 			if resp[8] != tc.wantMode {
@@ -1261,55 +1263,51 @@ func TestBuildResponse_ByteLayout(t *testing.T) {
 	}
 }
 
-func TestBuildResponse_GestureLastByte(t *testing.T) {
+// TestBuildResponse_GesturePayloadBit pins the gesture answer to the frame the
+// wired camera sends (captured 2026-12-22): head echo, a declared 2-byte
+// payload [gesture type][enabled bit] at offsets 8 and 9, zero tail.
+func TestBuildResponse_GesturePayloadBit(t *testing.T) {
 	t.Parallel()
 
 	query := []byte{cameraConfigPrefix, hidInterfaceGesture, gestureConfigMark1, gestureConfigMark2}
 
-	t.Run("enabled", func(t *testing.T) {
-		t.Parallel()
+	tests := []struct {
+		name    string
+		gesture bool
+		enabled byte
+	}{
+		{name: "enabled", gesture: true, enabled: gestureEnabledByte},
+		{name: "disabled", gesture: false, enabled: 0x00},
+	}
 
-		s := newPixyProtocolState()
-		s.mu.Lock()
-		s.gesture = true
-		s.mu.Unlock()
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-		resp, err := s.buildResponse(query)
-		if err != nil {
-			t.Fatal(err)
-		}
+			s := newPixyProtocolState()
+			s.mu.Lock()
+			s.gesture = tc.gesture
+			s.mu.Unlock()
 
-		if resp[hidRespBufSize-1] != gestureEnabledByte {
-			t.Errorf("resp[last]: got 0x%02x, want 0x%02x", resp[hidRespBufSize-1], gestureEnabledByte)
-		}
+			resp, err := s.buildResponse(query)
+			if err != nil {
+				t.Fatal(err)
+			}
 
-		// Verify markers are present in the response
-		if resp[0] != cameraConfigPrefix {
-			t.Errorf("[0]: got 0x%02x", resp[0])
-		}
+			want := []byte{
+				cameraConfigPrefix, hidInterfaceGesture, gestureConfigMark1, gestureConfigMark2,
+				0x00, 0x02, 0x00, 0x02,
+				gestureConfigMark3, tc.enabled,
+			}
+			if !bytes.Equal(resp[:len(want)], want) {
+				t.Errorf("gesture answer:\n got: %x\nwant: %x", resp[:len(want)], want)
+			}
 
-		if resp[1] != hidInterfaceGesture {
-			t.Errorf("[1]: got 0x%02x, want 0x%02x", resp[1], hidInterfaceGesture)
-		}
-	})
-
-	t.Run("disabled", func(t *testing.T) {
-		t.Parallel()
-
-		s := newPixyProtocolState()
-		s.mu.Lock()
-		s.gesture = false
-		s.mu.Unlock()
-
-		resp, err := s.buildResponse(query)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if resp[hidRespBufSize-1] != 0x00 {
-			t.Errorf("resp[last]: got 0x%02x, want 0x00 (disabled)", resp[hidRespBufSize-1])
-		}
-	})
+			if resp[hidRespBufSize-1] != 0x00 {
+				t.Errorf("resp[last]: got 0x%02x, want zero padding", resp[hidRespBufSize-1])
+			}
+		})
+	}
 }
 
 // --- queryHIDState[T] Generic Wrapper End-to-End ---

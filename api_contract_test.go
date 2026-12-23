@@ -373,6 +373,10 @@ func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 	t.Parallel()
 
 	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
+	// The sweep drives POST /api/probe; the real sysfs probe would find a
+	// camera wired to a hardware-bearing machine and end the "absent" premise.
+	d.deps.probeDevices = func([]pixy.USBProductID) probeResult { return probeResult{} }
+
 	server := apiServer(t, d)
 	document := openAPIDocument()
 	decoded := documentJSON(t, document)

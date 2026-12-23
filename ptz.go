@@ -245,11 +245,15 @@ func (d *Daemon) handlePTZCommand(ctx context.Context, parts []string) CommandRe
 	// The cache carries the commanded position from here on: the panel shows
 	// the target at once instead of a reading taken while the motor travels,
 	// and a following relative move builds on it. Without a known base the
-	// other axes are unknown, so the cache stays invalid until the readback
-	// supplies a full position.
+	// other axes are still unknown: they are read now (the moved axis was not
+	// travelling before this write), and when the camera stays unreadable the
+	// cache stays invalid until the readback supplies a full position.
 	if known {
 		d.ptzCache.Set(base.Set(axis, val), ptzCacheTTL)
+	} else if read, err := d.deps.parsePTZ(ctx, videoDev); err == nil {
+		d.ptzCache.Set(read.Clamp().Set(axis, val), ptzCacheTTL)
 	} else {
+		slog.Debug("camera position read failed after the move", "device", videoDev, "error", err)
 		d.ptzCache.Invalidate()
 	}
 
@@ -310,15 +314,16 @@ func (d *Daemon) currentPTZ(ctx context.Context, videoDev string) (pixy.PTZValue
 	return read, true
 }
 
-// displayedPTZ is the position the web panel and the API report: the cached
+// reportedPTZ is the best position the daemon can vouch for: the cached
 // position while it is fresh, otherwise a hardware read. When the read
-// fails, the last position ever read stands in, because a stale position is
-// closer to the truth than a made-up one; a daemon that never read the
-// camera shows the home position. A failed read is never cached, so the next
-// render tries the hardware again.
-func (d *Daemon) displayedPTZ(ctx context.Context, videoDev string) pixy.PTZValues {
+// fails, the last position it had stands in, because a position that was
+// true once is closer to the truth than a made-up one. known is false only
+// when the daemon never had a position: a caller that reports positions to a
+// machine must then say so instead of inventing one. A failed read is never
+// cached, so the next call tries the hardware again.
+func (d *Daemon) reportedPTZ(ctx context.Context, videoDev string) (pixy.PTZValues, bool) {
 	if cached, fresh := d.ptzCache.Get(); fresh {
-		return cached
+		return cached, true
 	}
 
 	read, err := d.deps.parsePTZ(ctx, videoDev)
@@ -328,16 +333,29 @@ func (d *Daemon) displayedPTZ(ctx context.Context, videoDev string) pixy.PTZValu
 		// The zero value is never a cached position (a zoom of 0 is outside
 		// the hardware range), so it means nothing was ever read.
 		if last, _ := d.ptzCache.Get(); last != (pixy.PTZValues{}) {
-			return last
+			return last, true
 		}
 
-		return pixy.HomePTZ()
+		return pixy.PTZValues{}, false
 	}
 
 	read = read.Clamp()
 	d.ptzCache.Set(read, ptzCacheTTL)
 
-	return read
+	return read, true
+}
+
+// displayedPTZ is the position the web panel shows: reportedPTZ, and the home
+// position while the daemon has none. A slider needs a value inside its
+// range; the panel is the only surface allowed that placeholder, and every
+// such value stays inside the hardware range.
+func (d *Daemon) displayedPTZ(ctx context.Context, videoDev string) pixy.PTZValues {
+	position, known := d.reportedPTZ(ctx, videoDev)
+	if !known {
+		return pixy.HomePTZ()
+	}
+
+	return position
 }
 
 // relativePositionUnknown explains a refused relative move: what was asked,

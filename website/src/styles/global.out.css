@@ -785,6 +785,9 @@
     --tw-tracking: var(--tracking-tighter);
     letter-spacing: var(--tracking-tighter);
   }
+  .text-wrap {
+    text-wrap: wrap;
+  }
   .whitespace-nowrap {
     white-space: nowrap;
   }
@@ -930,6 +933,9 @@
   }
   .\[sta\:u8\] {
     sta: u8;
+  }
+  .\[transient\:ptz\.relative_position_unknown\] {
+    transient: ptz.relative position unknown;
   }
   .\[transient\:x\] {
     transient: x;

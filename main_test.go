@@ -75,7 +75,7 @@ func noopParsePTZ(_ context.Context, _ string) (pixy.PTZValues, error) {
 
 // errPTZReadFailedForTest is what a failing position read returns: the model
 // of a camera that cannot be read.
-var errPTZReadFailedForTest = errorfamily.NewTransient(
+var errPTZReadFailedForTest error = errorfamily.NewTransient(
 	"ptz.read_failed",
 	"test: camera position unreadable",
 )

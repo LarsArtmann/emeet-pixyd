@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -49,6 +50,7 @@ const (
 	hidRespBufSize = 64
 	hidMinLen      = 9
 	hidDebugLen    = 16
+	hidHeadLen     = 4
 
 	hidInterfaceTracking = 0x01
 	hidInterfaceAudio    = 0x05
@@ -56,13 +58,14 @@ const (
 
 	hidResponseMs = 500
 
-	cameraConfigPrefix byte = 0x09
-	cameraConfigMarker byte = 0x01
-	audioConfigMarker  byte = 0x00
-	gestureConfigMark1 byte = 0x02
-	gestureConfigMark2 byte = 0x01
-	gestureConfigMark3 byte = 0x02
-	gestureEnabledByte byte = 0x01
+	cameraConfigPrefix   byte = 0x09
+	cameraConfigMarker   byte = 0x01
+	audioConfigMarker    byte = 0x00
+	gestureConfigMark1   byte = 0x02
+	gestureConfigMark2   byte = 0x01
+	gestureConfigMark3   byte = 0x02
+	gestureEnabledByte   byte = 0x01
+	gestureEnabledOffset      = 9
 
 	hidCommandSleepMs = 200
 
@@ -208,41 +211,85 @@ func (h *hidrawDevice) SendRecv(
 			WithContext("report_head", hidReportHead(report))
 	}
 
-	type readResult struct {
-		data []byte
-		err  error
+	// One read loop under a deadline, no helper goroutine: a goroutine left
+	// in a blocking read keeps the descriptor open and swallows the next
+	// report. The camera also pushes unsolicited frames (a mode-change frame
+	// and a privacy event, captured 2026-12-22), so only a report that echoes
+	// the request head counts as the answer; anything else is skipped.
+	if deadlineErr := hidFile.SetReadDeadline(hidReadDeadline(ctx)); deadlineErr != nil {
+		return nil, errorfamily.WrapTransientf(
+			deadlineErr, "hid.recv_deadline", "set read deadline on hidraw %s", h.path,
+		).WithContext("device", h.String()).
+			WithContext("report_head", hidReportHead(report))
 	}
 
-	resultChan := make(chan readResult, 1)
+	head, headKnown := hidRequestHead(report)
 
-	go func() {
+	for {
 		resp := make([]byte, hidRespBufSize)
 
 		n, readErr := hidFile.Read(resp)
-		resultChan <- readResult{resp[:n], readErr}
-	}()
+		if readErr != nil {
+			if !errors.Is(readErr, os.ErrDeadlineExceeded) {
+				return nil, errorfamily.Wrapf(
+					readErr,
+					errorfamily.Classify(readErr),
+					"hid.recv_read",
+					"hidSendRecv %s read",
+					h.path,
+				).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
+			}
 
-	timeout := time.NewTimer(hidResponseTimeout)
-	defer timeout.Stop()
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, pixy.Wrapf(ctxErr, "hid.recv_ctx", "hidSendRecv %s", h.path)
+			}
 
-	select {
-	case <-ctx.Done():
-		return nil, pixy.Wrapf(ctx.Err(), "hid.recv_ctx", "hidSendRecv %s", h.path)
-	case r := <-resultChan:
-		if r.err != nil {
-			return nil, errorfamily.Wrapf(
-				r.err,
-				errorfamily.Classify(r.err),
-				"hid.recv_read",
-				"hidSendRecv %s read",
-				h.path,
-			).WithContext("device", h.String()).WithContext("report_head", hidReportHead(report))
+			// No answer within the budget; the contract stays "no response".
+			return nil, nil
 		}
 
-		return r.data, nil
-	case <-timeout.C:
-		return nil, nil
+		if !headKnown || pixy.EchoesHead(resp[:n], head) {
+			return resp[:n], nil
+		}
+
+		slog.Debug("HID frame is not the answer, skipped",
+			"frame", hidHeadHex(resp[:n]), "want", hidHeadHex(report))
 	}
+}
+
+// hidReadDeadline is the read budget of one query: the fixed response timeout,
+// shortened to the context's own deadline when that is earlier.
+func hidReadDeadline(ctx context.Context) time.Time {
+	deadline := time.Now().Add(hidResponseTimeout)
+	if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
+		return ctxDeadline
+	}
+
+	return deadline
+}
+
+// hidRequestHead returns the first four bytes of a request as the head its
+// answer must echo; ok is false for a report too short to carry a head.
+func hidRequestHead(report []byte) (pixy.V2Head, bool) {
+	var head pixy.V2Head
+
+	if len(report) < len(head) {
+		return head, false
+	}
+
+	copy(head[:], report[:len(head)])
+
+	return head, true
+}
+
+// hidHeadHex renders a report's first four bytes for error context. A shorter
+// report yields "short".
+func hidHeadHex(report []byte) string {
+	if len(report) < hidHeadLen {
+		return "short"
+	}
+
+	return hex.EncodeToString(report[:hidHeadLen])
 }
 
 // hidReportHead renders the first byte of a HID report (e.g. "0x09") for error
@@ -265,11 +312,12 @@ func newHIDResponse(got bool) hidResponse {
 }
 
 func parseHIDResponse(data []byte) hidResponse {
-	// HID response layout (9+ bytes):
-	//   data[0] = report prefix (0x09 = camera config)
-	//   data[1] = interface (0x01=tracking, 0x04=gesture, 0x05=audio)
-	//   data[2..7] = markers/padding
-	//   data[8] = mode byte (tracking/audio/gesture state)
+	// HID response layout (hardware capture 2026-12-22, a 32-byte report):
+	//   data[0..3] = echo of the request head (0x09 = camera config prefix)
+	//   data[1]    = interface (0x01=tracking, 0x04=gesture, 0x05=audio)
+	//   data[4..7] = payload length twice, big-endian u16
+	//   data[8]    = mode byte (tracking/audio) or the gesture type
+	//   data[9]    = the gesture enabled bit (a 2-byte payload)
 	if len(data) < hidMinLen {
 		return newHIDResponse(false)
 	}
@@ -307,8 +355,14 @@ func parseHIDResponse(data []byte) hidResponse {
 			resp.Got = false
 		}
 	case data[0] == cameraConfigPrefix && data[1] == hidInterfaceGesture:
-		// Gesture has no discrete "mode" — the trailing byte is the on/off bit.
-		resp.Gesture = data[len(data)-1] == gestureEnabledByte
+		// The answer carries a 2-byte payload [gesture type][enabled bit]
+		// (hardware capture 2026-12-22: `09 04 02 01 | 00 02 00 02 | 02 01`).
+		// The report is zero-padded, so its LAST byte never carries the bit.
+		if len(data) <= gestureEnabledOffset {
+			resp.Got = false
+		} else {
+			resp.Gesture = data[gestureEnabledOffset] == gestureEnabledByte
+		}
 	default:
 		resp.Got = false
 	}
@@ -380,6 +434,19 @@ func queryHIDState[T any](
 			"queryHIDState dev=%s",
 			dev,
 		).WithContext("device", dev.String()).WithContext("report_head", hidReportHead(payload))
+	}
+
+	// A value is adopted only from a frame that echoes the request head: the
+	// camera pushes mode-change and privacy frames nobody asked for.
+	if head, ok := hidRequestHead(payload); ok && !pixy.EchoesHead(resp, head) {
+		return zero, errorfamily.WrapTransientf(
+			errUnrecognizedHID,
+			"hid.query_echo_mismatch",
+			"queryHIDState dev=%s",
+			dev,
+		).WithContext("device", dev.String()).
+			WithContext("report_head", hidHeadHex(payload)).
+			WithContext("response_head", hidHeadHex(resp))
 	}
 
 	return extract(parsed), nil
