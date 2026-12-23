@@ -201,12 +201,15 @@ responses echo the request head).
 **Evidence grades:** `assumed` → `statically-evidenced-Beta.25` (x64
 disassembly) → `statically-evidenced-2.0.3` (Mac cmdtable) →
 `hardware-verified` (#166). Facts below are statically-evidenced-Beta.25
-unless noted; hardware confirmation is pending for all of them.
+unless noted; the 2026-12-22 capture on the wired PIXY 4K is marked
+`hardware-verified` and lives in the bullet block at the end of this section.
 
 - **Response framing** (parser cluster dispatcher `0x1403cc427`, per-command
-  parsers): every response must (a) echo the 4-byte request head in
-  `resp[0..3]`, (b) be ≥ 9 bytes, (c) carry its first payload byte at
-  **offset 8** — bytes 4..7 are a reserved dword of unknown meaning.
+  parsers; `hardware-verified` 2026-12-22): every response must (a) echo the
+  4-byte request head in `resp[0..3]`, (b) be ≥ 9 bytes, (c) carry its first
+  payload byte at **offset 8** — bytes 4..7 are the payload length TWICE as
+  a big-endian u16 (a 1-byte answer reads `00 01 00 01`), no longer a
+  "reserved dword". Input reports are 32 bytes, zero-padded after the payload.
   Implemented in our parsers via `pixy.V2ResponsePayloadOffset`; the
   dispatcher routes commands by `resp[1] & 0x1F` (motor-MCU `0x63` routes as
   `0x03`).
@@ -229,9 +232,12 @@ unless noted; hardware confirmation is pending for all of them.
   `[motorType:u8]` (dev byte computed via mergeType(3,3)); the response is
   min 0x11: `[motorType:u8 @8][speed:f32 @9][limit:f32 @0xd]` — our
   `pixy.MotorSpeedReading` shape. Which head the wired firmware answers for
-  speed (`09 63 01 03` vs the 2.0.3 `09 03 01 13`) is a #166 pin.
+  speed (`09 63 01 03` vs the 2.0.3 `09 03 01 13`) is a #166 pin
+  (`hardware-verified` 2026-12-22: both answer, neither with a value — see
+  the capture block below).
 - **Echo routing mask**: every parser masks `resp[1] & 0x1F` before the echo
-  comparison; implemented in `pixy.v2EchoMatches`.
+  comparison; implemented in `pixy.v2EchoMatches`, exported as
+  `pixy.EchoesHead` — the ONE pairing rule of every HID answer.
 - **Battery level** (parser `0x14017a710`): raw u8 at offset 8.
 - **ChargeSta** (parser `0x14017a7d0` + consumer code `0x1403ccbf8`):
   `0` = discharging, `1|2` = charging (`(sta-1) <= 1` predicate); the 1-vs-2
@@ -249,6 +255,44 @@ unless noted; hardware confirmation is pending for all of them.
   constant table — and its callers are vtable-indirect, so the value decode
   needs hardware tracing (usbmon) rather than more static reading. (The
   earlier `0x1403c53c0` pointer is a Qt copy helper, not a payload builder.)
+
+**Hardware decode (2026-12-22, `hardware-verified`)** — PIXY 4K (`328f:00c0`,
+USB `bcdDevice` 0x2004), daemon stopped, ONE reader owning the hidraw
+descriptor (two readers steal each other's reports), every answer paired to
+its request by the echoed head, each head sent in the idle, tracking and
+privacy state:
+
+| Request head                | Official name                     | Answer payload                         | Reading                                                          |
+| --------------------------- | -------------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
+| `09 01 01 01`               | CMD_SET_DEVICE_MODE              | `02` privacy, `03` idle AND tracking   | A privacy flag, never a three-way mode. The config report alone flips it; the commit only echoes it |
+| `09 01 01 00`               | CMD_GET_DEVICE_ALIAS             | `40` after an idle config, `20` else   | Undecoded                                                         |
+| `09 02 01 00`               | CMD_GET_DEVICE_MODE              | `20` in every state                    | Constant, not a mode readback                                    |
+| `09 02 01 01`               | CMD_SET_PRIVACY_TRIGGER_TIME     | 4 zero bytes                           | Privacy timer off                                                 |
+| `09 02 02 00`               | CMD_GET_PRIVACY_TRIGGER_TIME     | `20`                                   | Constant                                                          |
+| `09 05 00 04`               | CMD_SET_MUSIC_MODE               | `02` = live                            | The audio readback (riding the SET head)                          |
+| `09 04 02 01`               | CMD_SET_GESTURE_RECOG_STA        | `02 01` = `[type 2][enabled]`        | Enabled bit at payload byte 1 (offset 9); unchanged by our config+commit write (#368) |
+| `09 04 01 01`               | CMD_SET_TARGET_TRACK             | 21 zero bytes                          | Variant 0 = none                                                  |
+| `09 01 00 03`               | CMD_GET_POWER_MANAGE_MODE        | 12 ASCII digits                        | A per-device identifier (deliberately not published)             |
+| `09 01 00 04`               | CMD_GET_SN                       | `04 20` = 0x2004                       | Version word, equal to USB `bcdDevice`                           |
+| `09 63 01 03` + motor       | CMD_SET_MOTOR_SPEED              | 9 zero bytes                           | No value in this build                                            |
+| `09 03 01 13` + motor       | CMD_GET_MOTOR_SPEED              | `20`                                   | Constant                                                          |
+| `09 63 01 02` + motor       | CMD_GET_MOTOR_POS                | `00 40`                                | No value in this build                                            |
+| `09 63 01 17` + slot 0-8    | CMD_GET_MOTOR_PRESET_POS_MODE   | `20`                                   | Constant for every slot                                           |
+| `09 03 01 14`, `09 63 01 14`| CMD_SET_MOTOR_POWER_ON_DEFAULT…  | 13 zero bytes                          | Mode 0, centre                                                    |
+
+- **Never answered** (silent past 1.2 s): `09 01 00 05` VER, `09 01 00 0d`
+  FUNC_STA, `09 01 00 0f` DEVICE_VER, `09 04 01 02` GET_TARGET_TRACK,
+  `09 04 01 04`, `09 05 00 00`, `09 00 00 02` battery, `09 00 00 06` charge.
+- **Unsolicited frames**: `09 01 01 01 | mm` (mode change) and `09 02 00 02 |
+  ss` (privacy event) arrive without a request. `hidrawDevice.SendRecv`
+  therefore drains under a read deadline (hidraw supports Go read deadlines;
+  no helper goroutine is left behind) and returns only a frame that echoes
+  the request head; `queryHIDState` refuses anything else
+  (`hid.query_echo_mismatch`).
+- **Latency**: 1-70 ms for the HID-server heads, about 150 ms for motor heads.
+- Consequences in the daemon: `queryTracking` is deleted (nothing may adopt
+  the privacy flag as a mode), the gesture readback reads offset 9, and the
+  simulator answers in the captured frame shape.
 
 ### Power / battery (dev 0x00) — 8 commands
 

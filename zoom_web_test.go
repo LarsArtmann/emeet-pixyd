@@ -364,7 +364,7 @@ func TestAPI_ZoomPresetRecallClampsToTheRange(t *testing.T) {
 	}
 }
 
-func TestAPI_ReadPositionStaysInsideTheZoomRange(t *testing.T) {
+func TestAPI_ReadPositionNeverInventsOne(t *testing.T) {
 	t.Parallel()
 
 	t.Run("never read", func(t *testing.T) {
@@ -373,15 +373,15 @@ func TestAPI_ReadPositionStaysInsideTheZoomRange(t *testing.T) {
 		_, _, server := newZoomAPIDaemon(t, newUnreadablePTZ())
 
 		response := callAPI(t, server, http.MethodGet, "/api/ptz", nil, "")
-		requireStatus(t, response, http.StatusOK)
+		problem := requireProblem(
+			t,
+			response,
+			http.StatusServiceUnavailable,
+			"ptz.position_unknown",
+			"transient",
+		)
 
-		var position PTZPosition
-
-		response.decode(t, &position)
-
-		if position.Zoom != pixy.ZoomRange.Min {
-			t.Errorf("position = %+v, want the home position: zoom 0 would violate the published contract", position)
-		}
+		assertContainsAll(t, problem.Detail, []string{"did not report", "move the camera"})
 	})
 
 	t.Run("last position read", func(t *testing.T) {
@@ -402,4 +402,56 @@ func TestAPI_ReadPositionStaysInsideTheZoomRange(t *testing.T) {
 			t.Errorf("position = %+v, want the last position the camera reported", position)
 		}
 	})
+}
+
+func TestAPI_MoveReportsNoPositionWhileNoneIsKnown(t *testing.T) {
+	t.Parallel()
+
+	_, moves, server := newZoomAPIDaemon(t, newUnreadablePTZ())
+
+	response := callAPI(t, server, http.MethodPost, "/api/ptz/zoom", map[string]int{"zoom": 130}, "")
+	requireStatus(t, response, http.StatusOK)
+
+	var action Action
+
+	response.decode(t, &action)
+
+	if action.PTZ != nil {
+		t.Errorf(
+			"action.ptz = %+v, want none: pan and tilt were never read, so there is no full position to report",
+			action.PTZ,
+		)
+	}
+
+	if got, want := action.Message, "zoom set to 130"; got != want {
+		t.Errorf("action.message = %q, want %q", got, want)
+	}
+
+	if got, want := zoomWrites(*moves), []string{"130"}; !slices.Equal(got, want) {
+		t.Errorf("zoom writes = %q, want %q: the move itself needs no readable position", got, want)
+	}
+}
+
+func TestAPI_PresetSaveRefusesWhenThePositionIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	d, _, server := newZoomAPIDaemon(t, newUnreadablePTZ())
+
+	response := callAPI(t, server, http.MethodPost, "/api/preset/save/desk", nil, "")
+	problem := requireProblem(t, response, http.StatusServiceUnavailable, "ptz.position_unknown", "transient")
+
+	assertContainsAll(
+		t,
+		problem.Detail,
+		[]string{`preset "desk" was not saved`, "could not be read", "move the camera first"},
+	)
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	if _, saved := d.state.Presets["desk"]; saved {
+		t.Error(
+			"the preset was stored although the camera position is unknown: recalling it would move to a made-up position",
+		)
+	}
 }

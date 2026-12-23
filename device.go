@@ -276,19 +276,9 @@ func (d *Daemon) snapshot() statusSnapshot {
 	}
 }
 
-// queryTracking reads the V1 mode query. It is kept for the hardware
-// diagnostic snapshots and future #166 decode work; runtime camera control
-// never trusts it (see reassertCameraModeLocked).
-//
-//nolint:unused // used by integration_privacy_hardware_test.go (integration tag)
-func (d *Daemon) queryTracking(ctx context.Context) (pixy.CameraState, error) {
-	return queryHIDState(
-		ctx, d.hidDevice(),
-		[]byte{cameraConfigPrefix, hidInterfaceTracking, 0x01, 0x01},
-		func(p hidResponse) pixy.CameraState { return p.Tracking },
-	)
-}
-
+// queryAudio reads the audio mode by riding the CMD_SET_MUSIC_MODE head
+// (hardware-verified 2026-12-22: the answer echoes the head and carries the
+// mode byte at offset 8).
 func (d *Daemon) queryAudio(ctx context.Context) (pixy.AudioMode, error) {
 	return queryHIDState(
 		ctx, d.hidDevice(),
@@ -334,12 +324,14 @@ func (d *Daemon) syncState(ctx context.Context) CommandResult {
 
 // syncStateLocked is syncState for callers that already hold d.hidMu.
 //
-// Camera mode is NEVER adopted from the V1 mode query: on the wired PIXY it
-// answers constant 0x02 (0x03 in the privacy-trap state) regardless of the
-// real mode (TODO #166), so adopting it would claim privacy while the lens is
-// open — the split-brain the daemon exists to prevent. Instead the believed
-// camera mode (persisted intent, or the privacy default) is re-asserted onto
-// the hardware. Audio and gesture are still read back and adopted.
+// Camera mode is NEVER adopted from the SET_DEVICE_MODE word (the V1 head
+// `09 01 01 01`, hardware-decoded 2026-12-22): the camera answers 0x02 in
+// privacy and 0x03 in idle AND tracking alike, so the word is a privacy flag,
+// not a three-way mode. Adopting it would report idle for every tracking
+// session, and in the privacy-trap state it reports the configured mode while
+// the firmware has covered the lens. Instead the believed camera mode
+// (persisted intent, or the privacy default) is re-asserted onto the
+// hardware. Audio and gesture are still read back and adopted.
 //
 // Coverage (M13): Speeds and TrackMode are NOT re-read either: the wired
 // firmware's readback for those surfaces is still unverified (the motor-speed
@@ -425,10 +417,10 @@ func (d *Daemon) adoptSecondaryStateLocked(
 }
 
 // reassertCameraModeLocked writes the daemon's believed camera mode onto the
-// hardware. Belief is authoritative: the V1 mode query (09 01 01 01) answers
-// constant 0x02 (0x03 in the privacy-trap state) on the wired PIXY regardless
-// of the real lens state (TODO #166), so it cannot be trusted to decide
-// whether the hardware already matches. The write is idempotent.
+// hardware. Belief is authoritative: the SET_DEVICE_MODE word (09 01 01 01)
+// is a privacy flag (0x02 in privacy, 0x03 in idle AND tracking alike,
+// hardware-decoded 2026-12-22), so it cannot tell whether the hardware
+// already matches the believed mode. The write is idempotent.
 //
 // LOCK CONTRACT: caller holds d.hidMu.
 func (d *Daemon) reassertCameraModeLocked(
@@ -490,9 +482,9 @@ func (d *Daemon) retryPendingCameraReassert(ctx context.Context) {
 // Power cycles and replugs reset the camera to its boot default (lens open),
 // so the believed camera mode — persisted user intent, or the privacy default
 // on a fresh install — is ALWAYS re-asserted onto the hardware. It is never
-// adopted from hardware because the V1 mode query is unreliable on the wired
-// firmware (TODO #166); trusting it could leave the lens open while the
-// daemon and UI claim privacy. A failed write is retried on the autoManage
+// adopted from hardware because the SET_DEVICE_MODE word is a privacy flag,
+// not a mode (decoded 2026-12-22); trusting it would report idle for every
+// tracking session. A failed write is retried on the autoManage
 // tick (retryPendingCameraReassert).
 //
 // Audio and gesture adopt from hardware; the boot defaults are acceptable and

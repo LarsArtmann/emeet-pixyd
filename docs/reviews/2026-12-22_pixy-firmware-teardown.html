@@ -1,0 +1,1907 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>What the official EMEET PIXY firmware contains</title>
+    <style>
+      /* =========================================================================
+         BAUHAUS LIGHT — Editorial template
+         Design language: form follows function. Primary colors on warm paper.
+         Zero external dependencies: system fonts, no CDN, no build step.
+         Token architecture: see references/bauhaus-tokens.md
+         ========================================================================= */
+
+      :root {
+        color-scheme: light;
+
+        /* --- Primitive palette (Bauhaus Light) --- */
+        --color-paper: #f4f4f0;
+        --color-paper-2: #ffffff;
+        --color-paper-3: #e8e8e2;
+        --color-ink: #111111;
+        --color-red: #c11f2c;
+        --color-blue: #1d3557;
+        --color-yellow: #f4d35e;
+        --color-hairline: rgba(17, 17, 17, 0.14);
+        --color-hairline-strong: rgba(17, 17, 17, 0.5);
+
+        /* --- Semantic layer (shared vocabulary with dark template) --- */
+        --surface: var(--color-paper);
+        --surface-raised: var(--color-paper-2);
+        --surface-sunken: var(--color-paper-3);
+        --text: var(--color-ink);
+        --text-muted: rgba(17, 17, 17, 0.72);
+        --text-faint: rgba(17, 17, 17, 0.62);
+        --border: var(--color-hairline);
+        --border-strong: var(--color-hairline-strong);
+        --accent: var(--color-red);
+        --problem: var(--color-red);
+        --solution: var(--color-blue);
+        --warning: var(--color-yellow);
+
+        /* --- Ink for saturated fills, and the ink the yellow needs as text or
+           as a line on paper. Every rule that fills with a status colour sets
+           its --on-* text colour in the same block. --- */
+        --warning-ink: #8a5a00;
+        --on-problem: var(--surface);
+        --on-solution: var(--surface);
+        --on-warning: var(--text);
+        --on-accent: var(--surface);
+        --on-text: var(--surface);
+
+        /* --- Code palette (same in both templates: both code grounds are dark) --- */
+        --code-keyword: #c79bf5;
+        --code-type: #67d7f2;
+        --code-string: #9ece6a;
+        --code-comment: rgba(244, 244, 240, 0.6);
+        --code-func: #82aaff;
+        --code-number: #ff9e64;
+        --code-generic: #f7768e;
+        --code-builtin: #7fe3c4;
+        --code-punct: rgba(244, 244, 240, 0.75);
+        --code-attr: #f4d35e;
+
+        /* --- Backward-compatible aliases (do not break consumer skills) --- */
+        --bg: var(--surface);
+        --bg-elevated: var(--surface-raised);
+        --bg-sunken: var(--surface-sunken);
+        --bg-card: var(--surface-raised);
+        --bg-code: var(--surface-sunken);
+        --ink: var(--text);
+        --ink-secondary: var(--text-muted);
+        --ink-muted: var(--text-faint);
+        --rose: var(--problem);
+        --rose-glow: color-mix(in srgb, var(--problem) 15%, transparent);
+        --emerald: var(--solution);
+        --emerald-glow: color-mix(in srgb, var(--solution) 15%, transparent);
+        --amber: var(--warning);
+        --amber-glow: color-mix(in srgb, var(--warning) 15%, transparent);
+        --amber-light: color-mix(in srgb, var(--warning) 22%, transparent);
+        --coral: var(--problem);
+        --coral-light: color-mix(in srgb, var(--problem) 12%, transparent);
+        --teal: var(--solution);
+        --teal-light: color-mix(in srgb, var(--solution) 12%, transparent);
+        --hairline: var(--border);
+
+        /* --- Shape --- */
+        --radius: 0px;
+        --radius-sm: 0px;
+
+        /* --- Type stacks (system only — zero external fonts) --- */
+        --font-heading:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-body:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --font-mono:
+          ui-monospace, "Cascadia Code", "Source Code Pro", "JetBrains Mono",
+          Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+      section[id],
+      [id] {
+        scroll-margin-top: 60px;
+      }
+
+      body {
+        background: var(--surface);
+        color: var(--text);
+        font-family: var(--font-body);
+        font-size: 1rem;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* --- Accessibility: keyboard focus --- */
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      a:focus-visible {
+        outline-offset: -1px;
+      }
+      ::selection {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+
+      /* --- Full-bleed top bar --- */
+      .top-bar {
+        background: var(--text);
+        color: var(--on-text);
+        padding: 0.6rem 2rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      /* --- Layout: optional sticky sidebar TOC --- */
+      .layout {
+        display: flex;
+        gap: 2.5rem;
+        padding: 2rem;
+      }
+      .sidebar {
+        width: 220px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 1rem;
+        align-self: flex-start;
+        height: calc(100vh - 2rem);
+        overflow-y: auto;
+        display: none;
+      }
+      .sidebar nav {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .sidebar .label {
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: var(--accent);
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 2px solid var(--text);
+      }
+      .sidebar a {
+        font-size: 0.86rem;
+        color: var(--text);
+        text-decoration: none;
+        padding: 0.5rem 0.75rem;
+        border-left: 4px solid transparent;
+        font-weight: 600;
+        transition: all 0.15s ease;
+        line-height: 1.4;
+      }
+      /* scroll-target-group lets Chromium (140+) track the scrolled-to section;
+         .active is the state the enhancement script sets everywhere else. */
+      [data-nav] {
+        scroll-target-group: auto;
+      }
+      .sidebar a:is(:hover, :target-current, .active) {
+        border-left-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 8%, transparent);
+        color: var(--accent);
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* --- Headings --- */
+      h1,
+      h2,
+      h3,
+      h4 {
+        font-family: var(--font-heading);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+        line-height: 1.05;
+        margin: 0 0 0.6rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        margin: 2.5rem 0 1rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 3px solid var(--text);
+        display: flex;
+        align-items: baseline;
+        gap: 0.7rem;
+      }
+      h2 .num {
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        color: var(--accent);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      h3 {
+        font-size: 1.15rem;
+        margin: 0 0 0.4rem;
+        font-weight: 700;
+      }
+      h4 {
+        font-size: 1rem;
+        margin: 0 0 0.3rem;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+
+      /* --- Prose defaults: links, lists, quotes and images in report content.
+         Navigation rules come later and win on source order. --- */
+      .main a {
+        color: var(--accent);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.2em;
+      }
+      .main a:hover {
+        text-decoration-thickness: 2px;
+      }
+      /* Links inside code sit on the near-black code ground of both templates,
+         where the accent does not carry in the light variant. */
+      .main pre a {
+        color: var(--warning);
+      }
+      .main ul,
+      .main ol {
+        margin: 0 0 1rem 1.4rem;
+      }
+      .main li {
+        margin: 0.25rem 0;
+      }
+      .main li::marker {
+        color: var(--text-muted);
+      }
+      .main blockquote {
+        margin: 1rem 0;
+        padding: 0.6rem 1rem;
+        border-left: 3px solid var(--border-strong);
+        color: var(--text-muted);
+      }
+      .main hr {
+        border: 0;
+        border-top: 2px solid var(--border-strong);
+        margin: 2rem 0;
+      }
+      .main img,
+      .main svg,
+      .main video {
+        max-width: 100%;
+        height: auto;
+      }
+      /* Measure cap: a text line past about 70 characters is hard to track.
+         Tables and code keep the full column. */
+      .main p,
+      .main li,
+      .main dd,
+      .main blockquote,
+      .main .callout {
+        max-width: 70ch;
+      }
+
+      /* --- Hero --- */
+      .hero {
+        padding: 1.5rem 0 2rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 3px solid var(--text);
+      }
+      .eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        margin-bottom: 0.9rem;
+      }
+      .subtitle {
+        font-size: 1.1rem;
+        color: var(--text-muted);
+        max-width: 70ch;
+        margin: 0 0 1rem;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .tag {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 0.25rem 0.6rem;
+        background: var(--surface-sunken);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+      }
+      .tag.amber {
+        background: var(--warning);
+        border-color: var(--warning);
+        color: var(--on-warning);
+      }
+      .tag.teal {
+        background: var(--solution);
+        border-color: var(--solution);
+        color: var(--on-solution);
+      }
+
+      /* Bauhaus signature: geometric shape cluster (optional) */
+      .hero-shapes {
+        position: relative;
+        height: 90px;
+        margin-bottom: 1.2rem;
+      }
+      .hero-shapes .circle {
+        position: absolute;
+        top: 0;
+        right: 180px;
+        width: 64px;
+        height: 64px;
+        background: var(--problem);
+        border-radius: 50%;
+      }
+      .hero-shapes .square {
+        position: absolute;
+        top: 26px;
+        right: 90px;
+        width: 56px;
+        height: 56px;
+        background: var(--solution);
+      }
+      .hero-shapes .tri {
+        position: absolute;
+        top: 8px;
+        right: 0;
+        width: 0;
+        height: 0;
+        border-left: 32px solid transparent;
+        border-right: 32px solid transparent;
+        border-bottom: 56px solid var(--warning);
+      }
+      .hero-shapes .bar {
+        position: absolute;
+        bottom: 0;
+        right: 230px;
+        width: 100px;
+        height: 14px;
+        background: var(--text);
+      }
+
+      /* --- Scorecard / stat cards --- */
+      .scorecard,
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 0;
+        margin: 1.5rem 0 2rem;
+        border: 3px solid var(--text);
+      }
+      .score-card,
+      .stat-card {
+        padding: 1.3rem 1rem;
+        text-align: center;
+        border-right: 3px solid var(--text);
+        background: var(--surface-raised);
+      }
+      .score-card:last-child,
+      .stat-card:last-child {
+        border-right: none;
+      }
+
+      .score,
+      .stat-value {
+        font-family: var(--font-heading);
+        font-size: 2.6rem;
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+      .score-card .label,
+      .stat-label {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        margin-top: 0.5rem;
+      }
+      /* Semantic state classes — no nth-child decoration, no !important */
+      .score-good,
+      .stat-good {
+        background: var(--solution);
+        color: var(--on-solution);
+      }
+      .score-warn,
+      .stat-warn {
+        background: var(--warning);
+        color: var(--on-warning);
+      }
+      .score-bad,
+      .stat-bad {
+        background: var(--problem);
+        color: var(--on-problem);
+      }
+
+      /* --- General cards --- */
+      .card {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        border-left: 8px solid var(--border-strong);
+      }
+      .card-problem {
+        border-left-color: var(--problem);
+      }
+      .card-solution {
+        border-left-color: var(--solution);
+      }
+      .card-warning {
+        border-left-color: var(--warning-ink);
+      }
+
+      /* --- Issue cards --- */
+      .issue {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 1rem;
+        border-left: 8px solid var(--border-strong);
+      }
+      .issue-critical {
+        border-left-color: var(--problem);
+      }
+      .issue-important {
+        border-left-color: var(--warning-ink);
+      }
+      .issue-nice {
+        border-left-color: var(--solution);
+      }
+      .issue h3 {
+        margin-bottom: 0.3rem;
+      }
+      .issue .where {
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--text-faint);
+        margin: 0.2rem 0 0.6rem;
+      }
+      .issue p:last-child {
+        margin-bottom: 0;
+      }
+
+      /* --- Severity badges --- */
+      .severity {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        padding: 0.22rem 0.6rem;
+        margin-bottom: 0.6rem;
+      }
+      .severity-critical {
+        background: var(--problem);
+        color: var(--on-problem);
+      }
+      .severity-important {
+        background: var(--warning);
+        color: var(--on-warning);
+      }
+      .severity-nice {
+        background: var(--solution);
+        color: var(--on-solution);
+      }
+
+      /* --- Inline badges --- */
+      .badge {
+        display: inline-block;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        padding: 0.2rem 0.55rem;
+        border: 1px solid var(--text);
+        color: var(--text);
+      }
+      .badge-critical {
+        background: var(--problem);
+        color: var(--on-problem);
+      }
+      .badge-high {
+        background: var(--warning);
+        color: var(--on-warning);
+      }
+      .badge-medium {
+        background: var(--surface-sunken);
+      }
+      .badge-low {
+        background: var(--surface-raised);
+        color: var(--text-muted);
+      }
+      .badge-fixed {
+        background: var(--solution);
+        color: var(--on-solution);
+      }
+
+      /* --- Callouts --- */
+      .callout {
+        margin: 0.8rem 0 0;
+        padding: 0.8rem 1rem;
+        border: 1px solid var(--border-strong);
+        border-left: 4px solid var(--border-strong);
+        background: var(--surface-sunken);
+        font-size: 0.92rem;
+      }
+      .callout strong {
+        display: inline-block;
+        margin-right: 0.4rem;
+      }
+      .callout-teal,
+      .callout-solution {
+        border-left-color: var(--solution);
+        background: color-mix(
+          in srgb,
+          var(--solution) 10%,
+          var(--surface-raised)
+        );
+      }
+      .callout-amber,
+      .callout-warning {
+        border-left-color: var(--warning-ink);
+        background: color-mix(
+          in srgb,
+          var(--warning) 18%,
+          var(--surface-raised)
+        );
+      }
+
+      /* --- Strengths --- */
+      .strengths {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .strength {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0.9rem;
+        padding: 0.75rem 0;
+        border-bottom: 2px solid var(--border);
+      }
+      .strength .check {
+        font-family: var(--font-mono);
+        font-weight: 900;
+        color: var(--solution);
+        font-size: 1.3rem;
+        line-height: 1.3;
+      }
+      .strength .text strong {
+        display: block;
+        margin-bottom: 0.15rem;
+      }
+      .strength .text span {
+        color: var(--text-muted);
+        font-size: 0.92rem;
+      }
+
+      /* --- Tables --- */
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0 1.5rem;
+        font-size: 0.92rem;
+        border: 2px solid var(--text);
+      }
+      th {
+        text-align: left;
+        padding: 0.6rem 0.9rem;
+        background: var(--text);
+        color: var(--on-text);
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        border-right: 1px solid var(--border-strong);
+      }
+      th:last-child {
+        border-right: none;
+      }
+      td {
+        padding: 0.6rem 0.9rem;
+        border-top: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+      td:last-child {
+        border-right: none;
+      }
+      tr:nth-child(even) td {
+        background: var(--surface-sunken);
+      }
+      table.compare td.yes {
+        color: var(--solution);
+        font-weight: 700;
+      }
+      table.compare td.no {
+        color: var(--problem);
+        font-weight: 700;
+      }
+
+      /* --- Code blocks + syntax highlighting --- */
+      pre {
+        background: var(--text);
+        color: var(--on-text);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.65;
+        overflow-x: auto;
+        border: 2px solid var(--text);
+      }
+      code {
+        font-family: var(--font-mono);
+      }
+      p code,
+      li code,
+      td code {
+        font-size: 0.88em;
+        background: var(--surface-sunken);
+        padding: 0.1rem 0.35rem;
+      }
+      .tok-keyword {
+        color: var(--code-keyword);
+      }
+      .tok-type {
+        color: var(--code-type);
+      }
+      .tok-string {
+        color: var(--code-string);
+      }
+      .tok-comment {
+        color: var(--code-comment);
+        font-style: italic;
+      }
+      .tok-func {
+        color: var(--code-func);
+      }
+      .tok-number {
+        color: var(--code-number);
+      }
+      .tok-generic {
+        color: var(--code-generic);
+      }
+      .tok-builtin {
+        color: var(--code-builtin);
+      }
+      .tok-punct {
+        color: var(--code-punct);
+      }
+      .tok-attr {
+        color: var(--code-attr);
+      }
+
+      /* --- Dependency tree / ASCII diagrams --- */
+      .dep-tree {
+        background: var(--surface-sunken);
+        border: 2px solid var(--text);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.7;
+        white-space: pre;
+        overflow-x: auto;
+      }
+      .dep-tree .root {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .dep-tree .ok {
+        color: var(--solution);
+      }
+      .dep-tree .unwanted {
+        color: var(--problem);
+      }
+
+      /* --- Inline node-and-arrow diagrams --- */
+      .diagram {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1rem;
+        margin: 1rem 0;
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+      }
+      .node {
+        display: inline-block;
+        padding: 0.4rem 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.8rem;
+        font-weight: 700;
+        background: var(--surface-sunken);
+        border: 1px solid var(--text);
+      }
+      .node-core {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      .node-problem {
+        background: var(--problem);
+        color: var(--on-problem);
+      }
+      .node-good {
+        background: var(--solution);
+        color: var(--on-solution);
+      }
+      .arrow {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Grids --- */
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+
+      /* --- Inline TOC --- */
+      .toc {
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        border-left: 6px solid var(--accent);
+        padding: 1rem 1.3rem;
+        margin: 1rem 0 1.5rem;
+      }
+      .toc-title {
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+      }
+      .toc ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .toc li {
+        margin: 0.25rem 0;
+      }
+      .toc a {
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+      .toc a:hover {
+        color: var(--accent);
+      }
+
+      /* --- Migration / numbered steps --- */
+      .migration-step {
+        display: grid;
+        grid-template-columns: 56px 1fr;
+        gap: 1rem;
+        margin: 1rem 0;
+        padding: 1.1rem;
+        background: var(--surface-raised);
+        border: 2px solid var(--text);
+        border-left: 6px solid var(--accent);
+      }
+      .migration-num {
+        font-family: var(--font-mono);
+        font-weight: 900;
+        font-size: 1.8rem;
+        color: var(--accent);
+        line-height: 1;
+      }
+      .migration-content :is(h3, h4) {
+        margin-bottom: 0.2rem;
+      }
+      .migration-content p {
+        margin-bottom: 0;
+        color: var(--text-muted);
+        font-size: 0.94rem;
+      }
+
+      /* --- Before/After comparison --- */
+      .compare-header {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin: 1rem 0 0.5rem;
+      }
+      .compare-before,
+      .compare-after {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        padding: 0.4rem 0.7rem;
+      }
+      .compare-before {
+        background: var(--problem);
+        color: var(--on-problem);
+      }
+      .compare-after {
+        background: var(--solution);
+        color: var(--on-solution);
+      }
+      .compare-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+      .compare-row pre {
+        margin: 0;
+      }
+
+      /* --- Footer --- */
+      .footer {
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 3px solid var(--text);
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+      }
+
+      /* --- Responsive (screen only: print keeps the base layout) --- */
+      @media screen and (min-width: 1024px) {
+        .sidebar {
+          display: block;
+        }
+      }
+      @media screen and (max-width: 768px) {
+        .layout {
+          flex-direction: column;
+          padding: 1rem;
+        }
+        .top-bar {
+          padding: 0.6rem 1rem;
+          flex-wrap: wrap;
+          gap: 0.3rem;
+        }
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+        .compare-header,
+        .compare-row {
+          grid-template-columns: 1fr;
+        }
+        .scorecard,
+        .stat-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .score-card:nth-child(2),
+        .stat-card:nth-child(2) {
+          border-right: none;
+        }
+        .score-card:nth-child(1),
+        .stat-card:nth-child(1),
+        .score-card:nth-child(2),
+        .stat-card:nth-child(2) {
+          border-bottom: 3px solid var(--text);
+        }
+        .migration-step {
+          grid-template-columns: 1fr;
+        }
+        .hero-shapes {
+          display: none;
+        }
+      }
+
+      /* --- Print: both variants print as one light report without chrome.
+         Fills are not printed, so every inverted element flips via --on-*. --- */
+      @media print {
+        :root {
+          color-scheme: light;
+          --surface: #ffffff;
+          --surface-raised: #ffffff;
+          --surface-sunken: #f4f4f0;
+          --text: #111111;
+          --text-muted: #333333;
+          --text-faint: #555555;
+          --border: #cccccc;
+          --border-strong: #111111;
+          --accent: #c11f2c;
+          --problem: #c11f2c;
+          --solution: #1d3557;
+          --warning: #8a5a00;
+          --warning-ink: #8a5a00;
+          /* Fills are dropped below, so each fill ink becomes a text colour on
+             white. */
+          --on-problem: var(--problem);
+          --on-solution: var(--solution);
+          --on-warning: var(--warning-ink);
+          --on-accent: var(--accent);
+          --on-text: var(--text);
+          --code-keyword: var(--text);
+          --code-type: var(--text);
+          --code-string: var(--text);
+          --code-comment: #555555;
+          --code-func: var(--text);
+          --code-number: var(--text);
+          --code-generic: var(--text);
+          --code-builtin: var(--text);
+          --code-punct: #333333;
+          --code-attr: var(--text);
+        }
+        .top-bar,
+        .sidebar,
+        .hero-shapes {
+          display: none !important;
+        }
+        /* A reader may force background graphics; dropping the fills here keeps
+           every --on-* ink readable either way. */
+        .hero-badge,
+        .severity,
+        .severity-critical,
+        .severity-important,
+        .severity-nice,
+        .badge-critical,
+        .badge-high,
+        .badge-fixed,
+        .tag.amber,
+        .tag.teal,
+        .node-core,
+        .node-problem,
+        .node-good,
+        .compare-before,
+        .compare-after,
+        .score-good,
+        .score-warn,
+        .score-bad,
+        .stat-good,
+        .stat-warn,
+        .stat-bad,
+        th,
+        pre {
+          background: transparent;
+        }
+        .layout {
+          display: block;
+          padding: 0;
+        }
+        .main a {
+          color: var(--text);
+        }
+        .main a[href^="http"]::after {
+          content: " (" attr(href) ")";
+          font-size: 0.85em;
+          color: var(--text-muted);
+          overflow-wrap: anywhere;
+        }
+        pre,
+        .dep-tree {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+        .table-wrap {
+          overflow: visible;
+        }
+        .badge,
+        .severity,
+        .tag,
+        .node,
+        .compare-before,
+        .compare-after,
+        .hero-badge {
+          border: 1px solid var(--text);
+        }
+        .card,
+        .issue,
+        .callout,
+        .stat-card,
+        .score-card,
+        .migration-step,
+        .strength,
+        tr,
+        pre {
+          break-inside: avoid;
+        }
+        h1,
+        h2,
+        h3,
+        h4 {
+          break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Full-bleed top bar (optional — remove for quieter reports). A <header>
+         here is the page's banner landmark, so its text sits inside a landmark. -->
+    <header class="top-bar">
+      <span>FIRMWARE TEARDOWN</span>
+      <span>2026-12-22</span>
+      <span>emeet-pixyd / Lars Artmann</span>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar" data-nav>
+        <nav aria-label="Sections">
+          <div class="label">Contents</div>
+          <a href="#summary">Verdict</a>
+          <a href="#architecture">What runs on the camera</a>
+          <a href="#package">The official package</a>
+          <a href="#features">What the firmware does</a>
+          <a href="#protocol">Protocol decoded on hardware</a>
+          <a href="#gaps">Where it falls short</a>
+          <a href="#ideas">If we ship our own</a>
+          <a href="#next">Recommended next steps</a>
+          <a href="#appendix">Appendix</a>
+        </nav>
+      </aside>
+
+      <main class="main">
+        <header class="hero">
+          <div class="hero-shapes" aria-hidden="true">
+            <div class="bar"></div>
+            <div class="circle"></div>
+            <div class="square"></div>
+            <div class="tri"></div>
+          </div>
+          <div class="eyebrow">FIRMWARE TEARDOWN &middot; 2026-12-22</div>
+          <h1>What the official EMEET PIXY firmware contains</h1>
+          <p class="subtitle">
+            A static teardown of the vendor firmware package, the version the camera
+            on this desk actually runs, a hardware-decoded HID protocol, and a ranked
+            list of what is worth building ourselves.
+          </p>
+          <div class="meta">
+            <span class="tag amber">Scope: PIXY 4K (328f:00c0) + PIXY 2K package</span>
+            <span class="tag">Evidence: binaries, USB, hidraw</span>
+            <span class="tag teal">Status: final</span>
+          </div>
+        </header>
+
+        <section id="scorecard" class="scorecard" tabindex="-1">
+          <div class="score-card score-good">
+            <div class="score">4</div>
+            <div class="label">Processors under the lens</div>
+          </div>
+          <div class="score-card score-warn">
+            <div class="score">2.0.4</div>
+            <div class="label">Version word on the camera</div>
+          </div>
+          <div class="score-card score-bad">
+            <div class="score">11</div>
+            <div class="label">HID handlers the AP implements</div>
+          </div>
+          <div class="score-card">
+            <div class="score">4</div>
+            <div class="label">Neural-network models in the resource pack</div>
+          </div>
+        </section>
+
+        <section id="summary" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">00</span>Verdict</h2>
+          <p>
+            The EMEET PIXY is not one computer but four: an IMAGE+ FIC7608 USB camera
+            bridge that drives the Sony IMX362 sensor, a ListenAI CSK6012 SoC with an
+            Arm Cortex-M33 application core and a HiFi4 DSP that drives a small NPU,
+            and a Wuhan Xinyuan CW32F030 Cortex-M0+ that moves the motors. EMEET ships
+            one firmware image per processor. The tracking intelligence is a set of
+            four quantised detector networks (iFLYTEK's <code>iFLYCV_CSK_PILOT</code>
+            on ListenAI's <code>thinker</code> runtime), and the whole command surface
+            is a small HID protocol of which the application core implements eleven
+            handlers.
+          </p>
+          <p>
+            The camera on this desk reports version word <code>0x2004</code> over HID,
+            the same value as its USB <code>bcdDevice</code>, so it almost certainly
+            runs <strong>2.0.4</strong>. The newest manifest EMEET publishes for the
+            sibling PIXY 2K lists 2.0.5 for the SoC images, 2.0.7 for the motor MCU
+            and 1.0.0 for the sensor bridge, built in March 2026. The PIXY 4K's own
+            manifest moved behind the app-only v3 firmware API and answers 404 to
+            anything but EMEET STUDIO, so a 4K build of 2.0.5 is likely but not
+            proven from outside the app.
+          </p>
+          <div class="callout callout-amber">
+            <strong>The bottom line</strong>
+            Update through EMEET STUDIO when it offers the update: it is one patch
+            release behind, the USB identity stays the same, and emeet-pixyd keeps
+            working. Building our own firmware for the SoC is not realistic (the
+            DSP image, the boot image and the vision library are closed). The parts
+            worth owning are the host side: correct HID framing, an update checker,
+            and later, if ever, the 64 KB motor MCU.
+          </div>
+        </section>
+
+        <section id="architecture" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">01</span>What runs on the camera</h2>
+          <p>
+            Four processors, chained. The host only ever talks to the FIC7608, which
+            forwards vendor HID reports to the SoC, which in turn commands the motor
+            MCU over a 0x63 sub-device address.
+          </p>
+          <div class="diagram">
+            <span class="node">Host USB</span>
+            <span class="arrow">&harr;</span>
+            <span class="node node-core">FIC7608 ISP + USB</span>
+            <span class="arrow">&harr;</span>
+            <span class="node node-core">CSK6012 AP (M33)</span>
+            <span class="arrow">&harr;</span>
+            <span class="node">CSK6012 CP (HiFi4 + NPU)</span>
+          </div>
+          <div class="diagram">
+            <span class="node node-core">CSK6012 AP (M33)</span>
+            <span class="arrow">&rarr;</span>
+            <span class="node">CW32F030 motor MCU</span>
+            <span class="arrow">&rarr;</span>
+            <span class="node">pan / tilt / zoom motors</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Processor</th>
+                  <th scope="col">Image</th>
+                  <th scope="col">Core and OS</th>
+                  <th scope="col">Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>IMAGE+ FIC7608</td>
+                  <td><code>EMEET_PIXY_2K_FIC7608_IMX362_V1.0.0_&hellip;.bin</code></td>
+                  <td>Vendor "RISC" MCU, boot image</td>
+                  <td>USB device stack, MJPEG encoder, ISP, autofocus for the IMX362 sensor; owns the USB descriptors (PID 328F:0118)</td>
+                </tr>
+                <tr>
+                  <td>ListenAI CSK6012 AP</td>
+                  <td><code>yuntai_ap.bin</code></td>
+                  <td>Arm Cortex-M33, FreeRTOS (<code>VENUS_RTOS</code>)</td>
+                  <td>HID command server, tracker state machine, privacy timer, motor presets, LED, factory data</td>
+                </tr>
+                <tr>
+                  <td>ListenAI CSK6012 CP</td>
+                  <td><code>yuntai_cp.bin</code></td>
+                  <td>Cadence HiFi4 DSP, XOS, Luna NPU</td>
+                  <td>Vision: head-shoulder detection, gesture recognition, tracking (<code>iFLYCV_CSK_PILOT_2.2.300.0</code>, <code>thinker10</code>); audio drivers</td>
+                </tr>
+                <tr>
+                  <td>CSK6012 resource pack</td>
+                  <td><code>yuntai_res.bin</code></td>
+                  <td>Data only</td>
+                  <td>Four neural-network models with a JSON index (offset and size each)</td>
+                </tr>
+                <tr>
+                  <td>Wuhan Xinyuan CW32F030K8U7</td>
+                  <td><code>project.hex</code></td>
+                  <td>Arm Cortex-M0+, 64 KB flash, 8 KB RAM</td>
+                  <td>Motor control: the "yuntai" (gimbal) MCU, answers at HID interface 0x63</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="where">
+            Sources: strings of the four images, <code>firmware_config.ini</code>
+            (flash layout AP 0x0, CP 0x100000, RES 0x300000, 4 KB blocks) and
+            <code>flash_info.ini</code> (MCU app 0x0 to 0xEFFF, 512-byte pages).
+          </p>
+        </section>
+
+        <section id="package" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">02</span>The official package</h2>
+          <p>
+            EMEET STUDIO downloads device firmware from a JSON manifest. For the
+            PIXY 2K it is still public and was fetched today; every file's MD5 matched
+            the manifest.
+          </p>
+          <div class="table-wrap">
+            <table class="compare">
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Bytes</th>
+                  <th scope="col">Manifest version</th>
+                  <th scope="col">What is inside</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>yuntai_ap.bin</code></td>
+                  <td>251,132</td>
+                  <td>2.0.5</td>
+                  <td>FreeRTOS app: HID server (<code>hsd</code>), tracker, gesture glue, privacy timer, EasyFlash key-value store, UART shell</td>
+                </tr>
+                <tr>
+                  <td><code>yuntai_cp.bin</code></td>
+                  <td>877,748</td>
+                  <td>2.0.5</td>
+                  <td>HiFi4 DSP app: iFLYCV vision library, thinker inference runtime, AMIC/I2S/DAC audio drivers</td>
+                </tr>
+                <tr>
+                  <td><code>yuntai_res.bin</code></td>
+                  <td>3,190,784</td>
+                  <td>2.0.5</td>
+                  <td>NN weights: track 442 KB, head_vertical 683 KB, head_horizontal 785 KB, gesture 1,273 KB</td>
+                </tr>
+                <tr>
+                  <td><code>project.hex</code></td>
+                  <td>163,626</td>
+                  <td>2.0.7</td>
+                  <td>Intel HEX for the CW32F030 motor MCU</td>
+                </tr>
+                <tr>
+                  <td><code>EMEET_PIXY_2K_FIC7608_IMX362_V1.0.0_20260310_update.bin</code></td>
+                  <td>262,216</td>
+                  <td>1.0.0</td>
+                  <td>FIC7608 bridge firmware, build string 05/11/25, IMX362 ISP and USB descriptors</td>
+                </tr>
+                <tr>
+                  <td><code>firmware_config.ini</code>, <code>flash_info.ini</code></td>
+                  <td>108, 117</td>
+                  <td>&ndash;</td>
+                  <td>Flash layout and the MCU part number</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>How the app delivers it</h3>
+          <p>
+            EMEET STUDIO 2.0.9 (Windows build extracted with the repo's
+            <code>tools/inno661</code>, MD5 verified against the app manifest) carries
+            two upgrade paths: <code>Fic760xUsbUpgradeDll.dll</code> for the sensor
+            bridge and, for the MCU, an Intel HEX image paired with a flash layout
+            file, plus a bundled <code>dfu-util.exe</code> and a
+            <code>DfuUpgradeController</code> for devices that update over USB DFU. The SoC images go over HID with the
+            upgrade heads already listed in the protocol map (<code>09 09 00 01</code>
+            start, <code>09 09 00 04/05/06</code> end for device, master and
+            sub-device, <code>09 0a 00 00</code> status). The manifest carries MD5
+            digests and no signature; whether the camera verifies anything itself is
+            unknown (the AP runs a security check at boot).
+          </p>
+          <h3>Where the manifests live</h3>
+          <ul>
+            <li>
+              PIXY 2K, public JSON:
+              <code>www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json</code>
+              (device_pid 0x0118, <code>isAllowAllVersionUpgradeOnly: true</code>)
+            </li>
+            <li>
+              PIXY 4K, app-only since Studio 2.x:
+              <code>fw.emeet.ai/api/v3/firmware/models/Pixy</code> (the 2K also moved
+              to <code>&hellip;/models/Pixy-2K</code>; both answer 404 without the
+              app's request context). The Beta.25 JSON URL for the 4K is gone.
+            </li>
+            <li>
+              The vendor publishes no firmware changelog. The only version history is
+              the manifest itself.
+            </li>
+          </ul>
+        </section>
+
+        <section id="features" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">03</span>What the firmware does</h2>
+          <p>
+            Reconstructed from log format strings, module names and handler symbols in
+            the AP and CP images. Each line is something the vendor firmware contains
+            today.
+          </p>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Tracking</h3>
+              <p>
+                Two head-shoulder detectors (horizontal and vertical model) feed a
+                tracker with a lock state and a configurable loss mode
+                (<code>hsd_follow</code>, <code>track</code>, <code>face</code> log
+                tags). The CP logs head, track and gesture results per frame; the AP
+                keeps the tracker state and can halt or wake the whole vision core.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Gestures</h3>
+              <p>
+                A dedicated 1.27 MB gesture network and a
+                <code>gesture_process</code> module with an on/off switch and a
+                gesture type byte. The hardware answers the gesture query with
+                <code>[type 2][enabled 1]</code>.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Privacy</h3>
+              <p>
+                A physical privacy mode plus a configurable privacy trigger timer
+                (<code>privacy_mode_time</code> get and set) and a firmware-side
+                lens cover when the camera is parked at the bottom of its tilt range.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Motors and presets</h3>
+              <p>
+                Preset positions with a per-slot mode, a power-on default position
+                mode, and a "move to preset" command. Speed and position queries
+                exist in the app's table but are not implemented in this AP build.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Audio</h3>
+              <p>
+                Three audio modes (noise cancellation, live, original), analog mic
+                gain from -12 to 36 dB in steps of 2, PDM microphone and I2S drivers
+                with an echo reference channel.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Factory and provisioning</h3>
+              <p>
+                EasyFlash key-value storage with factory data, security data, a
+                security check at boot, dual-camera calibration parameters, PTZ
+                configuration and a parameter transfer service between the two cores.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Diagnostics</h3>
+              <p>
+                A UART shell (<code>shell.c</code>, <code>reboot</code>, a
+                <code>help</code> command), heap statistics, an RTC-stamped log with
+                module tags, and version strings for AP, CP and the HSD server.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Video path</h3>
+              <p>
+                The FIC7608 handles ISP, down-scaler, autofocus and MJPEG; the AP
+                only switches the system mode between UVC and AI sensing
+                (<code>UVC</code>, <code>MCU_ISP</code>, <code>camera_config</code>
+                tags) and stitches AI timestamps onto the video stream.
+              </p>
+            </div>
+          </div>
+          <h3>The eleven HID handlers the application core implements</h3>
+          <pre><code>device_mode            get / set
+audio_mode             get / set
+privacy_mode_time      get / set
+motor_preset_position_mode    get / set
+motor_default_position_mode   get / set
+move_motor_preset_position    set</code></pre>
+          <p>
+            Everything else in the official 162-command table (focus, exposure, white
+            balance, HDR, display, battery, Wi-Fi) belongs to other EMEET devices. On
+            the PIXY every probed one of them either times out or comes back with a
+            constant <code>0x20</code>.
+          </p>
+        </section>
+
+        <section id="protocol" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">04</span>Protocol decoded on hardware</h2>
+          <p>
+            Captured today on the PIXY 4K with a single-reader hidraw probe, one
+            writer, the daemon stopped, every answer paired to its request by the
+            echoed head. Earlier attempts mispaired answers because two readers on one
+            hidraw descriptor steal each other's reports.
+          </p>
+          <h3>Frame layout</h3>
+          <pre><code>request   09 &lt;iface&gt; &lt;cat&gt; &lt;id&gt; [payload...]        written as 32 bytes
+response  09 &lt;iface&gt; &lt;cat&gt; &lt;id&gt; 00 0N 00 0N [N payload bytes]  zero-padded to 32
+          echo of the request head  length twice, big-endian</code></pre>
+          <p>
+            Bytes 4 to 7, documented so far as a reserved dword, are the payload
+            length twice. Every answered query in the capture follows this shape;
+            input reports are 32 bytes, not the 64 the daemon reads.
+          </p>
+          <h3>Answers by head</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Request</th>
+                  <th scope="col">Official name</th>
+                  <th scope="col">Answer payload</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>09 01 01 01</code></td>
+                  <td>CMD_SET_DEVICE_MODE</td>
+                  <td><code>02</code> in privacy, <code>03</code> in idle and tracking</td>
+                  <td>A privacy flag, not a three-way mode: idle and tracking are indistinguishable. The config report alone already flips it.</td>
+                </tr>
+                <tr>
+                  <td><code>09 01 01 00</code></td>
+                  <td>CMD_GET_DEVICE_ALIAS</td>
+                  <td><code>40</code> after an idle config, <code>20</code> otherwise</td>
+                  <td>Undecoded</td>
+                </tr>
+                <tr>
+                  <td><code>09 02 01 00</code></td>
+                  <td>CMD_GET_DEVICE_MODE</td>
+                  <td><code>20</code> in every state</td>
+                  <td>Constant, not a mode readback on this firmware</td>
+                </tr>
+                <tr>
+                  <td><code>09 05 00 04</code></td>
+                  <td>CMD_SET_MUSIC_MODE</td>
+                  <td><code>02</code></td>
+                  <td>Audio mode readback by riding the SET head (2 = live, matches state)</td>
+                </tr>
+                <tr>
+                  <td><code>09 04 02 01</code></td>
+                  <td>CMD_SET_GESTURE_RECOG_STA</td>
+                  <td><code>02 01</code></td>
+                  <td>[gesture type 2][enabled 1]; the enabled bit is payload byte 1</td>
+                </tr>
+                <tr>
+                  <td><code>09 04 01 01</code></td>
+                  <td>CMD_SET_TARGET_TRACK</td>
+                  <td>21 bytes, all zero</td>
+                  <td>Tracking variant 0 = none</td>
+                </tr>
+                <tr>
+                  <td><code>09 02 01 01</code></td>
+                  <td>CMD_SET_PRIVACY_TRIGGER_TIME</td>
+                  <td>4 bytes, zero</td>
+                  <td>Privacy timer disabled</td>
+                </tr>
+                <tr>
+                  <td><code>09 01 00 03</code></td>
+                  <td>CMD_GET_POWER_MANAGE_MODE</td>
+                  <td>12 ASCII digits</td>
+                  <td>A per-device build or serial identifier (masked here)</td>
+                </tr>
+                <tr>
+                  <td><code>09 01 00 04</code></td>
+                  <td>CMD_GET_SN</td>
+                  <td><code>04 20</code></td>
+                  <td>Version word 0x2004, equal to USB bcdDevice</td>
+                </tr>
+                <tr>
+                  <td><code>09 03 01 14</code></td>
+                  <td>CMD_SET_MOTOR_POWER_ON_DEFAULT_POS_MODE</td>
+                  <td>13 bytes, zero</td>
+                  <td>Default position mode 0, centre</td>
+                </tr>
+                <tr>
+                  <td><code>09 01 00 05</code>, <code>09 01 00 0d</code>, <code>09 01 00 0f</code>, <code>09 04 01 02</code></td>
+                  <td>VER, FUNC_STA, DEVICE_VER, GET_TARGET_TRACK</td>
+                  <td>no answer within 1.2 s</td>
+                  <td>Not implemented; every GET head that is not mirrored by a SET head stays silent</td>
+                </tr>
+                <tr>
+                  <td><code>09 63 01 03</code> + motor, <code>09 63 01 02</code> + motor, <code>09 63 01 17</code> + slot</td>
+                  <td>motor speed, position, preset slot</td>
+                  <td>9 zero bytes, <code>00 40</code>, <code>20</code></td>
+                  <td>Read back, but no useful values in this build</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout callout-amber">
+            <strong>Unsolicited events</strong>
+            The camera pushes reports nobody asked for: a mode-change frame
+            (<code>09 01 01 01</code> with the new mode byte) and a privacy event
+            (<code>09 02 00 02</code>) arrive on their own. A reader that takes the
+            next report as the answer will pair one of these to the wrong query.
+          </div>
+        </section>
+
+        <section id="gaps" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">05</span>Where it falls short</h2>
+          <p>Observed weaknesses, ordered by how much they cost us on Linux.</p>
+          <div class="issue issue-critical" id="gap-1">
+            <span class="severity severity-critical">Blocking for Linux &middot; High impact</span>
+            <h3>No update path outside Windows and macOS</h3>
+            <p>
+              Firmware ships only through EMEET STUDIO. The 4K manifest is behind an
+              app-only API, the upgrade needs the vendor's Windows DLL for the bridge
+              and its flash tool for the MCU, and nothing is documented. A Linux user
+              cannot update the camera at all.
+            </p>
+          </div>
+          <div class="issue issue-important" id="gap-2">
+            <span class="severity severity-important">Important &middot; Medium impact</span>
+            <h3>Half of the documented query surface is dead</h3>
+            <p>
+              Four GET heads never answer, four more return the constant
+              <code>0x20</code>, speed and position read back as zeros. The daemon
+              cannot learn the tracking variant, the battery state or the firmware
+              version through the command the app uses for it.
+            </p>
+          </div>
+          <div class="issue issue-important" id="gap-3">
+            <span class="severity severity-important">Important &middot; Medium impact</span>
+            <h3>The privacy trap is a firmware defect</h3>
+            <p>
+              Parked at the bottom of the tilt range, the firmware covers the lens and
+              silently drops the next mode write while poisoning later ones. The
+              daemon carries a six-second arming window and a deferred re-assert to
+              survive it.
+            </p>
+          </div>
+          <div class="issue issue-nice" id="gap-4">
+            <span class="severity severity-nice">Nice to have &middot; Low impact</span>
+            <h3>No signatures and no changelog</h3>
+            <p>
+              Images are protected by MD5 alone and nobody publishes what changed
+              between 2.0.4 and 2.0.5. Updates are an act of trust in a CDN.
+            </p>
+          </div>
+        </section>
+
+        <section id="ideas" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">06</span>If we ship our own</h2>
+          <p>
+            "Our own firmware" means different things per processor. The table ranks
+            each option by value against effort and brick risk.
+          </p>
+          <div class="table-wrap">
+            <table class="compare">
+              <thead>
+                <tr>
+                  <th scope="col">Idea</th>
+                  <th scope="col">What it is</th>
+                  <th scope="col">Effort</th>
+                  <th scope="col">Risk</th>
+                  <th scope="col">Verdict</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1. Fix the host side of the protocol</td>
+                  <td>Pair every answer by echoed head, discard unsolicited events, take the gesture bit from payload byte 1 (reading the declared length in every parser is still open)</td>
+                  <td>Low</td>
+                  <td class="yes">None</td>
+                  <td class="yes">Done 2026-12-22</td>
+                </tr>
+                <tr>
+                  <td>2. Firmware update checker</td>
+                  <td>Read the vendor manifest, compare it with the camera's version word, surface "2.0.5 available" in the panel and CLI the way the app-update checker already does</td>
+                  <td>Low</td>
+                  <td class="yes">None</td>
+                  <td class="yes">Do next</td>
+                </tr>
+                <tr>
+                  <td>3. Open the motor MCU</td>
+                  <td>Clean-room firmware for the 64 KB CW32F030: our own limits, speeds, presets and no privacy trap. The chip is documented, the SDK and programmer are free</td>
+                  <td>High</td>
+                  <td class="no">Bricks the gimbal</td>
+                  <td class="no">Later</td>
+                </tr>
+                <tr>
+                  <td>4. Linux updater</td>
+                  <td>Replay the HID upgrade sequence from emeet-pixyd</td>
+                  <td>High</td>
+                  <td class="no">Bricks the camera</td>
+                  <td class="no">Only with a recovery path</td>
+                </tr>
+                <tr>
+                  <td>5. Replace the SoC firmware</td>
+                  <td>Our own AP image on the CSK6012</td>
+                  <td>Very high</td>
+                  <td class="no">Closed DSP, boot image and vision library</td>
+                  <td class="no">Not feasible</td>
+                </tr>
+                <tr>
+                  <td>6. Ask upstream</td>
+                  <td>Request signed images, firmware changelogs, a documented HID spec and a Linux updater from EMEET</td>
+                  <td>Very low</td>
+                  <td class="yes">None</td>
+                  <td class="yes">Worth one mail</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>1. Fix the host side (now)</h3>
+          <p>
+            Every finding in the protocol section is actionable in the daemon, and
+            the first slice has landed: reads match the echoed head and ignore
+            pushed events. That retires the last undecoded corner of the mode
+            readback: the SET_DEVICE_MODE word is a privacy flag, and
+            GET_DEVICE_MODE is a constant. Reading the declared payload length
+            from bytes 4 to 7 in every parser is still open.
+          </p>
+
+          <h3>2. Firmware update checker (next)</h3>
+          <p>
+            The daemon already checks GitHub for its own releases once a day. The
+            same loop can read the vendor manifest. The 2K JSON is public; the 4K
+            endpoint needs the request shape the app sends, which one proxy capture
+            of EMEET STUDIO would reveal. Display only, never flash: the panel gains
+            a "camera firmware 2.0.4, 2.0.5 available, update with EMEET STUDIO"
+            line, and the CLI gains the same hint under <code>version</code>.
+          </p>
+
+          <h3>3. Open the motor MCU (later, with a plan)</h3>
+          <p>
+            This is the only processor where "our own firmware" is technically open:
+            the CW32F030 has a public datasheet, a free firmware library and a
+            downloadable programmer, and the daemon already speaks to it through the
+            0x63 sub-device address. It is also the component that produces the
+            privacy trap. Preconditions before any experiment: a captured trace of
+            the AP-to-MCU link, a way to hold the MCU in its bootloader (boot pin,
+            most likely), and a second camera to break. Until then it stays an idea.
+          </p>
+
+          <h3>What a future camera should do differently</h3>
+          <div class="strengths">
+            <div class="strength">
+              <div class="check" aria-hidden="true">+</div>
+              <div class="text">
+                <strong>One documented, versioned command protocol</strong>
+                <span>Eleven handlers spread over four processors with no public spec cost us months of reverse engineering.</span>
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check" aria-hidden="true">+</div>
+              <div class="text">
+                <strong>Signed images and public changelogs</strong>
+                <span>MD5 over HTTPS is the whole integrity story today.</span>
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check" aria-hidden="true">+</div>
+              <div class="text">
+                <strong>An updater that does not need a desktop app</strong>
+                <span>USB DFU or a documented HID bootloader would let any OS update the camera.</span>
+              </div>
+            </div>
+            <div class="strength">
+              <div class="check" aria-hidden="true">+</div>
+              <div class="text">
+                <strong>A readback for every setting</strong>
+                <span>A mode word that distinguishes idle from tracking and a version query that answers.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="next" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">07</span>Recommended next steps</h2>
+          <div class="migration-step">
+            <div class="migration-num" aria-hidden="true">1</div>
+            <div class="migration-content">
+              <h3>Update the camera with EMEET STUDIO</h3>
+              <p>
+                Run EMEET STUDIO 2.0.9 on Windows or macOS, accept the firmware
+                prompt, then read the version word again. Before: 0x2004. If it reads
+                0x2005 the 4K has the 2.0.5 build and this report's open question is
+                closed. Keep the daemon stopped during the update.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num" aria-hidden="true">2</div>
+            <div class="migration-content">
+              <h3>Re-verify the protocol after the update</h3>
+              <p>
+                Re-run the capture once on the new build. The privacy-trap timing and
+                the dead GET heads are the two things most likely to have changed.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num" aria-hidden="true">3</div>
+            <div class="migration-content">
+              <h3>Land the host-side protocol fixes</h3>
+              <p>
+                Done the same day (TODO #366, GitHub issue #59): the HID read
+                pairs every answer by its echoed head under a read deadline and
+                skips the frames the camera pushes, the gesture readback takes
+                its bit from the payload, and the unused mode query is gone. On
+                this camera <code>sync</code> now adopts <code>audio=live</code>
+                and <code>gesture=true</code>, the state the hardware reports.
+              </p>
+            </div>
+          </div>
+          <div class="migration-step">
+            <div class="migration-num" aria-hidden="true">4</div>
+            <div class="migration-content">
+              <h3>Capture the app's manifest request</h3>
+              <p>
+                One proxy session with EMEET STUDIO while it checks a PIXY 4K shows
+                the v3 API's request shape. That unlocks the update checker for the
+                4K and documents the upgrade sequence for a later Linux updater.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="appendix" tabindex="-1">
+          <h2><span class="num" aria-hidden="true">08</span>Appendix</h2>
+          <h3>Evidence grades</h3>
+          <ul>
+            <li>Package contents and versions: read from the fetched binaries and manifest, MD5 verified.</li>
+            <li>Processor roles: strings and symbols in the images, plus public vendor documentation for the three chips.</li>
+            <li>Protocol answers: captured on the PIXY 4K on 2026-12-22, three camera states, one reader.</li>
+            <li>Version 2.0.4 on this camera: inferred from the HID word and bcdDevice agreeing; the vendor states nothing.</li>
+            <li>A 4K build of 2.0.5: assumed from the 2K manifest, not observed.</li>
+          </ul>
+          <h3>Sources</h3>
+          <ul>
+            <li>PIXY 2K manifest and images under <code>www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/</code>, local copy in <code>~/specimens/emeet-firmware/pixy_2k/</code>.</li>
+            <li>EMEET STUDIO 2.0.9 Windows installer from the vendor's S3 bucket, extracted with <code>tools/inno661</code>.</li>
+            <li><code>docs/hid-protocol-official-map.md</code> for the 162-command table and the upgrade heads.</li>
+            <li>ListenAI CSK6 documentation (Cortex-M33 AP, HiFi4 CP, Luna NPU, lsf service framework, cskburn).</li>
+            <li>IMAGE+ FIC7608 product brief (USB camera ISP with MJPEG encoder, up to 13 MP).</li>
+            <li>Wuhan Xinyuan CW32F030 datasheet (Cortex-M0+, 64 KB flash, 8 KB RAM).</li>
+          </ul>
+          <h3>Device facts used</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Fact</th>
+                  <th scope="col">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">USB identity</th><td>328f:00c0, product "EMEET PIXY", manufacturer "EMEET"</td></tr>
+                <tr><th scope="row">bcdDevice</th><td>0x2004</td></tr>
+                <tr><th scope="row">HID version word</th><td><code>04 20</code> at the SN head</td></tr>
+                <tr><th scope="row">Serial</th><td>A2602&hellip; (masked)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <p>
+            Generated 2026-12-22 &middot; Package version 2.0.5 (PIXY 2K manifest),
+            camera version word 0x2004 &middot; Protocol answers captured on hardware;
+            inferences are marked
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Progressive enhancement; safe to drop under a strict CSP, the anchor links
+         work without it. Mirrors the scrollspy state (Chromium tracks the section
+         natively via scroll-target-group) to aria-current, and makes overflowing
+         code, tables and diagrams keyboard-focusable with an accessible name. -->
+    <script>
+      (function () {
+        var nav = document.querySelector("[data-nav]");
+        if (nav) {
+          var links = Array.prototype.slice.call(
+            nav.querySelectorAll('a[href^="#"]'),
+          );
+          var setCurrent = function (link) {
+            links.forEach(function (l) {
+              var active = l === link;
+              l.classList.toggle("active", active);
+              if (active) {
+                l.setAttribute("aria-current", "true");
+              } else {
+                l.removeAttribute("aria-current");
+              }
+            });
+          };
+          if (window.CSS && CSS.supports("scroll-target-group: auto")) {
+            /* The native state settles one frame after scrollend fires, hence
+               the second frame. */
+            var sync = function () {
+              window.requestAnimationFrame(function () {
+                window.requestAnimationFrame(function () {
+                  setCurrent(nav.querySelector("a:target-current"));
+                });
+              });
+            };
+            if (document.readyState === "complete") {
+              sync();
+            } else {
+              window.addEventListener("load", sync, { once: true });
+            }
+            document.addEventListener("scrollend", sync);
+          } else if ("IntersectionObserver" in window) {
+            var targets = links
+              .map(function (link) {
+                return [
+                  document.getElementById(link.getAttribute("href").slice(1)),
+                  link,
+                ];
+              })
+              .filter(function (pair) {
+                return pair[0];
+              });
+            var update = function () {
+              var current = null;
+              var midline = window.innerHeight / 2;
+              targets.forEach(function (pair) {
+                if (pair[0].getBoundingClientRect().top <= midline) {
+                  current = pair[1];
+                }
+              });
+              setCurrent(current);
+            };
+            var observer = new IntersectionObserver(update, {
+              rootMargin: "-50% 0px -50% 0px",
+              threshold: 0,
+            });
+            targets.forEach(function (pair) {
+              observer.observe(pair[0]);
+            });
+            window.addEventListener("resize", update);
+            update();
+          }
+        }
+        var scrollers = document.querySelectorAll("pre, .table-wrap, .dep-tree");
+        var labelScrollers = function () {
+          Array.prototype.forEach.call(scrollers, function (el) {
+            var scrolls = el.scrollWidth > el.clientWidth + 1;
+            if (!scrolls || el.hasAttribute("tabindex")) {
+              return;
+            }
+            el.tabIndex = 0;
+            el.setAttribute("role", "region");
+            var named =
+              el.getAttribute("aria-label") || el.getAttribute("aria-labelledby");
+            if (!named) {
+              var kind = el.tagName === "PRE"
+                ? "Code block"
+                : el.classList.contains("dep-tree")
+                  ? "Diagram"
+                  : "Table";
+              el.setAttribute("aria-label", kind);
+            }
+          });
+        };
+        labelScrollers();
+        window.addEventListener("resize", labelScrollers);
+      })();
+    </script>
+  </body>
+</html>

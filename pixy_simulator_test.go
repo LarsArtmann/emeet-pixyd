@@ -235,30 +235,42 @@ func (s *pixyProtocolState) buildResponse(query []byte) ([]byte, error) {
 		return nil, fmt.Errorf("query: unknown interface 0x%02x", iface)
 	}
 
+	// Hardware capture 2026-12-22: an answer echoes the request head (bytes
+	// 0..3), declares its payload length twice as a big-endian u16 (bytes
+	// 4..7), then carries the payload at offset 8; the report is zero-padded.
+	// The buffer stays 64 bytes so the read path sees the padding a 32-byte
+	// hardware report leaves behind it.
 	resp := make([]byte, hidRespBufSize)
 	resp[0] = cameraConfigPrefix
 	resp[1] = iface
 
+	var payload []byte
+
 	switch iface {
 	case hidInterfaceTracking:
-		resp[2] = cameraConfigMarker
-		resp[5] = cameraConfigMarker
-		resp[7] = cameraConfigMarker
-		resp[8] = cameraHIDByte(s.tracking)
+		// The simulator keeps the legacy three-way word. The wired camera
+		// answers 0x03 for idle AND tracking alike (a privacy flag, never a
+		// mode), which is why no runtime path queries this head any more.
+		payload = []byte{cameraHIDByte(s.tracking)}
 	case hidInterfaceAudio:
-		resp[2] = cameraConfigMarker
-		resp[5] = cameraConfigMarker
-		resp[7] = cameraConfigMarker
-		resp[8] = audioHIDByte(s.audio)
+		payload = []byte{audioHIDByte(s.audio)}
 	case hidInterfaceGesture:
-		resp[2] = cameraConfigMarker
-		resp[5] = cameraConfigMarker
-		resp[7] = cameraConfigMarker
-
+		enabled := byte(0)
 		if s.gesture {
-			resp[hidRespBufSize-1] = gestureEnabledByte
+			enabled = gestureEnabledByte
 		}
+
+		payload = []byte{gestureConfigMark3, enabled}
 	}
+
+	if len(query) > 3 {
+		resp[2] = query[2]
+		resp[3] = query[3]
+	}
+
+	resp[5] = byte(len(payload))
+	resp[7] = byte(len(payload))
+	copy(resp[pixy.V2ResponsePayloadOffset:], payload)
 
 	return resp, nil
 }

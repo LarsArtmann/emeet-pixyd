@@ -69,10 +69,10 @@ func TestReconcile_PersistedModeReasserted(t *testing.T) {
 }
 
 // TestReconcile_ReassertsEvenWhenHardwareLooksMatching pins the fix for the
-// split-brain where a "matching" query result suppressed the write: the V1
-// mode readback (09 01 01 01) answers constant 0x02 on the wired PIXY
-// (TODO #166), so it cannot be trusted to skip the re-assert. The write is
-// idempotent and must happen even when the simulator already agrees.
+// split-brain where a "matching" query result suppressed the write: the
+// SET_DEVICE_MODE word (09 01 01 01) is a privacy flag, not a mode (decoded
+// on hardware 2026-12-22), so it can never justify skipping the re-assert.
+// The write is idempotent and must happen even when the simulator agrees.
 func TestReconcile_ReassertsEvenWhenHardwareLooksMatching(t *testing.T) {
 	t.Parallel()
 

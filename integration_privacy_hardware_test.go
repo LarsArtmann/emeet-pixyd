@@ -28,11 +28,32 @@ import (
 	errorfamily "github.com/larsartmann/go-error-family"
 )
 
-// v1TrackingQuery is our classic SET-head mode query (hid.go queryTracking).
+// v1TrackingQuery is the SET_DEVICE_MODE head. Sent alone it reads back the
+// firmware's mode word, which is a privacy flag rather than a mode (see
+// decodePrivacyFlag).
 var v1TrackingQuery = []byte{cameraConfigPrefix, hidInterfaceTracking, 0x01, 0x01}
 
 // v2DeviceModeQuery is the official CMD_GET_DEVICE_MODE head (Dev 0x02).
 var v2DeviceModeQuery = []byte{0x09, 0x02, 0x01, 0x00}
+
+// decodePrivacyFlag reads the SET_DEVICE_MODE word from a raw answer. On the
+// wired firmware (2026-12-22) it is 0x02 in privacy and 0x03 in idle AND
+// tracking alike: a privacy flag, never a three-way mode. The official
+// GET_DEVICE_MODE head answers a constant 0x20 in every state.
+func decodePrivacyFlag(raw []byte) string {
+	if len(raw) <= 8 {
+		return "short frame"
+	}
+
+	switch raw[8] {
+	case hidBytePrivacy:
+		return "privacy"
+	case 0x03:
+		return "open (idle or tracking)"
+	default:
+		return "unknown 0x" + strconv.FormatUint(uint64(raw[8]), 16)
+	}
+}
 
 // motorSettleWait leaves the head time to finish large tilt travels before
 // readback. Generous on purpose: the trap may depend on the motor reaching
@@ -49,12 +70,9 @@ func logHardwareSnapshot(t *testing.T, d *Daemon, dev HIDDevice, step string) {
 	case len(raw) == 0:
 		t.Logf("[%-34s] v1 query 09 01 01 01: no response (timeout)", step)
 	default:
-		mode, err := d.queryTracking(t.Context())
-		if err != nil {
-			t.Logf("[%-34s] v1 query 09 01 01 01: %x → parse error: %v", step, raw, err)
-		} else {
-			t.Logf("[%-34s] v1 query 09 01 01 01: %x → tracking=%s", step, raw, mode)
-		}
+		// One read per query: a second read for the same head would race the
+		// device's own pushed mode-change frames.
+		t.Logf("[%-34s] v1 query 09 01 01 01: %x → privacy flag: %s", step, raw, decodePrivacyFlag(raw))
 	}
 
 	resp, err := dev.SendRecv(t.Context(), v2DeviceModeQuery)
