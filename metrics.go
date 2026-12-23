@@ -21,6 +21,8 @@ type daemonMetrics struct {
 	online                metric.Float64Gauge
 	breakerState          metric.Float64Gauge
 	cameraReassertPending metric.Float64Gauge
+	updateAvailable       metric.Float64Gauge
+	updateLastCheck       metric.Float64Gauge
 	commands              metric.Int64Counter
 	uevents               metric.Int64Counter
 	probes                metric.Int64Counter
@@ -29,6 +31,10 @@ type daemonMetrics struct {
 	acceptFailures        metric.Int64Counter
 	streamDuration        metric.Float64Histogram
 	framesTotal           metric.Int64Counter
+
+	updateMu               sync.Mutex
+	lastUpdateAvailable    float64
+	lastUpdateCheckSeconds float64
 }
 
 var (
@@ -86,6 +92,16 @@ func registerMetrics() {
 				"emeet_pixyd_camera_reassert_pending",
 				"Whether a device-appear camera write is still being retried (1=pending, 0=none)",
 			),
+			updateAvailable: mustFloat64Gauge(
+				meter,
+				"emeet_pixyd_update_available",
+				"Whether a newer upstream release is known (1=available, 0=none)",
+			),
+			updateLastCheck: mustFloat64Gauge(
+				meter,
+				"emeet_pixyd_update_last_check_timestamp_seconds",
+				"Unix seconds of the last completed update check (0=never checked)",
+			),
 			commands: mustInt64Counter(meter, "emeet_pixyd_commands_total", "Total number of commands processed"),
 			uevents: mustInt64Counter(
 				meter,
@@ -119,6 +135,10 @@ func registerMetrics() {
 				"emeet_pixyd_frames_total",
 				"Total number of JPEG frames served via MJPEG stream",
 			),
+
+			updateMu:               sync.Mutex{},
+			lastUpdateAvailable:    0,
+			lastUpdateCheckSeconds: 0,
 		}
 	})
 }
@@ -192,6 +212,38 @@ func recordCameraReassertPending(pending bool) {
 	}
 
 	metricsInstance.cameraReassertPending.Record(context.Background(), value)
+}
+
+func recordUpdateMetrics(ctx context.Context, available bool, lastCheckSeconds float64) {
+	if metricsInstance == nil {
+		return
+	}
+
+	value := 0.0
+	if available {
+		value = 1
+	}
+
+	metricsInstance.updateMu.Lock()
+	metricsInstance.lastUpdateAvailable = value
+	metricsInstance.lastUpdateCheckSeconds = lastCheckSeconds
+	metricsInstance.updateMu.Unlock()
+
+	metricsInstance.updateAvailable.Record(ctx, value)
+	metricsInstance.updateLastCheck.Record(ctx, lastCheckSeconds)
+}
+
+func tickUpdateMetrics() {
+	if metricsInstance == nil {
+		return
+	}
+
+	metricsInstance.updateMu.Lock()
+	available := metricsInstance.lastUpdateAvailable != 0
+	lastCheck := metricsInstance.lastUpdateCheckSeconds
+	metricsInstance.updateMu.Unlock()
+
+	recordUpdateMetrics(context.Background(), available, lastCheck)
 }
 
 // recordAutoError counts one failed auto-manage operation by its op label.
@@ -296,6 +348,8 @@ func updateMetrics(state pixy.State, online bool, breakerTripped bool) {
 			metricsInstance.cameraState.Record(ctx, 0, stateAttr)
 		}
 	}
+
+	tickUpdateMetrics()
 }
 
 func recordCommandMetric(ctx context.Context, cmd string, result CommandResult) {
