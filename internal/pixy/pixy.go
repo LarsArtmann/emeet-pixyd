@@ -601,15 +601,16 @@ func (p PresetMap) IsFull() bool { return len(p) >= MaxPresets }
 // name is always allowed). The caller must ensure p is non-nil (a nil map
 // cannot store; use NewPresetMap first).
 func (p PresetMap) Set(name string, values PTZValues) error {
-	if err := ValidatePresetName(name); err != nil {
+	trimmed := strings.TrimSpace(name)
+	if err := ValidatePresetName(trimmed); err != nil {
 		return err
 	}
 
-	if _, exists := p[name]; !exists && p.IsFull() {
+	if _, exists := p[trimmed]; !exists && p.IsFull() {
 		return Wrapf(ErrPresetMapFull, "preset.set_full", "preset limit reached (%d)", MaxPresets)
 	}
 
-	p[name] = values
+	p[trimmed] = values
 
 	return nil
 }

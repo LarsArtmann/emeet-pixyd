@@ -88,16 +88,24 @@ var _ = Describe("Named PTZ presets", func() {
 			Expect(saved).To(Equal(pixy.PTZValues{Pan: panDesk, Tilt: tiltDesk, Zoom: zoomDesk}))
 		})
 
-		It("keeps the given name verbatim as the lookup key, including surrounding spaces", func() {
+		It("trims surrounding spaces so a padded name resolves under its bare form", func() {
 			presets := pixy.NewPresetMap()
 			err := presets.Set("  desk  ", pixy.PTZValues{Pan: panDesk, Tilt: tiltDesk, Zoom: zoomDesk})
 			Expect(err).NotTo(HaveOccurred())
 
-			_, ok := presets.Get("  desk  ")
+			saved, ok := presets.Get("desk")
 			Expect(ok).To(BeTrue())
+			Expect(saved).To(Equal(pixy.PTZValues{Pan: panDesk, Tilt: tiltDesk, Zoom: zoomDesk}))
 
-			_, trimmed := presets.Get("desk")
-			Expect(trimmed).To(BeFalse())
+			names := presets.SortedNames()
+			Expect(names).To(Equal([]string{"desk"}))
+		})
+
+		It("rejects a name that is empty after trimming, even with room to spare", func() {
+			presets := pixy.NewPresetMap()
+			err := presets.Set("   ", pixy.PTZValues{Pan: panDesk, Tilt: tiltDesk, Zoom: zoomDesk})
+			Expect(err).To(MatchError(pixy.ErrInvalidPresetName))
+			Expect(presets).To(BeEmpty())
 		})
 
 		It("stores nothing when the name is invalid, even with room to spare", func() {
