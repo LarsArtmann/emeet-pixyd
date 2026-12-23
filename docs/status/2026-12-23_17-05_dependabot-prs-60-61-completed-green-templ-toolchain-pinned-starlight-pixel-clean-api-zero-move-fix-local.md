@@ -41,7 +41,7 @@
 | 3 | Two tests pin the templ toolchain to go.mod (pin and committed headers) | `f7184c8`; both PASS on `ec9c78f` | `nix_hashes_test.go` |
 | 4 | CI fails on a stale committed template | `aa25fdb`; lint-workflows and Go tests green in CI | `.github/workflows/go-test.yml` |
 | 5 | `origin/master` (`243186e`) merged into #60; living docs updated (AGENTS.md, FEATURES.md, `.crushrc`, CHANGELOG, TODO_LIST: #311 pruned, #255 rewritten) | `d9cb585`, `ec9c78f`; doc drift pins PASS | 5 docs |
-| 6 | Full local CI parity for #60 | `logs/pr60-verify.log`, 11 of 11 steps PASS except govulncheck (see d6) | |
+| 6 | Full local CI parity for #60 | `logs/pr60-verify.log`, 10 of its 11 steps PASS; govulncheck is the exception (see d6) | |
 | 7 | PR #61 reviewed: Starlight 0.43's `scopedStyleStrategy` default change proven rendering-neutral (28 of 32 static shots and 4 interactive states at 0 px) | `visual/` screenshots, `visual/diff.sh` output | |
 | 8 | PR #61 hygiene: semver 7.8.6 within range; 27 aged-out `minimumReleaseAgeExclude` entries removed; AGENTS.md and CHANGELOG updated | `6f307f9` (merge of master), `25217a2`, `e1dbe22`; frozen install, battery PASS | `website/package.json` (Dependabot), `pnpm-lock.yaml`, `pnpm-workspace.yaml`, AGENTS.md, CHANGELOG.md |
 | 9 | Full website battery for #61 | `logs/pr61-verify.log`: 8 of 8 steps PASS | |
@@ -110,7 +110,7 @@
 8. **Scope creep trap?** Yes, see (e) 12.
 9. **Did we remove something useful?** The 27 exclusion entries (proven inert by the frozen install); the `.crushrc` "drop this block when…" sentence (replaced by a reason to keep it). Nothing else.
 10. **Split brains created?** The templ version now lives in go.mod, `templPinned.version` and `templPinned.rev` and the committed template header: four places, one test. `TestNixDaemonVendorHash_IsShared` was renamed, its concept carried. None unguarded.
-11. **Tests?** Added: 2 pin tests, 19 API request cases, 1 CI step. Better: a positive control inside `TestAPI_ABodiedCommandNeedsItsExactProperty`, a `nix eval` assertion that the lint check's hash equals the package's, and the failing-direction proof of the CI step.
+11. **Tests?** Added: 2 pin tests, 21 API request cases (3 table rows and 18 subtests), 1 CI step. Better: a positive control inside `TestAPI_ABodiedCommandNeedsItsExactProperty`, a `nix eval` assertion that the lint check's hash equals the package's, and the failing-direction proof of the CI step.
 12. **Inherited claims re-verified?** No. The first half of this session reached me as a checkpoint summary; I built on it and marked it in the scope line. The API probe I did re-run on master, which is what exposed mistake 2.
 
 ## f) Up to 50 things to get done next (ranked by impact)
