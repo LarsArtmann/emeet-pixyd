@@ -49,9 +49,9 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 	}
 	grepTemplate := grepMatch[1]
 
-	changelogBytes, err := os.ReadFile(packageLogPath)
-	if err != nil {
-		t.Fatalf("read packaging changelog: %v", err)
+	changelogBytes, changelogErr := os.ReadFile(packageLogPath)
+	if changelogErr != nil {
+		t.Fatalf("read packaging changelog: %v", changelogErr)
 	}
 	newestSemver := packagingChangelogNewestSemver(t, string(changelogBytes))
 
@@ -61,11 +61,15 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 	// through the grep pattern's [0-9][0-9]*.
 	tag := "v" + newestSemver
 	version := strings.TrimPrefix(tag, "v")
-	upstream := version
-	if idx := strings.Index(version, "-"); idx >= 0 {
-		upstream = version[:idx]
-	}
-	goRe, buildErr := regexp.Compile(strings.ReplaceAll(grepTemplate, "${version%%-*}", regexp.QuoteMeta(upstream)))
+	upstream, _, _ := strings.Cut(version, "-")
+
+	// grep -q runs without -E, so the pattern is a BRE: its parens are literal
+	// and Go regex needs them escaped, while the [0-9] classes and the quoted
+	// upstream version carry over unchanged.
+	goPattern := strings.ReplaceAll(grepTemplate, "${version%%-*}", regexp.QuoteMeta(upstream))
+	goPattern = strings.ReplaceAll(goPattern, "(", `\(`)
+	goPattern = strings.ReplaceAll(goPattern, ")", `\)`)
+	goRe, buildErr := regexp.Compile(goPattern)
 	if buildErr != nil {
 		t.Fatalf("extracted smoke pattern %q from %s is not a valid regex: %v", grepTemplate, releaseWorkflowPath, buildErr)
 	}
@@ -80,9 +84,8 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 
 func packagingChangelogNewestSemver(t *testing.T, changelog string) string {
 	t.Helper()
-	for _, line := range strings.Split(changelog, "\n") {
-		trimmed := strings.TrimSpace(strings.TrimPrefix(line, "-"))
-		trimmed = strings.TrimSpace(strings.TrimPrefix(trimmed, "-"))
+	for line := range strings.SplitSeq(changelog, "\n") {
+		trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(line, "-")), "-"))
 		if strings.HasPrefix(trimmed, "semver: ") {
 			return strings.TrimPrefix(trimmed, "semver: ")
 		}
