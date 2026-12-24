@@ -52,6 +52,9 @@ code (`internal/pixy/`) is the source of truth for these definitions.
 | OpenAPI Contract | The OpenAPI 3.1 document of the JSON API, generated from the code and served at `/openapi.json` and `/openapi.yaml`; routes, document and reference page are pinned to each other by tests.                   | `openapi.go`, `website/public/openapi.json`                                                |
 | Position Belief | What the daemon believes about the camera's position: the position it last commanded (shown at once), replaced by the camera's reading once the move settles; unknown only while the camera was never read and nothing was commanded. | `ptzCache`, `currentPTZ`, `reportedPTZ`, ptz.go                                            |
 | Settle Readback | The hardware read after a move: it replaces the commanded position once the moved axes report it or stop changing, so no mid-travel reading is shown; a newer move supersedes it. | `schedulePTZReadback`, `readbackPTZ`, ptz.go                                               |
+| Spec | One named behaviour test: an `It(...)` in a Ginkgo suite (`*_spec_test.go`) or a Playwright test in a `*.spec.ts` file. | `*_spec_test.go`, `website/tests/e2e/`, `tests/webui/`                        |
+| Journey Spec | A Playwright test that walks one user journey end to end through real pages and the real daemon handlers (open the panel, act, read the result) instead of asserting one component in isolation. | `landing.spec.ts`, `panel.spec.ts`                                                 |
+| Browser Runner | The Go test that hosts the daemon and drives the panel's Playwright specs against it; CI runs it through the `webui` workflow. | `TestWebUIE2E`, `webui_e2e_test.go`                                                |
 
 ## Entities
 
