@@ -10,7 +10,7 @@
       "name": "MIT"
     },
     "title": "emeet-pixyd API",
-    "version": "0.7.0"
+    "version": "dev"
   },
   "servers": [
     {
