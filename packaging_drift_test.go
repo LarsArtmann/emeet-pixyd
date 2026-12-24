@@ -24,6 +24,11 @@ const (
 	metaInfoPath         = "packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml"
 	lintianOverridesPath = "packaging/debian/lintian-overrides"
 
+	packagedPostInstallScriptPath = "packaging/postinstall.sh"
+	reloadUdevScriptPath          = "packaging/reload-udev.sh"
+	nfpmBlockOpen                 = "nfpms:"
+	nfpmBlockClose                = "checksum:"
+
 	manPageSourceDir    = "packaging/man"
 	manPageArchiveDir   = "packaging/man/dist"
 	manPageInstallDir   = "/usr/share/man/man1"
@@ -77,12 +82,20 @@ var (
 	udevProductSeparator   = "|"
 	releaseFactSeparator   = " "
 
+	// The formats the nfpms block builds; nfpm renders scripts.postinstall
+	// into all of them (deb postinst, rpm %post, Arch .INSTALL post_install).
+	packageFormats = []string{"deb", "rpm", "archlinux"}
+
 	// A manual page archive is written by GoReleaser's before hook, so it is
 	// absent from a clean checkout; the group is its uncompressed source.
 	generatedManArchivePattern = regexp.MustCompile(`^.*/dist/(.+\.1)\.gz$`)
 
 	packageLogNotePattern       = regexp.MustCompile(`(?m)^ {6}note: (.+)$`)
 	packageLogEntryCountPattern = regexp.MustCompile(`(?m)^- semver: `)
+
+	// The enable command appears in the native-package steps and in the
+	// manual steps of the guide; the package hint prints the same line.
+	installGuideEnableCommandPattern = regexp.MustCompile(`(?m)^[ \t]*(systemctl --user enable --now emeet-pixyd\.service)[ \t]*$`)
 )
 
 // ruleLines returns the rule lines of a udev rules text: comment lines and
@@ -484,6 +497,111 @@ func TestPackaging_InitialUploadOverrideTracksTheEntries(t *testing.T) {
 		t.Errorf("%s still carries %q, but %s has %d entries; drop the override",
 			lintianOverridesPath, initialUploadOverride, packageLogPath, len(entries))
 	}
+}
+
+// TestPackaging_PostInstallHintNamesTheGuideCommand pins the systemctl
+// command the packages print after an install to the exact line the
+// installation guide shows, so a new user reads the same command twice.
+func TestPackaging_PostInstallHintNamesTheGuideCommand(t *testing.T) {
+	t.Parallel()
+
+	matches := installGuideEnableCommandPattern.FindAllStringSubmatch(readRegistryFile(t, installationDocPath), -1)
+	if len(matches) == 0 {
+		t.Fatalf("%s shows no line of the form %q", installationDocPath, installGuideEnableCommandPattern)
+	}
+
+	want := matches[0][1]
+	for _, match := range matches[1:] {
+		if match[1] != want {
+			t.Fatalf("%s shows the enable command as %q and again as %q", installationDocPath, want, match[1])
+		}
+	}
+
+	if !strings.Contains(readRegistryFile(t, packagedPostInstallScriptPath), want) {
+		t.Errorf("%s does not print the guide's command %q", packagedPostInstallScriptPath, want)
+	}
+}
+
+// TestPackaging_PostInstallScriptShipsInEveryFormat pins the nfpm postinstall
+// script hook to the three package formats: nfpm renders it as the deb
+// postinst, the rpm %post and the Arch .INSTALL post_install, so every
+// package manager prints the hint.
+func TestPackaging_PostInstallScriptShipsInEveryFormat(t *testing.T) {
+	t.Parallel()
+
+	config := readRegistryFile(t, goreleaserConfig)
+
+	_, block, found := strings.Cut(config, nfpmBlockOpen)
+	if !found {
+		t.Fatalf("%s carries no %q block", goreleaserConfig, nfpmBlockOpen)
+	}
+
+	block, _, _ = strings.Cut(block, "\n"+nfpmBlockClose)
+
+	if !strings.Contains(block, "postinstall: "+packagedPostInstallScriptPath) {
+		t.Errorf("%s does not run %s as the nfpm postinstall script (the deb postinst, the rpm %%post, the Arch post_install)",
+			goreleaserConfig, packagedPostInstallScriptPath)
+	}
+
+	_, formats, found := strings.Cut(block, "formats:")
+	if !found {
+		t.Fatalf("%s carries no formats list in its nfpms block", goreleaserConfig)
+	}
+
+	got := []string{}
+	for line := range strings.Lines(formats) {
+		entry := strings.TrimSpace(line)
+		if name, isEntry := strings.CutPrefix(entry, "- "); isEntry {
+			got = append(got, name)
+
+			continue
+		}
+
+		if len(got) > 0 {
+			break
+		}
+	}
+
+	for _, format := range packageFormats {
+		if !slices.Contains(got, format) {
+			t.Errorf("%s does not build the %s package, so its install never prints the hint", goreleaserConfig, format)
+		}
+	}
+}
+
+// TestPackaging_PostInstallScriptReloadsUdevLikeTheRemoveScript keeps the
+// udev reload of the postinstall hint identical to reload-udev.sh's: rpm and
+// pacman embed their hook content, so the reload has to live in both files
+// and may not drift apart.
+func TestPackaging_PostInstallScriptReloadsUdevLikeTheRemoveScript(t *testing.T) {
+	t.Parallel()
+
+	want := udevReloadBlock(t, reloadUdevScriptPath)
+	got := udevReloadBlock(t, packagedPostInstallScriptPath)
+
+	if got != want {
+		t.Errorf("%s reloads udev with\n%s\nbut %s does it with\n%s; keep the two reloads identical",
+			packagedPostInstallScriptPath, got, reloadUdevScriptPath, want)
+	}
+}
+
+// udevReloadBlock returns the tolerate-everything subshell of a maintainer
+// script, the part that makes the packaged udev rules take effect without a
+// replug and never fails the transaction.
+func udevReloadBlock(t *testing.T, path string) string {
+	t.Helper()
+
+	_, rest, found := strings.Cut(readRegistryFile(t, path), "\n(\n")
+	if !found {
+		t.Fatalf("%s carries no udev reload subshell", path)
+	}
+
+	block, _, found := strings.Cut(rest, "\n)\n")
+	if !found {
+		t.Fatalf("%s: the udev reload subshell never closes", path)
+	}
+
+	return "\n(\n" + block + "\n)\n"
 }
 
 func isRegularFile(path string) bool {
