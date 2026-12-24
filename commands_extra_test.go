@@ -95,6 +95,8 @@ func TestWaybarOutput(t *testing.T) {
 
 	for _, testCase := range tests {
 		d := testDaemonWithState(t, testCase.camera, testCase.inCall)
+		withoutPosition(d)
+
 		output := d.waybarOutput(t.Context())
 
 		var parsed map[string]string

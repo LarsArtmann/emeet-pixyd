@@ -169,6 +169,7 @@ func TestBehavior_WaybarTooltipContent(t *testing.T) {
 			d := testDaemonWithState(t, tc.camera, tc.inCall)
 			d.state.Audio = tc.audio
 			d.state.AutoMode = tc.autoMode
+			withoutPosition(d)
 
 			output := d.waybarOutput(t.Context())
 
