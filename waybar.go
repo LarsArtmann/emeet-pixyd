@@ -29,6 +29,16 @@ type waybarJSON struct {
 	// Degraded is additive (TODO #270): absent while the daemon runs
 	// healthy, so existing consumers keep parsing unchanged.
 	Degraded bool `json:"degraded,omitzero"`
+
+	// Auto is additive (TODO #333): the auto-management mode as the stored
+	// string (off, full, tracking-only, privacy-only).
+	Auto string `json:"auto,omitzero"`
+
+	// Pan and Tilt are additive (TODO #333): the position the daemon can
+	// vouch for, in degrees. Nil while it has none: a guessed 0 is never
+	// printed, unknown means omitted.
+	Pan  *int `json:"pan,omitzero"`
+	Tilt *int `json:"tilt,omitzero"`
 }
 
 const tooltipInitSize = 64
@@ -150,6 +160,18 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		tooltip.WriteString(battery)
 	}
 
+	// Position belief (TODO #333): the same reported position the /api PTZ
+	// operations build on. known=false (the daemon never commanded or read
+	// back a position) leaves pan and tilt out entirely.
+	position, known := d.reportedPTZ(ctx, s.Device)
+
+	var pan, tilt *int
+
+	if known {
+		panValue, tiltValue := position.Pan, position.Tilt
+		pan, tilt = &panValue, &tiltValue
+	}
+
 	out := waybarJSON{
 		Text:    info.icon + " " + info.text,
 		Tooltip: tooltip.String(),
@@ -162,6 +184,10 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		CameraReassertPending: s.CameraReassertPending,
 
 		Degraded: len(s.DegradedReasons) > 0,
+
+		Auto: string(s.Auto),
+		Pan:  pan,
+		Tilt: tilt,
 	}
 
 	data, err := json.Marshal(out)
