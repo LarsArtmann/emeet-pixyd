@@ -276,13 +276,14 @@
         retryStateFor(img);
         if (retryTimer) return;
         streamRetryCount++;
+        let fallback, label;
 
         if (streamRetryCount > STREAM_MAX_RETRIES) {
           img.style.display = "none";
-          var fallback = document.getElementById("preview-fallback");
+          fallback = document.getElementById("preview-fallback");
           if (fallback) {
             fallback.style.display = "flex";
-            var label = fallback.querySelector("div:last-child");
+            label = fallback.querySelector("div:last-child");
             if (label) label.textContent = "Stream unavailable \u2014 reload page to retry";
           }
           streamRetryDelay = STREAM_RETRY_INITIAL_MS;
@@ -291,10 +292,10 @@
         }
 
         img.style.display = "none";
-        var fallback = document.getElementById("preview-fallback");
+        fallback = document.getElementById("preview-fallback");
         if (fallback) {
           fallback.style.display = "flex";
-          var label = fallback.querySelector("div:last-child");
+          label = fallback.querySelector("div:last-child");
           if (label)
             label.textContent =
               "Reconnecting\u2026 (" + streamRetryCount + "/" + STREAM_MAX_RETRIES + ")";
