@@ -65,7 +65,7 @@ func TestSSEEndpoint_BurstCoalescesIntoOnePanelPatch(t *testing.T) {
 	datastartest.RequireEventCount(t, initial, 3)
 	datastartest.RequireElementsContains(t, initial[0], "", "outer", `<div id="status-panel"`)
 
-	if !strings.Contains(initial[0].Elements(), "documentTitle:'tracking'") {
+	if !strings.Contains(initial[0].Elements(), "documentTitle:&#39;tracking&#39;") {
 		t.Errorf("initial panel = %s, want the tracking state", datastartest.EventsString(initial))
 	}
 
@@ -80,7 +80,7 @@ func TestSSEEndpoint_BurstCoalescesIntoOnePanelPatch(t *testing.T) {
 		t.Error("the burst patch repeats the initial panel; the client would keep the stale state")
 	}
 
-	if !strings.Contains(panelPatch.Elements(), "documentTitle:'privacy'") {
+	if !strings.Contains(panelPatch.Elements(), "documentTitle:&#39;privacy&#39;") {
 		t.Errorf("burst panel patch = %q, want the latest burst state privacy", panelPatch.Elements())
 	}
 

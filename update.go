@@ -415,7 +415,7 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(d.updateCheckFirstFetchDelay()):
+	case <-time.After(d.updateCheckFirstFetchDelay(ctx)):
 	}
 
 	for {

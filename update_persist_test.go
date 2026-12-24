@@ -71,7 +71,7 @@ func TestUpdateCheckState_RoundTrip(t *testing.T) {
 	reader := newTestDaemon(t, "privacy", "", "")
 	reader.config.StateDir = writer.config.StateDir
 
-	delay := reader.adoptPersistedUpdateCheck(base.Add(2 * freshCheckAge))
+	delay := reader.adoptPersistedUpdateCheck(context.Background(), base.Add(2 * freshCheckAge))
 
 	if want := updateCheckInterval - 2*freshCheckAge; delay != want {
 		t.Errorf("first-fetch delay = %v, want %v", delay, want)
@@ -104,8 +104,9 @@ func TestAdoptPersistedUpdateCheck_MissingFileFallsBack(t *testing.T) {
 	t.Parallel()
 
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
+	ctx := context.Background()
 
-	if got := fixture.adoptPersistedUpdateCheck(time.Now()); got != updateCheckInitialDelay {
+	if got := fixture.adoptPersistedUpdateCheck(ctx, time.Now()); got != updateCheckInitialDelay {
 		t.Errorf("first-fetch delay = %v, want the plain initial delay without a persisted file", got)
 	}
 
@@ -129,13 +130,16 @@ func TestAdoptPersistedUpdateCheck_UnusableFileFallsBack(t *testing.T) {
 			t.Parallel()
 
 			fixture := newUpdateCheckFixture(t, "v0.5.0")
+			path := fixture.updateCheckStatePath()
 
-			if err := os.WriteFile(fixture.updateCheckStatePath(), []byte(tc.content), pixy.PermissionStateFile); err != nil {
+			if err := os.WriteFile(path, []byte(tc.content), pixy.PermissionStateFile); err != nil {
 				t.Fatalf("write update-check state: unexpected error: %v", err)
 			}
 
-			if got := fixture.adoptPersistedUpdateCheck(time.Now()); got != updateCheckInitialDelay {
-				t.Errorf("first-fetch delay = %v, want the plain initial delay for %s", got, tc.name)
+			delay := fixture.adoptPersistedUpdateCheck(context.Background(), time.Now())
+
+			if delay != updateCheckInitialDelay {
+				t.Errorf("first-fetch delay = %v, want the plain initial delay for %s", delay, tc.name)
 			}
 
 			if got := fixture.snapshot().Update; got != nil {
@@ -231,8 +235,10 @@ func TestRunUpdateChecker_StalePersistedCheckKeepsInitialDelay(t *testing.T) {
 	fixture.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 	fixture.persistUpdateCheck(time.Now().Add(-staleCheckAge))
 
-	if got := fixture.updateCheckFirstFetchDelay(); got != updateCheckInitialDelay {
-		t.Errorf("first-fetch delay = %v, want the plain initial delay for a stale check", got)
+	delay := fixture.updateCheckFirstFetchDelay(context.Background())
+
+	if delay != updateCheckInitialDelay {
+		t.Errorf("first-fetch delay = %v, want the plain initial delay for a stale check", delay)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), probeWindowDelay)
