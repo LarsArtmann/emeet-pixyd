@@ -87,8 +87,12 @@ test.afterAll(async () => {
   await context.close();
 });
 
+// Real pages: discovered URLs that answer 200 with HTML. A broken link also
+// renders an HTML document, but it is the 404 handler firing, not a page, so
+// the per-page contracts stay off it and the link-resolution contract (which
+// pins the status of every discovered URL) owns it.
 function htmlPages(): PageRecord[] {
-  return crawl.pages.filter((record) => record.isHtml);
+  return crawl.pages.filter((record) => record.isHtml && record.status === 200);
 }
 
 async function crawlSite(page: Page): Promise<CrawlResult> {
