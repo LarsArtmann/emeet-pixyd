@@ -8,6 +8,7 @@ run:
     - goexperiment.jsonv2
     - goexperiment.runtimesecret
     - goexperiment.simd
+    - e2e
   allow-parallel-runners: true
   allow-serial-runners: true
   issues-exit-code: 1
