@@ -34,6 +34,11 @@ type waybarJSON struct {
 	// string (off, full, tracking-only, privacy-only).
 	Auto string `json:"auto,omitzero"`
 
+	// Update is additive (TODO #354): the newer upstream release known to
+	// the update checker, absent while this is the newest release or
+	// before the first check (same shape as /api/status `update`).
+	Update *UpdateInfo `json:"update,omitzero"`
+
 	// Pan and Tilt are additive (TODO #333): the position the daemon can
 	// vouch for, in degrees. Nil while it has none: a guessed 0 is never
 	// printed, unknown means omitted.
@@ -105,6 +110,7 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		Degraded: len(s.DegradedReasons) > 0,
 
 		Auto: string(s.Auto),
+		Update: s.Update,
 		Pan:  pan,
 		Tilt: tilt,
 	}
