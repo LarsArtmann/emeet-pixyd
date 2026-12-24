@@ -35,7 +35,7 @@ func (d *Daemon) updateCheckStatePath() string {
 	return d.config.StateDir + "/" + updateCheckStateFileName
 }
 
-func (d *Daemon) readUpdateCheckState() (persistedUpdateCheck, error) { //nolint:erraudit // returns pkg sentinel; direct wraps inside
+func (d *Daemon) readUpdateCheckState() (persistedUpdateCheck, error) { //nolint:erraudit // returns pkg sentinel
 	data, err := os.ReadFile(d.updateCheckStatePath())
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -83,7 +83,7 @@ func (d *Daemon) readUpdateCheckState() (persistedUpdateCheck, error) { //nolint
 	return record, nil
 }
 
-func (d *Daemon) writeUpdateCheckState(record persistedUpdateCheck) error { //nolint:erraudit // Classify-wrapped; no errors.As consumer
+func (d *Daemon) writeUpdateCheckState(record persistedUpdateCheck) error { //nolint:erraudit // Classify-wrapped
 	data, err := json.Marshal(record)
 	if err != nil {
 		return errorfamily.Wrap(err, errorfamily.Classify(err), "update.persist_marshal", "marshal update-check state")
