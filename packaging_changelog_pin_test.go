@@ -113,7 +113,6 @@ func releaseWorkflowGrepRegex(t *testing.T, grepTemplate string, upstream string
 	goPattern = strings.ReplaceAll(goPattern, ")", `\)`)
 
 	goRe, buildErr := regexp.Compile(goPattern)
-
 	if buildErr != nil {
 		t.Fatalf(
 			"extracted smoke pattern %q from %s is not a valid regex: %v",
@@ -122,6 +121,7 @@ func releaseWorkflowGrepRegex(t *testing.T, grepTemplate string, upstream string
 			buildErr,
 		)
 	}
+
 	return goRe
 }
 
