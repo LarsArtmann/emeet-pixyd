@@ -109,10 +109,10 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 
 		Degraded: len(s.DegradedReasons) > 0,
 
-		Auto: string(s.Auto),
+		Auto:   string(s.Auto),
 		Update: s.Update,
-		Pan:  pan,
-		Tilt: tilt,
+		Pan:    pan,
+		Tilt:   tilt,
 	}
 
 	data, err := json.Marshal(out)
