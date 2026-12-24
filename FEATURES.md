@@ -238,10 +238,10 @@
 
 ## Summary
 
-- **Total features:** 112
-- 🟢 Fully functional: 108
-- 🟡 Partially functional: 3 (Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed)
+- **Total features:** 119
+- 🟢 Fully functional: 115
+- 🟡 Partially functional: 4 (Container Install Jobs: CI jobs written, first run pending; Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
 
-The codebase is mature and production-ready; v0.6.0 shipped 2026-11-07 and v0.7.0 on 2026-12-14. The three `PARTIALLY_FUNCTIONAL` items are verification gaps (real-device testing, an unexecuted checklist, missing Fedora and Arch install runs), not missing functionality. The one `PLANNED` item (CSRF / Origin Check) is genuinely not implemented and blocked on an owner decision. The V2 HID command families (speed, tracking variants, battery, preset push/pull, identity) are byte-verified against the protocol simulator. Their response framing and the TargetTrackMode/ChargeSta enums are corrected to the official values via static evidence from the official app's disassembly (Beta.25 x64, exact-match — the version-shift hypothesis is retracted); still assumption-pending for the hardware session (`TODO_LIST.md` #166): the MotorType and DefaultPosMode value semantics, the speed unit/limit, and the preset slot count.
+The codebase is mature and production-ready; v0.6.0 shipped 2026-11-07 and v0.7.0 on 2026-12-14. The four `PARTIALLY_FUNCTIONAL` items are verification gaps (real-device testing, an unexecuted checklist, missing Fedora and Arch install runs, a CI job not yet run), not missing functionality. The one `PLANNED` item (CSRF / Origin Check) is genuinely not implemented and blocked on an owner decision. The V2 HID command families (speed, tracking variants, battery, preset push/pull, identity) are byte-verified against the protocol simulator. Their response framing and the TargetTrackMode/ChargeSta enums are corrected to the official values via static evidence from the official app's disassembly (Beta.25 x64, exact-match — the version-shift hypothesis is retracted); still assumption-pending for the hardware session (`TODO_LIST.md` #166): the MotorType and DefaultPosMode value semantics, the speed unit/limit, and the preset slot count.

@@ -4,10 +4,15 @@ package main
 
 import (
 	"context"
+	"encoding/json/v2"
+	"io"
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +28,11 @@ const (
 	webuiE2EBaseURLEnv = "WEBUI_BASE_URL"
 	webuiE2ERequireEnv = "REQUIRE_WEBUI_E2E"
 )
+
+// webuiE2EPresencePath is the test-only route the offline-reconnect spec posts
+// to flip the simulated device between present and absent. It exists only in
+// this test binary; the production daemon has no such route.
+const webuiE2EPresencePath = "POST /__test/presence"
 
 const webuiE2EReproduceCmd = "cd tests/webui && WEBUI_BASE_URL=... " +
 	"pnpm exec playwright test --config=playwright.config.ts"
@@ -76,10 +86,19 @@ func TestWebUIE2E(t *testing.T) {
 		withNoopParsePTZ(),
 	)
 
-	// The default probeDevices scans real sysfs and could adopt the machine's
-	// physical webcam via any re-probe (stream failure, `probe` command,
-	// hotplug uevent); this stub pins every probe result to the fake node.
-	d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
+	// TODO #262: test-only presence hook. The probe stub reads this flag, and
+	// the /__test/presence route below flips it and then runs the same
+	// re-probe-and-reconcile path the netlink uevent branch of eventLoop runs,
+	// so a spec can take the panel offline and back without a reload and
+	// without touching production code.
+	devicePresent := &atomic.Bool{}
+	devicePresent.Store(true)
+
+	fakeProbe := func(present bool) probeResult {
+		if !present {
+			return probeResult{}
+		}
+
 		return probeResult{
 			VideoDev:  fakeVideoDev,
 			HidrawDev: testHIDDev,
@@ -87,7 +106,63 @@ func TestWebUIE2E(t *testing.T) {
 		}
 	}
 
-	srv := httptest.NewServer(d.newHTTPServer().Handler)
+	// The default probeDevices scans real sysfs and could adopt the machine's
+	// physical webcam via any re-probe (stream failure, `probe` command,
+	// hotplug uevent); this stub pins every probe result to the fake node.
+	d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
+		return fakeProbe(devicePresent.Load())
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(webuiE2EPresencePath, func(responseWriter http.ResponseWriter, request *http.Request) {
+		var payload struct {
+			Online bool `json:"online"`
+		}
+
+		body, readErr := io.ReadAll(request.Body)
+		if readErr != nil {
+			http.Error(responseWriter, "presence hook: cannot read body", http.StatusBadRequest)
+
+			return
+		}
+		if unmarshalErr := json.Unmarshal(body, &payload); unmarshalErr != nil {
+			http.Error(responseWriter, `presence hook: body must be {"online": true|false}`, http.StatusBadRequest)
+
+			return
+		}
+
+		devicePresent.Store(payload.Online)
+
+		// The re-probe-and-reconcile path of the uevent branch in eventLoop,
+		// with its exact lock order (v4l2Mu -> hidMu -> mu; the daemon's only
+		// nested site). reconcileOnDeviceAppear re-asserts camera belief
+		// through the simulator on a (re)appear, exactly as after a replug.
+		// The daemon under test never runs eventLoop (no Run call), so this
+		// handler is the only driver of that path in the browser suite.
+		d.v4l2Mu.Lock()
+		d.hidMu.Lock()
+		d.mu.Lock()
+		oldVideo, oldHidraw := d.videoDev, d.hidrawDev
+		probe := d.deps.probeDevices(d.config.ExtraProductIDs)
+		d.applyProbeResultLocked(probe)
+		newVideo, newHidraw := d.videoDev, d.hidrawDev
+		d.mu.Unlock()
+		d.broadcastStateChanged()
+
+		if (oldVideo == "" || oldHidraw == "") && newVideo != "" && newHidraw != "" {
+			slog.Info("webui e2e: simulated device appeared, reconciling state")
+			d.reconcileOnDeviceAppear(context.Background())
+		}
+		d.hidMu.Unlock()
+		d.v4l2Mu.Unlock()
+
+		if writeErr := writeJSON(responseWriter, http.StatusOK, "application/json", payload); writeErr != nil {
+			slog.Debug("presence hook response write failed", "err", writeErr)
+		}
+	})
+	mux.Handle("/", d.newHTTPServer().Handler)
+
+	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
 	ctx, cancel := context.WithTimeout(t.Context(), webuiE2ETimeout)
