@@ -10,6 +10,13 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
+// withoutPosition keeps the position belief empty so the goldens stay
+// hermetic: without the stub, reportedPTZ would run v4l2-ctl against a
+// camera node and the tests would depend on attached hardware.
+func withoutPosition(d *Daemon) {
+	withFailingParsePTZ()(d)
+}
+
 func TestWaybarGoldenJSON(t *testing.T) {
 	t.Parallel()
 
@@ -28,7 +35,7 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			name: "tracking_not_in_call", camera: pixy.DesiredTracking, inCall: false,
 			expected: waybarJSON{
 				Text: trackingText, Tooltip: "EMEET PIXY: tracking\nAudio: nc\nAuto: full",
-				Class: "custom-camera tracking",
+				Class: "custom-camera tracking", Auto: "full",
 			},
 		},
 		{
@@ -36,14 +43,14 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			expected: waybarJSON{
 				Text:    trackingText,
 				Tooltip: "EMEET PIXY: tracking\nAudio: nc\nAuto: full\nIn call: yes",
-				Class:   "custom-camera tracking in-call",
+				Class:   "custom-camera tracking in-call", Auto: "full",
 			},
 		},
 		{
 			name: "privacy_not_in_call", camera: pixy.DesiredPrivacy, inCall: false,
 			expected: waybarJSON{
 				Text: privacyText, Tooltip: "EMEET PIXY: privacy\nAudio: nc\nAuto: full",
-				Class: "custom-camera privacy",
+				Class: "custom-camera privacy", Auto: "full",
 			},
 		},
 		{
@@ -51,14 +58,14 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			expected: waybarJSON{
 				Text:    privacyText,
 				Tooltip: "EMEET PIXY: privacy\nAudio: nc\nAuto: full\nIn call: yes",
-				Class:   "custom-camera privacy in-call",
+				Class:   "custom-camera privacy in-call", Auto: "full",
 			},
 		},
 		{
 			name: "idle_not_in_call", camera: pixy.DesiredIdle, inCall: false,
 			expected: waybarJSON{
 				Text: idleText, Tooltip: "EMEET PIXY: idle\nAudio: nc\nAuto: full",
-				Class: "custom-camera idle",
+				Class: "custom-camera idle", Auto: "full",
 			},
 		},
 		{
@@ -66,7 +73,7 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			expected: waybarJSON{
 				Text:    idleText,
 				Tooltip: "EMEET PIXY: idle\nAudio: nc\nAuto: full\nIn call: yes",
-				Class:   "custom-camera idle in-call",
+				Class:   "custom-camera idle in-call", Auto: "full",
 			},
 		},
 	}
@@ -76,6 +83,7 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			t.Parallel()
 
 			d := testDaemonWithState(t, tc.camera, tc.inCall)
+			withoutPosition(d)
 
 			output := d.waybarOutput(t.Context())
 
@@ -104,7 +112,7 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			inCall: false,
 			expected: waybarJSON{
 				Text: offlineText, Tooltip: "EMEET PIXY: offline\nAudio: nc\nAuto: full",
-				Class: "custom-camera offline",
+				Class: "custom-camera offline", Auto: "full",
 			},
 		},
 		{
@@ -113,7 +121,7 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			expected: waybarJSON{
 				Text:    offlineText,
 				Tooltip: "EMEET PIXY: offline\nAudio: nc\nAuto: full\nIn call: yes",
-				Class:   "custom-camera offline in-call",
+				Class:   "custom-camera offline in-call", Auto: "full",
 			},
 		},
 	} {
@@ -121,6 +129,7 @@ func TestWaybarGoldenJSON(t *testing.T) {
 			t.Parallel()
 
 			d := newTestDaemon(t, pixy.DesiredPrivacy, "", "", withInCall(tc.inCall))
+			withoutPosition(d)
 
 			output := d.waybarOutput(t.Context())
 
@@ -241,6 +250,7 @@ func TestWaybarGoldenJSON_Degraded(t *testing.T) {
 	t.Parallel()
 
 	d := testDaemonWithState(t, pixy.DesiredTracking, false)
+	withoutPosition(d)
 	d.markDegraded(ExternalDepReason(v4l2ctl))
 	d.markDegraded(degradedSocketAccept)
 
@@ -253,6 +263,7 @@ func TestWaybarGoldenJSON_Degraded(t *testing.T) {
 			"Degraded: socket-accept (restart fixes it)",
 		Class:    "custom-camera tracking degraded",
 		Degraded: true,
+		Auto:     "full",
 	}
 
 	expectedJSON, err := json.Marshal(expected)
@@ -287,5 +298,69 @@ func TestWaybarDegradedFlagOnlyWhenDegraded(t *testing.T) {
 	class, ok := degraded["class"].(string)
 	if !ok || !strings.Contains(class, " degraded") {
 		t.Errorf("degraded waybar class must carry the degraded tag, got: %v", degraded["class"])
+	}
+}
+
+// TestWaybarAutoFieldPresent pins the TODO #333 auto key: the stored
+// auto-management mode rides along as its string value.
+func TestWaybarAutoFieldPresent(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonWithState(t, pixy.DesiredTracking, false)
+	withoutPosition(d)
+
+	out := decodeWaybar(t, d)
+
+	auto, ok := out["auto"].(string)
+	if !ok || auto != string(pixy.AutoFull) {
+		t.Errorf("auto field = %v, want %q", out["auto"], pixy.AutoFull)
+	}
+}
+
+// TestWaybarPanTiltPresentWhenKnown pins the TODO #333 position keys while
+// the daemon has a position belief, including a legitimate pan/tilt of 0:
+// known means the values are printed even when they are zero.
+func TestWaybarPanTiltPresentWhenKnown(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonWithState(t, pixy.DesiredTracking, false)
+	d.ptzCache.Set(pixy.PTZValues{Pan: 12, Tilt: -7, Zoom: pixy.ZoomDefault}, ptzCacheTTL)
+
+	out := decodeWaybar(t, d)
+
+	pan, ok := out["pan"].(float64)
+	if !ok || int(pan) != 12 {
+		t.Errorf("pan field = %v, want 12", out["pan"])
+	}
+
+	tposition, ok := out["tilt"].(float64)
+	if !ok || int(tposition) != -7 {
+		t.Errorf("tilt field = %v, want -7", out["tilt"])
+	}
+
+	zeroPosition := testDaemonWithState(t, pixy.DesiredTracking, false)
+	zeroPosition.ptzCache.Set(pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}, ptzCacheTTL)
+
+	zeroOut := decodeWaybar(t, zeroPosition)
+
+	if zero, ok := zeroOut["pan"].(float64); !ok || zero != 0 {
+		t.Errorf("pan field = %v, want 0 (known zero is printed, not omitted)", zeroOut["pan"])
+	}
+}
+
+// TestWaybarPanTiltAbsentWhenUnknown pins the TODO #333 refusal rule: with
+// no position belief the daemon omits pan and tilt instead of guessing 0.
+func TestWaybarPanTiltAbsentWhenUnknown(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonWithState(t, pixy.DesiredTracking, false)
+	withoutPosition(d)
+
+	out := decodeWaybar(t, d)
+
+	for _, key := range []string{"pan", "tilt"} {
+		if _, present := out[key]; present {
+			t.Errorf("%s field present without a position belief, want omitted: %v", key, out[key])
+		}
 	}
 }
