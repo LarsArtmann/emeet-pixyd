@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-	"golang.org/x/sys/unix"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"golang.org/x/sys/unix"
 )
 
 const hidrawSpecTimeout = 5 * time.Second
@@ -87,6 +87,7 @@ func testEndWriteReport(testEnd *os.File, report []byte) {
 
 func hidPairStartRecv(testEnd *os.File, dev HIDDevice, request []byte) chan hidPairRecv {
 	recv := make(chan hidPairRecv, 1)
+
 	go func() {
 		data, err := dev.SendRecv(context.Background(), request)
 		recv <- hidPairRecv{data: data, err: err}
@@ -158,6 +159,7 @@ var _ = Describe("hidraw transport", func() {
 		_, dev, testEnd := newHidPair()
 
 		query := make(chan hidPairQuery, 1)
+
 		go func() {
 			mode, err := queryAudioOf(context.Background(), dev)
 			query <- hidPairQuery{mode: mode, err: err}
