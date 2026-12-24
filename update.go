@@ -94,6 +94,14 @@ func (u *updateState) markChecked(at time.Time) {
 	u.lastCheck = at
 }
 
+func (u *updateState) adopt(update *UpdateInfo, lastCheck time.Time) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	u.update = update
+	u.lastCheck = lastCheck
+}
+
 func (u *updateState) metricsSnapshot() (bool, float64) {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
@@ -311,10 +319,13 @@ func isHexDigit(ch rune) bool {
 }
 
 func (d *Daemon) recordCompletedUpdateCheck(ctx context.Context) {
-	d.updates.markChecked(time.Now())
+	now := time.Now()
+	d.updates.markChecked(now)
 
 	available, lastCheck := d.updates.metricsSnapshot()
 	recordUpdateMetrics(ctx, available, lastCheck)
+
+	d.persistUpdateCheck(now)
 }
 
 // checkForUpdate runs one upstream release check against the injected feed
@@ -389,7 +400,11 @@ func (d *Daemon) newerThanCurrent(ctx context.Context, current string, release g
 
 // runUpdateChecker polls the upstream release feed until ctx is done: first
 // after updateCheckInitialDelay (let startup settle behind READY=1), then
-// once per updateCheckInterval. Disabled by EMEET_PIXYD_UPDATE_CHECK=off.
+// once per updateCheckInterval — or later, when a recent persisted verdict
+// (update-check.json in the state dir) pushes the first fetch back until the
+// daily interval has elapsed since that check, so a crash-looping daemon no
+// longer re-hits GitHub on every restart. Disabled by
+// EMEET_PIXYD_UPDATE_CHECK=off.
 func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	if !d.config.UpdateCheck {
 		slog.Debug("update check disabled (EMEET_PIXYD_UPDATE_CHECK)")
@@ -400,7 +415,7 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(updateCheckInitialDelay):
+	case <-time.After(d.updateCheckFirstFetchDelay()):
 	}
 
 	for {
