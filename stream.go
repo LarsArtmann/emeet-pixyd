@@ -48,7 +48,7 @@ var (
 	errStreamStart        error = errorfamily.NewInfrastructure("stream.start_error", "stream start error")
 	errStreamPrivacy      error = errorfamily.NewInfrastructure("stream.privacy", "camera in privacy mode")
 	errStreamSilent       error = errorfamily.NewTransient("stream.no_first_frame", "ffmpeg produced no frame in time")
-	errStreamCooldown error = errorfamily.NewTransient(
+	errStreamCooldown     error = errorfamily.NewTransient(
 		"stream.retry_cooldown",
 		"stream request inside the 1s retry cooldown; wait 1s (Retry-After) before reconnecting",
 	)

@@ -52,6 +52,7 @@ func TestHandleStream_RetryCooldownBoundsSpawnBurst(t *testing.T) { //nolint:par
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusServiceUnavailable)
+
 	if body := getBody(t, resp); !strings.Contains(body, "stream.no_first_frame") {
 		t.Errorf("first stream answer body = %q, want the no_first_frame code", body)
 	}
@@ -63,6 +64,7 @@ func TestHandleStream_RetryCooldownBoundsSpawnBurst(t *testing.T) { //nolint:par
 	defer refused.Body.Close()
 
 	assertStatusCode(t, refused, http.StatusServiceUnavailable)
+
 	if body := getBody(t, refused); !strings.Contains(body, "stream.retry_cooldown") {
 		t.Errorf("cooled-down stream answer body = %q, want the retry_cooldown code", body)
 	}
@@ -74,6 +76,7 @@ func TestHandleStream_RetryCooldownBoundsSpawnBurst(t *testing.T) { //nolint:par
 	defer retried.Body.Close()
 
 	assertStatusCode(t, retried, http.StatusServiceUnavailable)
+
 	if body := getBody(t, retried); !strings.Contains(body, "stream.no_first_frame") {
 		t.Errorf("post-cooldown stream answer body = %q, want a fresh spawn attempt (no_first_frame)", body)
 	}
