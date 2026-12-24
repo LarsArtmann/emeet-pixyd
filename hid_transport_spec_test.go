@@ -38,6 +38,8 @@ func newHidPair() (string, HIDDevice, *os.File) {
 
 	fds, sockErr := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET, 0)
 	Expect(sockErr).NotTo(HaveOccurred())
+	Expect(unix.SetNonblock(fds[0], true)).To(Succeed())
+	Expect(unix.SetNonblock(fds[1], true)).To(Succeed())
 	devEnd := os.NewFile(uintptr(fds[0]), "hidraw-spec-device")
 	testEnd := os.NewFile(uintptr(fds[1]), "hidraw-spec-test")
 
