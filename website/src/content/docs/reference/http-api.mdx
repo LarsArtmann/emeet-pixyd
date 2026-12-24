@@ -13,6 +13,10 @@ served routes, the document and the tables on this page cannot drift apart.
 | OpenAPI 3.1, YAML            | `http://127.0.0.1:8090/openapi.yaml`          | [`/openapi.yaml`](/openapi.yaml)                |
 | Machine status, one GET      | `http://127.0.0.1:8090/api/status`            | see [Status fields](#status-fields)             |
 
+Every GitHub Release also attaches the document as `openapi-vX.Y.Z.json` and
+`openapi-vX.Y.Z.yaml`, with `info.version` set to that release, so a consumer
+can diff the contract against the release they run.
+
 The listen address comes from `EMEET_PIXYD_WEB_ADDR` and binds loopback only. There is no authentication: every process of your desktop user
 can control the camera. Do not expose the port directly; see
 [Security](/reference/security/).
