@@ -306,7 +306,8 @@ func checkFuzzCorpusArity(tb testing.TB, target string, wantValues int) {
 		path := filepath.Join("testdata", "fuzz", target, dirEntry.Name())
 
 		if valueLines := readCorpusValueLines(tb, path); len(valueLines) != wantValues {
-			tb.Errorf("corpus entry %s carries %d value lines, %s consumes %d", path, len(valueLines), target, wantValues)
+			tb.Errorf("corpus entry %s carries %d value lines, %s consumes %d",
+				path, len(valueLines), target, wantValues)
 		}
 	}
 }
