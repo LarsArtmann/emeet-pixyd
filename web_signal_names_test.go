@@ -11,12 +11,14 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-// perKeySignalAttribute matches a DataStar signal declared through the per-key
-// attribute form, for example data-signals:documentTitle.
-var perKeySignalAttribute = regexp.MustCompile(`data-signals:([A-Za-z0-9_]+)=`) //nolint:gochecknoglobals // compiled once, read-only
-
+// TestWebPanel_PerKeySignalNamesSurviveHTMLLowercasing fails on any camelCase
+// signal declared through the per-key attribute form (for example
+// data-signals:documentTitle): HTML lowercases attribute names, so the page
+// declares documenttitle while expressions read $documentTitle.
 func TestWebPanel_PerKeySignalNamesSurviveHTMLLowercasing(t *testing.T) {
 	t.Parallel()
+
+	perKeySignalAttribute := regexp.MustCompile(`data-signals:([A-Za-z0-9_]+)=`)
 
 	var buf bytes.Buffer
 

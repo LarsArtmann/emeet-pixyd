@@ -21,7 +21,7 @@ type ueventShape struct {
 }
 
 // video4linuxShape reads a PRODUCT=vendor/product/version uevent line.
-var video4linuxShape = ueventShape{ //nolint:gochecknoglobals // read-only table value
+var video4linuxShape = ueventShape{
 	name:       "video4linux",
 	prefix:     "PRODUCT=",
 	sep:        "/",
@@ -30,7 +30,7 @@ var video4linuxShape = ueventShape{ //nolint:gochecknoglobals // read-only table
 }
 
 // hidrawShape reads a HID_ID=bus:vendor:product uevent line.
-var hidrawShape = ueventShape{ //nolint:gochecknoglobals // read-only table value
+var hidrawShape = ueventShape{
 	name:       "hidraw",
 	prefix:     "HID_ID=",
 	sep:        ":",
@@ -84,7 +84,9 @@ func TestUeventRegistrySeedsRoundTrip(t *testing.T) {
 		t.Run(fmt.Sprintf("%s PID %04x", shape.name, id), func(t *testing.T) {
 			t.Parallel()
 
-			model, isPixy := pixyModelFromUevent([]byte(seed), shape.prefix, shape.sep, shape.vendorIdx, shape.productIdx, nil)
+			model, isPixy := pixyModelFromUevent(
+				[]byte(seed), shape.prefix, shape.sep, shape.vendorIdx, shape.productIdx, nil,
+			)
 			if !isPixy || model != profile.Model {
 				t.Fatalf("pixyModelFromUevent(%q, %s) = (%q, %t), want (%q, true)",
 					seed, shape.name, model, isPixy, profile.Model)
