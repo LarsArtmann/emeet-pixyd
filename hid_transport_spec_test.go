@@ -33,7 +33,7 @@ type hidPairQuery struct {
 	err  error
 }
 
-func newHidPair() (string, HIDDevice, *os.File) {
+func newHidPair() (HIDDevice, *os.File) {
 	path := filepath.Join(GinkgoT().TempDir(), "hidraw0")
 
 	fds, sockErr := unix.Socketpair(unix.AF_UNIX, unix.SOCK_SEQPACKET, 0)
@@ -45,13 +45,14 @@ func newHidPair() (string, HIDDevice, *os.File) {
 
 	previous := hidrawOpen
 	hidrawOpen = func(_ string, _ int, _ os.FileMode) (*os.File, error) { return devEnd, nil }
+
 	DeferCleanup(func() {
 		hidrawOpen = previous
 		_ = devEnd.Close()
 		_ = testEnd.Close()
 	})
 
-	return path, newHIDRawDevice(path), testEnd
+	return newHIDRawDevice(path), testEnd
 }
 
 func hidPairPadded(report []byte) []byte {
@@ -72,6 +73,7 @@ func hidPairInputReport(head pixy.V2Head, payload ...byte) []byte {
 
 func testEndReadReport(testEnd *os.File) []byte {
 	report := make([]byte, hidBufSize)
+
 	Expect(testEnd.SetReadDeadline(time.Now().Add(hidrawSpecTimeout))).To(Succeed())
 
 	n, err := io.ReadFull(testEnd, report)
@@ -102,7 +104,7 @@ func hidPairStartRecv(testEnd *os.File, dev HIDDevice, request []byte) chan hidP
 
 var _ = Describe("hidraw transport", func() {
 	It("writes the 9-byte config report padded to 32 bytes and closes the device", func() {
-		_, dev, testEnd := newHidPair()
+		dev, testEnd := newHidPair()
 
 		config := pixyConfig(hidInterfaceTracking, hidBytePrivacy)
 		Expect(dev.Send(config)).To(Succeed())
@@ -115,7 +117,7 @@ var _ = Describe("hidraw transport", func() {
 	})
 
 	It("writes the 4-byte commit report padded to 32 bytes and closes the device", func() {
-		_, dev, testEnd := newHidPair()
+		dev, testEnd := newHidPair()
 
 		commit := pixyCommit(hidInterfaceAudio)
 		Expect(dev.Send(commit)).To(Succeed())
@@ -128,7 +130,7 @@ var _ = Describe("hidraw transport", func() {
 	})
 
 	It("returns a 32-byte framed answer verbatim", func() {
-		_, dev, testEnd := newHidPair()
+		dev, testEnd := newHidPair()
 
 		answer := hidPairInputReport(hidPairAudioHead, hidByteLive)
 		recv := hidPairStartRecv(testEnd, dev, audioQueryRequest())
@@ -142,7 +144,7 @@ var _ = Describe("hidraw transport", func() {
 	})
 
 	It("returns a short read at the exact payload length", func() {
-		_, dev, testEnd := newHidPair()
+		dev, testEnd := newHidPair()
 
 		answer := v2Response(hidPairAudioHead, hidByteLive)
 		Expect(answer).To(HaveLen(pixy.V2ResponsePayloadOffset + 1))
@@ -158,7 +160,7 @@ var _ = Describe("hidraw transport", func() {
 	})
 
 	It("skips a pushed frame and pairs the next well-formed answer", func() {
-		_, dev, testEnd := newHidPair()
+		dev, testEnd := newHidPair()
 
 		query := make(chan hidPairQuery, 1)
 
@@ -179,7 +181,7 @@ var _ = Describe("hidraw transport", func() {
 	})
 
 	It("does not pair a lone frame whose head does not echo the request", func() {
-		_, dev, testEnd := newHidPair()
+		dev, testEnd := newHidPair()
 
 		recv := hidPairStartRecv(testEnd, dev, audioQueryRequest())
 
@@ -192,7 +194,7 @@ var _ = Describe("hidraw transport", func() {
 	})
 
 	It("reports no response when the deadline passes without an answer", func() {
-		_, dev, _ := newHidPair()
+		dev, _ := newHidPair()
 
 		_, err := queryAudioOf(context.Background(), dev)
 		Expect(errors.Is(err, errNoHIDResponse)).To(BeTrue())
