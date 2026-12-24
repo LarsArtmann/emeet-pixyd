@@ -155,10 +155,7 @@ jobs:
       # artifact. Only those two files are uploaded (the container jobs prove
       # amd64 only) to keep the artifact small.
       - name: Upload the amd64 packages for the container install jobs
-        # Major-tag pin instead of the usual commit-SHA pin: no verified SHA
-        # for this action was available offline when this step was written.
-        # Swap in the SHA and version comment once one can be verified.
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-native-packages-amd64
           if-no-files-found: error
@@ -257,8 +254,7 @@ jobs:
       image: fedora:latest
     steps:
       - name: Download the snapshot packages
-        # Tag pin: see the upload step in validate (SHA not verifiable offline).
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-native-packages-amd64
           path: dist
@@ -309,8 +305,7 @@ jobs:
       image: archlinux:latest
     steps:
       - name: Download the snapshot packages
-        # Tag pin: see the upload step in validate (SHA not verifiable offline).
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-native-packages-amd64
           path: dist
