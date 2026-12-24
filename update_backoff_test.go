@@ -62,6 +62,15 @@ func newRateLimitServer(t *testing.T, status int, retryAfter string) *httptest.S
 	return server
 }
 
+// assertNotBeforeNear accepts a not-before within the clock slack of want.
+func assertNotBeforeNear(t *testing.T, got, want time.Time) {
+	t.Helper()
+
+	if diff := got.Sub(want); diff < -retryAfterClockSlack || diff > retryAfterClockSlack {
+		t.Errorf("not-before = %v, want near %v (slack %v)", got, want, retryAfterClockSlack)
+	}
+}
+
 func TestUpdateRetryAfterParsing(t *testing.T) {
 	t.Parallel()
 
@@ -126,9 +135,7 @@ func TestUpdateRetryAfter_DeltaSecondsHonored(t *testing.T) {
 
 	want := fetchStart.Add(2 * time.Hour)
 
-	if limited.notBefore.Before(want.Add(-retryAfterClockSlack)) || limited.notBefore.After(want.Add(retryAfterClockSlack)) {
-		t.Errorf("not-before = %v, want two hours after the fetch near %v", limited.notBefore, want)
-	}
+	assertNotBeforeNear(t, limited.notBefore, want)
 }
 
 //nolint:paralleltest // overrides the package-level updateHTTPClient
@@ -151,7 +158,6 @@ func TestUpdateRetryAfter_HTTPDateHonored(t *testing.T) {
 		t.Errorf("not-before = %v, want the HTTP-date %v", limited.notBefore, when)
 	}
 }
-
 //nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestUpdateRetryAfter_MissingHeaderFallsBackToDefault(t *testing.T) {
 	for _, status := range []int{http.StatusForbidden, http.StatusTooManyRequests} {
@@ -172,9 +178,7 @@ func TestUpdateRetryAfter_MissingHeaderFallsBackToDefault(t *testing.T) {
 
 		want := fetchStart.Add(updateRateLimitDefaultBackoff)
 
-		if limited.notBefore.Before(want.Add(-retryAfterClockSlack)) || limited.notBefore.After(want.Add(retryAfterClockSlack)) {
-			t.Errorf("status %d: not-before = %v, want the default backoff near %v", status, limited.notBefore, want)
-		}
+		assertNotBeforeNear(t, limited.notBefore, want)
 	}
 }
 
@@ -269,6 +273,7 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 
 	daemon := newTestDaemon(t, "privacy", testVideoDev, "")
 	overrideBuildVersion(t, "v0.5.0")
+
 	daemon.config.UpdateCheck = true
 
 	// The verdict is set BEFORE persisting so the adoption at loop start
@@ -296,9 +301,11 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
 	overrideBuildVersion(t, "v0.5.0")
+
 	fixture.config.UpdateCheck = true
 
 	var fetchedAt atomic.Int64
+
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
 		fixture.releaseCalls++
 		fetchedAt.Store(time.Now().UnixNano())
