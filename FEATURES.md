@@ -230,8 +230,8 @@
 
 ## Summary
 
-- **Total features:** 113
-- 🟢 Fully functional: 109
+- **Total features:** 112
+- 🟢 Fully functional: 108
 - 🟡 Partially functional: 3 (Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
