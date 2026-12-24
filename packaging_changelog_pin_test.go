@@ -30,7 +30,12 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 	grepTemplate := releaseWorkflowSmokeGrepTemplate(t, workflow)
 
 	changelog := readRepoFile(t, packageLogPath)
-	newestSemver := packagingChangelogNewestSemver(t, changelog)
+	newestSemver, found := packagingChangelogNewestSemver(changelog)
+
+	if !found {
+		t.Fatalf("packaging changelog %s has no semver entry: the smoke step %q in %s would have no release revision to grep for", packageLogPath, smokeDebianStepName, releaseWorkflowPath)
+	}
+
 
 	// Apply the workflow's normalisation to a tag shaped like the newest
 	// changelog entry: strip the v prefix, then ${version%%-*} keeps only the
@@ -117,23 +122,19 @@ func releaseWorkflowGrepRegex(t *testing.T, grepTemplate string, upstream string
 			buildErr,
 		)
 	}
-
 	return goRe
 }
 
-func packagingChangelogNewestSemver(t *testing.T, changelog string) string {
-	t.Helper()
-
+func packagingChangelogNewestSemver(changelog string) (string, bool) {
 	for line := range strings.SplitSeq(changelog, "\n") {
 		trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(line, "-")), "-"))
 
 		if semver, found := strings.CutPrefix(trimmed, "semver: "); found {
-			return semver
+			return semver, true
 		}
 	}
 
-	t.Fatalf("packaging changelog has no semver entry")
-	return ""
+	return "", false
 }
 
 func readRepoFile(t *testing.T, path string) string {
