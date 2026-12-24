@@ -38,6 +38,8 @@ tooltip, web panel footer.
 
 ## 2. Pre-tag checklist (all must be green)
 
+Run the local gates below as one command with `scripts/pre-tag-check.sh`: it executes each CI/runbook gate in order and prints a PASS/FAIL/SKIP matrix (`--list` prints the gate table, `--fast` skips the nix and race-suite gates, `--only <gate>` runs one gate).
+
 1. **CHANGELOG curated** — `[Unreleased]` content moved into
    `[X.Y.Z] - YYYY-MM-DD`, the `[Unreleased]` placeholder (three `Nothing yet.`
    categories) left behind, headline items first in each subsection. The
