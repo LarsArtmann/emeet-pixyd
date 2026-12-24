@@ -25,7 +25,7 @@ func pixyRegistryUeventSeeds(tb testing.TB) []string {
 
 		seeds = append(seeds,
 			fmt.Sprintf("PRODUCT=328f/%04x/100", uint16(id)),
-			fmt.Sprintf("HID_ID=0003:0000328F:%04X", uint16(id)),
+			fmt.Sprintf("HID_ID=0003:0000328F:%08X", uint16(id)),
 		)
 	}
 
@@ -52,9 +52,11 @@ func knownPixyRegistryModel(model pixy.Model) bool {
 // Invariants: parsing never panics, and a model is only reported together
 // with isPixy=true.
 func FuzzParseUevent(f *testing.F) {
-	seeds := []string{
+	seeds := append([]string{
 		// Real-world shapes: original PIXY (00c0) and PIXY 2K (0118).
 		"ACTION=add\nSUBSYSTEM=video4linux\nPRODUCT=328f/11c0/100",
+		"PRODUCT=328f/00c0",
+		"DRIVER=usbhid\nHID_ID=0003:0000328F:00000118\nHID_NAME=EMEET Pixy",
 		// Recognized-but-uncontrolled EMEET hardware: fixed C960 and an
 		// unknown EMEET-vendor product (both must NOT report a PIXY model).
 		"PRODUCT=328f/003f/100",
@@ -74,8 +76,7 @@ func FuzzParseUevent(f *testing.F) {
 		capturedKernelUeventFrame,
 		"add@/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0\x00ACTION=add\x00DEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/video4linux/video0\x00SUBSYSTEM=video4linux\x00PRODUCT=328f/11c0/100\x00SEQNUM=117976\x00",
 		"\x00\x00\x00",
-	}
-	seeds = append(seeds, pixyRegistryUeventSeeds(f)...)
+	}, pixyRegistryUeventSeeds(f)...)
 
 	for _, seed := range seeds {
 		f.Add(seed, "PRODUCT=", "/", 0, 1)
