@@ -71,7 +71,7 @@ func TestUpdateCheckState_RoundTrip(t *testing.T) {
 	reader := newTestDaemon(t, "privacy", "", "")
 	reader.config.StateDir = writer.config.StateDir
 
-	delay := reader.adoptPersistedUpdateCheck(context.Background(), base.Add(2 * freshCheckAge))
+	delay := reader.adoptPersistedUpdateCheck(context.Background(), base.Add(2*freshCheckAge))
 
 	if want := updateCheckInterval - 2*freshCheckAge; delay != want {
 		t.Errorf("first-fetch delay = %v, want %v", delay, want)
