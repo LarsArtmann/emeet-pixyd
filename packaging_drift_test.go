@@ -95,7 +95,9 @@ var (
 
 	// The enable command appears in the native-package steps and in the
 	// manual steps of the guide; the package hint prints the same line.
-	installGuideEnableCommandPattern = regexp.MustCompile(`(?m)^[ \t]*(systemctl --user enable --now emeet-pixyd\.service)[ \t]*$`)
+	installGuideEnableCommandPattern = regexp.MustCompile(
+		`(?m)^[ \t]*(systemctl --user enable --now emeet-pixyd\.service)[ \t]*$`,
+	)
 )
 
 // ruleLines returns the rule lines of a udev rules text: comment lines and
@@ -549,6 +551,7 @@ func TestPackaging_PostInstallScriptShipsInEveryFormat(t *testing.T) {
 	}
 
 	got := []string{}
+
 	for line := range strings.Lines(formats) {
 		entry := strings.TrimSpace(line)
 		if name, isEntry := strings.CutPrefix(entry, "- "); isEntry {
