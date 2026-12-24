@@ -469,12 +469,15 @@ describe("Newsletter", () => {
     );
   });
 
-  it("gives the email input an accessible name of its own, not only a placeholder", async () => {
-    const input = select(await render(Newsletter), 'input[type="email"]');
-    const name = input.getAttribute("aria-label") ?? "";
+  it("names the email input with a label element bound to it", async () => {
+    const root = await render(Newsletter);
+    const input = select(root, 'input[type="email"]');
+    const inputId = input.getAttribute("id") ?? "";
+    const label = select(root, `label[for="${inputId}"]`);
 
-    expect(name.trim()).not.toBe("");
-    expect(name.trim()).not.toBe(
+    expect(inputId.trim()).not.toBe("");
+    expect((label.textContent ?? "").trim()).not.toBe("");
+    expect((label.textContent ?? "").trim()).not.toBe(
       (input.getAttribute("placeholder") ?? "").trim(),
     );
   });
