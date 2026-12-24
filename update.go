@@ -431,8 +431,8 @@ func (d *Daemon) recordCompletedUpdateCheck(ctx context.Context) {
 // noteRetryAfter records the not-before a rate-limit failure carried so the
 // checker loop waits until then instead of firing on its daily tick.
 func (d *Daemon) noteRetryAfter(err error) {
-	var limited updateRateLimitedError
-	if !errors.As(err, &limited) {
+	limited, ok := errors.AsType[updateRateLimitedError](err)
+	if !ok {
 		return
 	}
 
