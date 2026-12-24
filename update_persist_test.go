@@ -218,7 +218,10 @@ func TestRunUpdateChecker_RecentPersistedCheckDefersFirstFetch(t *testing.T) {
 	fixture.runUpdateChecker(ctx)
 
 	if fixture.releaseCalls != 0 {
-		t.Errorf("release feed calls = %d, want 0 while a fresh persisted check defers the first fetch", fixture.releaseCalls)
+		t.Errorf(
+			"release feed calls = %d, want 0 while a fresh persisted check defers the first fetch",
+			fixture.releaseCalls,
+		)
 	}
 
 	update := fixture.snapshot().Update
