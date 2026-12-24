@@ -106,7 +106,9 @@ func TestUeventRegistrySeedsCoverEveryRegisteredModel(t *testing.T) {
 	for _, seed := range pixyRegistryUeventSeeds(t) {
 		shape := shapeOfSeed(seed)
 
-		model, isPixy := pixyModelFromUevent([]byte(seed), shape.prefix, shape.sep, shape.vendorIdx, shape.productIdx, nil)
+		model, isPixy := pixyModelFromUevent(
+			[]byte(seed), shape.prefix, shape.sep, shape.vendorIdx, shape.productIdx, nil,
+		)
 		if isPixy {
 			seen[model] = true
 		}
