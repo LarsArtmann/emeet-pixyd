@@ -150,6 +150,22 @@ jobs:
           # --skip=sign: cosign is only installed in the release job
           args: release --clean --snapshot --skip=publish --skip=sign
 
+      # dist/ exists only inside this job, so the amd64 rpm and Arch package
+      # travel to the validate-rpm / validate-arch container jobs as a run
+      # artifact. Only those two files are uploaded (the container jobs prove
+      # amd64 only) to keep the artifact small.
+      - name: Upload the amd64 packages for the container install jobs
+        # Major-tag pin instead of the usual commit-SHA pin: no verified SHA
+        # for this action was available offline when this step was written.
+        # Swap in the SHA and version comment once one can be verified.
+        uses: actions/upload-artifact@v5
+        with:
+          name: dist-native-packages-amd64
+          if-no-files-found: error
+          path: |
+            dist/emeet-pixyd_linux_amd64.rpm
+            dist/emeet-pixyd_linux_amd64.pkg.tar.zst
+
       # The native packages are the install path for every non-Nix
       # distribution, so the snapshot has to prove more than "GoReleaser ran":
       # apt installs and removes the .deb the way a user's apt would, lintian
@@ -227,3 +243,105 @@ jobs:
           want="$(./dist/emeet-pixyd_linux_amd64_v1/emeet-pixyd --version)"
           test "$("${aarch64_runner}" ./dist/emeet-pixyd_linux_arm64_v8.0/emeet-pixyd --version)" = "${want}"
           test "$("${arm_runner}" ./dist/emeet-pixyd_linux_arm_7/emeet-pixyd --version)" = "${want}"
+
+  # The rpm step in validate only INSPECTS the package, never installs it. A
+  # real Fedora userland proves what metadata checks cannot: the transaction
+  # succeeds, the payload lands at its real filesystem paths and removal
+  # cleans up. amd64 only (native to the runner, no qemu) to keep the added
+  # runtime small.
+  validate-rpm:
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 10
+    container:
+      image: fedora:latest
+    steps:
+      - name: Download the snapshot packages
+        # Tag pin: see the upload step in validate (SHA not verifiable offline).
+        uses: actions/download-artifact@v5
+        with:
+          name: dist-native-packages-amd64
+          path: dist
+
+      - name: Install the rpm like a user would and assert the payload
+        run: |
+          set -euo pipefail
+          # Weak deps would pull ffmpeg-free, wireplumber and friends into the
+          # container (hundreds of MB, minutes); every feature degrades by
+          # omission without those helpers, mirroring apt's
+          # --no-install-recommends in the validate job.
+          dnf install -y --setopt=install_weak_deps=False dist/emeet-pixyd_linux_amd64.rpm
+          test -x /usr/bin/emeet-pixyd
+          test "$(readlink /usr/bin/emeet-pixy)" = emeet-pixyd
+          test -f /usr/lib/udev/rules.d/70-emeet-pixy.rules
+          test -f /usr/lib/systemd/user/emeet-pixyd.service
+          installed="$(rpm -q emeet-pixyd)"
+          grep -q '^emeet-pixyd-' <<<"${installed}"
+          # The scriptlets are packaging/reload-udev.sh; dnf fails the
+          # transaction itself when they exit non-zero, so listing them proves
+          # they shipped AND ran without error.
+          scripts="$(rpm -q --scripts emeet-pixyd)"
+          grep -q 'postinstall scriptlet' <<<"${scripts}"
+          grep -q 'postuninstall scriptlet' <<<"${scripts}"
+          dnf remove -y emeet-pixyd
+          test ! -e /usr/bin/emeet-pixyd
+          test ! -e /usr/bin/emeet-pixy
+
+      - name: job-summary
+        run: |
+          {
+            echo "## RPM install proof (fedora:latest, amd64)"
+            echo ""
+            echo "- Installed: dist/emeet-pixyd_linux_amd64.rpm via dnf"
+            echo "- Payload asserted: /usr/bin/emeet-pixyd, /usr/bin/emeet-pixy -> emeet-pixyd, /usr/lib/udev/rules.d/70-emeet-pixy.rules, /usr/lib/systemd/user/emeet-pixyd.service"
+            echo "- rpm -q emeet-pixyd reports the package; postinstall and postuninstall scriptlets shipped and ran"
+            echo "- Removed: dnf remove -y emeet-pixyd, both binaries gone"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Same proof for Arch: pacman -U of the amd64 .pkg.tar.zst in a real
+  # archlinux userland, the payload asserted at its real paths, then removed.
+  # amd64 only, no qemu.
+  validate-arch:
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 10
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Download the snapshot packages
+        # Tag pin: see the upload step in validate (SHA not verifiable offline).
+        uses: actions/download-artifact@v5
+        with:
+          name: dist-native-packages-amd64
+          path: dist
+
+      - name: Install the Arch package like a user would and assert the payload
+        run: |
+          set -euo pipefail
+          # A container's pacman keyring can be uninitialized; init and
+          # populate before any pacman run. Both are idempotent, and the local
+          # package itself is unsigned (nfpm does not sign Arch packages), so
+          # no keys beyond the archlinux set are needed.
+          pacman-key --init
+          pacman-key --populate archlinux
+          pacman -U --noconfirm dist/emeet-pixyd_linux_amd64.pkg.tar.zst
+          test -x /usr/bin/emeet-pixyd
+          test "$(readlink /usr/bin/emeet-pixy)" = emeet-pixyd
+          test -f /usr/lib/udev/rules.d/70-emeet-pixy.rules
+          test -f /usr/lib/systemd/user/emeet-pixyd.service
+          info="$(pacman -Qi emeet-pixyd)"
+          grep -q '^Name *: emeet-pixyd$' <<<"${info}"
+          pacman -R --noconfirm emeet-pixyd
+          test ! -e /usr/bin/emeet-pixyd
+          test ! -e /usr/bin/emeet-pixy
+
+      - name: job-summary
+        run: |
+          {
+            echo "## Arch package install proof (archlinux:latest, amd64)"
+            echo ""
+            echo "- Installed: dist/emeet-pixyd_linux_amd64.pkg.tar.zst via pacman -U --noconfirm"
+            echo "- Payload asserted: /usr/bin/emeet-pixyd, /usr/bin/emeet-pixy -> emeet-pixyd, /usr/lib/udev/rules.d/70-emeet-pixy.rules, /usr/lib/systemd/user/emeet-pixyd.service"
+            echo "- pacman -Qi emeet-pixyd reports the package"
+            echo "- Removed: pacman -R --noconfirm emeet-pixyd, both binaries gone"
+          } >> "$GITHUB_STEP_SUMMARY"
