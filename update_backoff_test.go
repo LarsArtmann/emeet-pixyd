@@ -158,6 +158,7 @@ func TestUpdateRetryAfter_HTTPDateHonored(t *testing.T) {
 		t.Errorf("not-before = %v, want the HTTP-date %v", limited.notBefore, when)
 	}
 }
+
 //nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestUpdateRetryAfter_MissingHeaderFallsBackToDefault(t *testing.T) {
 	for _, status := range []int{http.StatusForbidden, http.StatusTooManyRequests} {
@@ -188,11 +189,13 @@ func TestUpdateRetryAfter_SecondShorterWaitNeverShortensPending(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
 	fixture.updates.set(&UpdateInfo{Version: "v0.5.9", URL: "known"})
 
-	long := newUpdateRateLimitedError("7200", errorfamily.NewTransient("update.http_status", "GET answered 429"), time.Now())
+	rateLimited := errorfamily.NewTransient("update.http_status", "GET answered 429")
+
+	long := newUpdateRateLimitedError("7200", rateLimited, time.Now())
 	fixture.err = long
 	fixture.runCheck()
 
-	short := newUpdateRateLimitedError("60", errorfamily.NewTransient("update.http_status", "GET answered 429"), time.Now())
+	short := newUpdateRateLimitedError("60", rateLimited, time.Now())
 	fixture.err = short
 	fixture.runCheck()
 

@@ -253,13 +253,31 @@ func assertUeventCorpusModel(
 	}
 }
 
+// assertUeventEntry runs the seed assertions over one decoded entry: the
+// action and subsystem it carries must parse, and a PIXY line in the entry's
+// scan shape must resolve to its registered model.
+func assertUeventEntry(tb testing.TB, fixture string, entry ueventCorpusEntry) {
+	tb.Helper()
+
+	parsed := parseUevent(entry.data)
+
+	assertUeventCorpusAction(tb, fixture, entry.data, parsed)
+	assertUeventCorpusShape(tb, fixture, entry.data, parsed)
+
+	model, isPixy := pixyModelFromUevent(
+		[]byte(entry.data), entry.prefix, entry.sep, entry.vendorIdx, entry.productIdx, nil,
+	)
+
+	assertUeventCorpusModel(tb, fixture, entry, model, isPixy)
+}
+
 // TestFuzzParseUeventCorpusParses feeds every corpus file of FuzzParseUevent
-// through the entry points the fuzz target uses (parseUevent, then
-// pixyModelFromUevent in the shape the file carries). PIXY-shaped fixtures
-// must still resolve their registered model and every well-formed uevent must
-// parse to the action and subsystem it carries, so a stale or malformed
-// fixture fails here naming the offending file instead of only during a
-// fuzzing run.
+// and every tracked in-code scenario seed through the entry points the fuzz
+// target uses (parseUevent, then pixyModelFromUevent in the shape the entry
+// carries). PIXY-shaped entries must still resolve their registered model and
+// every well-formed uevent must parse to the action and subsystem it carries,
+// so a stale or malformed entry fails here naming the offending file instead
+// of only during a fuzzing run.
 func TestFuzzParseUeventCorpusParses(t *testing.T) {
 	t.Parallel()
 
@@ -267,16 +285,21 @@ func TestFuzzParseUeventCorpusParses(t *testing.T) {
 		t.Run(fixture, func(t *testing.T) {
 			t.Parallel()
 
-			parsed := parseUevent(entry.data)
+			assertUeventEntry(t, fixture, entry)
+		})
+	}
 
-			assertUeventCorpusAction(t, fixture, entry.data, parsed)
-			assertUeventCorpusShape(t, fixture, entry.data, parsed)
+	for _, scenario := range ueventScenarios() {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
 
-			model, isPixy := pixyModelFromUevent(
-				[]byte(entry.data), entry.prefix, entry.sep, entry.vendorIdx, entry.productIdx, nil,
-			)
-
-			assertUeventCorpusModel(t, fixture, entry, model, isPixy)
+			assertUeventEntry(t, scenario.name, ueventCorpusEntry{
+				data:       scenario.data,
+				prefix:     scenario.prefix,
+				sep:        scenario.sep,
+				vendorIdx:  scenario.vendorIdx,
+				productIdx: scenario.productIdx,
+			})
 		})
 	}
 }

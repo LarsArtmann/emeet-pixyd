@@ -115,7 +115,10 @@ nfpms:
         dst: /usr/share/doc/emeet-pixyd/CHANGELOG.md
         packager: archlinux
     scripts:
-      postinstall: packaging/reload-udev.sh
+      # postinstall prints the installation guide's two follow-up steps and
+      # then reloads udev exactly like reload-udev.sh; nfpm renders it as the
+      # deb postinst, the rpm %post and the Arch .INSTALL post_install.
+      postinstall: packaging/postinstall.sh
       postremove: packaging/reload-udev.sh
     # The helper binaries the daemon shells out to are weak dependencies: each
     # feature degrades by omission when its tool is missing, and package names
