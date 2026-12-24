@@ -16,17 +16,14 @@ import (
 // corpusHeader is the first line of every "go test fuzz v1" corpus file.
 const corpusHeader = "go test fuzz v1"
 
-// uevent corpus subsystem markers, kept as constants so the assertions below
-// reuse the exact strings parseUevent reports.
-const (
-	ueventVideoSubsys   = "video4linux"
-	ueventHidrawSubsys  = "hidraw"
-	ueventProductPrefix = "PRODUCT="
-	ueventHidIDPrefix   = "HID_ID="
-)
+// ueventCorpusDir is the corpus directory of the FuzzParseUevent target.
+const ueventCorpusDir = "testdata/fuzz/FuzzParseUevent"
 
-// ueventCorpusEntry is one decoded FuzzParseUevent corpus file: the fuzz
-// function's five arguments (data, prefix, sep, vendorIdx, productIdx).
+// ueventCorpusValueCount is the number of arguments FuzzParseUevent consumes
+// from one corpus entry (data, prefix, sep, vendorIdx, productIdx).
+const ueventCorpusValueCount = 5
+
+// ueventCorpusEntry is one decoded FuzzParseUevent corpus file.
 type ueventCorpusEntry struct {
 	data       string
 	prefix     string
@@ -93,23 +90,20 @@ func corpusInt(tb testing.TB, path, line string) int {
 	return value
 }
 
-// readUeventCorpus decodes every corpus file under
-// testdata/fuzz/FuzzParseUevent, checking the five-value arity FuzzParseUevent
-// consumes and failing, naming the file, on any malformed entry. It skips when
-// the directory is absent or empty: the fuzz corpus is gitignored, so a fresh
-// CI checkout carries none of the files.
+// readUeventCorpus decodes every corpus file under ueventCorpusDir, checking
+// the value count FuzzParseUevent consumes and failing, naming the file, on
+// any malformed entry. It skips when the directory is absent or empty: the
+// fuzz corpus is gitignored, so a fresh CI checkout carries none of the files.
 func readUeventCorpus(tb testing.TB) map[string]ueventCorpusEntry {
 	tb.Helper()
 
-	dir := filepath.Join("testdata", "fuzz", "FuzzParseUevent")
-
-	dirEntries, readErr := os.ReadDir(dir)
+	dirEntries, readErr := os.ReadDir(ueventCorpusDir)
 	if readErr != nil {
 		if os.IsNotExist(readErr) {
-			tb.Skipf("no fuzz corpus directory %s (the fuzz corpus is gitignored)", dir)
+			tb.Skipf("no fuzz corpus directory %s (the fuzz corpus is gitignored)", ueventCorpusDir)
 		}
 
-		tb.Fatalf("read fuzz corpus directory %s: %v", dir, readErr)
+		tb.Fatalf("read fuzz corpus directory %s: %v", ueventCorpusDir, readErr)
 	}
 
 	entries := make(map[string]ueventCorpusEntry, len(dirEntries))
@@ -119,11 +113,12 @@ func readUeventCorpus(tb testing.TB) map[string]ueventCorpusEntry {
 			continue
 		}
 
-		path := filepath.Join(dir, dirEntry.Name())
+		path := filepath.Join(ueventCorpusDir, dirEntry.Name())
 
 		valueLines := readCorpusValueLines(tb, path)
-		if len(valueLines) != 5 {
-			tb.Errorf("corpus entry %s carries %d value lines, FuzzParseUevent consumes 5", path, len(valueLines))
+		if len(valueLines) != ueventCorpusValueCount {
+			tb.Errorf("corpus entry %s carries %d value lines, FuzzParseUevent consumes %d",
+				path, len(valueLines), ueventCorpusValueCount)
 
 			continue
 		}
@@ -138,7 +133,7 @@ func readUeventCorpus(tb testing.TB) map[string]ueventCorpusEntry {
 	}
 
 	if len(entries) == 0 {
-		tb.Skipf("no fuzz corpus entries in %s (the fuzz corpus is gitignored)", dir)
+		tb.Skipf("no fuzz corpus entries in %s (the fuzz corpus is gitignored)", ueventCorpusDir)
 	}
 
 	return entries
@@ -166,43 +161,45 @@ func ueventDataCarriesLine(data, line string) bool {
 func TestFuzzParseUeventCorpusParses(t *testing.T) {
 	t.Parallel()
 
-	for name, entry := range readUeventCorpus(t) {
-		t.Run(name, func(t *testing.T) {
+	for fixture, entry := range readUeventCorpus(t) {
+		t.Run(fixture, func(t *testing.T) {
 			t.Parallel()
 
-			evt := parseUevent(entry.data)
+			parsed := parseUevent(entry.data)
 
 			if strings.Contains(entry.data, "ACTION=add") || strings.HasPrefix(entry.data, "add@") {
-				if evt.Action != ueventAdd {
-					t.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", name, evt.Action, ueventAdd)
+				if parsed.Action != ueventAdd {
+					t.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", fixture, parsed.Action, ueventAdd)
 				}
 			}
 
 			if strings.Contains(entry.data, "ACTION=remove") || strings.HasPrefix(entry.data, "remove@") {
-				if evt.Action != ueventRemove {
-					t.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", name, evt.Action, ueventRemove)
+				if parsed.Action != ueventRemove {
+					t.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", fixture, parsed.Action, ueventRemove)
 				}
 			}
 
-			if strings.Contains(entry.data, "SUBSYSTEM="+ueventVideoSubsys) && evt.Subsys != ueventVideoSubsys {
-				t.Errorf("corpus entry %s: parseUevent().Subsys = %q, want %q", name, evt.Subsys, ueventVideoSubsys)
+			if strings.Contains(entry.data, "SUBSYSTEM=video4linux") && parsed.Subsys != "video4linux" {
+				t.Errorf("corpus entry %s: parseUevent().Subsys = %q, want video4linux", fixture, parsed.Subsys)
 			}
 
-			if strings.Contains(entry.data, "SUBSYSTEM="+ueventHidrawSubsys) && evt.Subsys != ueventHidrawSubsys {
-				t.Errorf("corpus entry %s: parseUevent().Subsys = %q, want %q", name, evt.Subsys, ueventHidrawSubsys)
+			if strings.Contains(entry.data, "SUBSYSTEM=hidraw") && parsed.Subsys != "hidraw" {
+				t.Errorf("corpus entry %s: parseUevent().Subsys = %q, want hidraw", fixture, parsed.Subsys)
 			}
 
-			if strings.Contains(entry.data, "DEVPATH=") && evt.DevPath == "" {
-				t.Errorf("corpus entry %s: parseUevent() left DEVPATH empty", name)
+			if strings.Contains(entry.data, "DEVPATH=") && parsed.DevPath == "" {
+				t.Errorf("corpus entry %s: parseUevent() left DEVPATH empty", fixture)
 			}
 
-			model, isPixy := pixyModelFromUevent([]byte(entry.data), entry.prefix, entry.sep, entry.vendorIdx, entry.productIdx, nil)
+			model, isPixy := pixyModelFromUevent(
+				[]byte(entry.data), entry.prefix, entry.sep, entry.vendorIdx, entry.productIdx, nil,
+			)
 			if !isPixy && model != "" {
-				t.Errorf("corpus entry %s: model %q reported with isPixy=false", name, model)
+				t.Errorf("corpus entry %s: model %q reported with isPixy=false", fixture, model)
 			}
 
 			if isPixy && !knownPixyRegistryModel(model) {
-				t.Errorf("corpus entry %s: isPixy=true with unregistered model %q", name, model)
+				t.Errorf("corpus entry %s: isPixy=true with unregistered model %q", fixture, model)
 			}
 
 			for _, productID := range pixy.ProductIDs(pixy.FamilyPIXY) {
@@ -212,17 +209,17 @@ func TestFuzzParseUeventCorpusParses(t *testing.T) {
 				}
 
 				productLine := fmt.Sprintf("PRODUCT=328f/%04x/100", uint16(productID))
-				if entry.prefix == ueventProductPrefix && ueventDataCarriesLine(entry.data, productLine) &&
+				if entry.prefix == "PRODUCT=" && ueventDataCarriesLine(entry.data, productLine) &&
 					(!isPixy || model != profile.Model) {
 					t.Errorf("corpus entry %s: carries %q but pixyModelFromUevent = (%q, %t), want (%q, true)",
-						name, productLine, model, isPixy, profile.Model)
+						fixture, productLine, model, isPixy, profile.Model)
 				}
 
 				hidLine := fmt.Sprintf("HID_ID=0003:0000328F:%08X", uint16(productID))
-				if entry.prefix == ueventHidIDPrefix && ueventDataCarriesLine(entry.data, hidLine) &&
+				if entry.prefix == "HID_ID=" && ueventDataCarriesLine(entry.data, hidLine) &&
 					(!isPixy || model != profile.Model) {
 					t.Errorf("corpus entry %s: carries %q but pixyModelFromUevent = (%q, %t), want (%q, true)",
-						name, hidLine, model, isPixy, profile.Model)
+						fixture, hidLine, model, isPixy, profile.Model)
 				}
 			}
 		})
@@ -237,15 +234,13 @@ func TestFuzzParseUeventCorpusParses(t *testing.T) {
 func checkFuzzCorpusArity(tb testing.TB, target string, wantValues int) {
 	tb.Helper()
 
-	dir := filepath.Join("testdata", "fuzz", target)
-
-	dirEntries, readErr := os.ReadDir(dir)
+	dirEntries, readErr := os.ReadDir(filepath.Join("testdata", "fuzz", target))
 	if readErr != nil {
 		if os.IsNotExist(readErr) {
-			tb.Skipf("no fuzz corpus directory %s yet", dir)
+			tb.Skipf("no fuzz corpus directory for %s yet (the fuzz corpus is gitignored)", target)
 		}
 
-		tb.Fatalf("read fuzz corpus directory %s: %v", dir, readErr)
+		tb.Fatalf("read fuzz corpus directory for %s: %v", target, readErr)
 	}
 
 	for _, dirEntry := range dirEntries {
@@ -253,7 +248,7 @@ func checkFuzzCorpusArity(tb testing.TB, target string, wantValues int) {
 			continue
 		}
 
-		path := filepath.Join(dir, dirEntry.Name())
+		path := filepath.Join("testdata", "fuzz", target, dirEntry.Name())
 
 		if valueLines := readCorpusValueLines(tb, path); len(valueLines) != wantValues {
 			tb.Errorf("corpus entry %s carries %d value lines, %s consumes %d", path, len(valueLines), target, wantValues)

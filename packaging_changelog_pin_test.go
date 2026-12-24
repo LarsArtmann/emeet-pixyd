@@ -26,34 +26,11 @@ const (
 func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 	t.Parallel()
 
-	workflowBytes, err := os.ReadFile(releaseWorkflowPath)
-	if err != nil {
-		t.Fatalf("read release workflow: %v", err)
-	}
-	workflow := string(workflowBytes)
+	workflow := readRepoFile(t, releaseWorkflowPath)
+	grepTemplate := releaseWorkflowSmokeGrepTemplate(t, workflow)
 
-	stepStart := strings.Index(workflow, "name: "+smokeDebianStepName)
-	if stepStart < 0 {
-		t.Fatalf("release workflow %s has no smoke step %q", releaseWorkflowPath, smokeDebianStepName)
-	}
-
-	versionRe := regexp.MustCompile(smokeVersionLinePattern)
-	if versionRe.FindStringIndex(workflow[stepStart:]) == nil {
-		t.Fatalf("smoke step %q in %s no longer derives the version from the tag via ${GITHUB_REF_NAME#v}", smokeDebianStepName, releaseWorkflowPath)
-	}
-
-	grepRe := regexp.MustCompile(smokeGrepLinePattern)
-	grepMatch := grepRe.FindStringSubmatch(workflow[stepStart:])
-	if grepMatch == nil {
-		t.Fatalf("smoke step %q in %s no longer greps the Debian changelog with a pattern built from the tag (expected grep -q \"^emeet-pixyd (${version%%-*}-[0-9][0-9]*)\")", smokeDebianStepName, releaseWorkflowPath)
-	}
-	grepTemplate := grepMatch[1]
-
-	changelogBytes, changelogErr := os.ReadFile(packageLogPath)
-	if changelogErr != nil {
-		t.Fatalf("read packaging changelog: %v", changelogErr)
-	}
-	newestSemver := packagingChangelogNewestSemver(t, string(changelogBytes))
+	changelog := readRepoFile(t, packageLogPath)
+	newestSemver := packagingChangelogNewestSemver(t, changelog)
 
 	// Apply the workflow's normalisation to a tag shaped like the newest
 	// changelog entry: strip the v prefix, then ${version%%-*} keeps only the
@@ -63,33 +40,91 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 	version := strings.TrimPrefix(tag, "v")
 	upstream, _, _ := strings.Cut(version, "-")
 
-	// grep -q runs without -E, so the pattern is a BRE: its parens are literal
-	// and Go regex needs them escaped, while the [0-9] classes and the quoted
-	// upstream version carry over unchanged.
-	goPattern := strings.ReplaceAll(grepTemplate, "${version%%-*}", regexp.QuoteMeta(upstream))
-	goPattern = strings.ReplaceAll(goPattern, "(", `\(`)
-	goPattern = strings.ReplaceAll(goPattern, ")", `\)`)
-	goRe, buildErr := regexp.Compile(goPattern)
-	if buildErr != nil {
-		t.Fatalf("extracted smoke pattern %q from %s is not a valid regex: %v", grepTemplate, releaseWorkflowPath, buildErr)
-	}
+	goRe := releaseWorkflowGrepRegex(t, grepTemplate, upstream)
 
 	entryLine := "emeet-pixyd (" + newestSemver + ") unstable; urgency=medium"
+
 	if goRe.MatchString(entryLine) {
 		return
 	}
+
 	t.Fatalf("smoke step %q in %s greps for pattern %q, which does not match the newest changelog entry %q in %s rendered as %q: the release smoke check would fail against its own changelog",
 		smokeDebianStepName, releaseWorkflowPath, goRe.String(), newestSemver, packageLogPath, entryLine)
 }
 
+// releaseWorkflowSmokeGrepTemplate extracts the changelog grep pattern from the
+// release workflow's Debian smoke step.
+func releaseWorkflowSmokeGrepTemplate(t *testing.T, workflow string) string {
+	t.Helper()
+
+	stepStart := strings.Index(workflow, "name: "+smokeDebianStepName)
+
+	if stepStart < 0 {
+		t.Fatalf("release workflow %s has no smoke step %q", releaseWorkflowPath, smokeDebianStepName)
+	}
+
+	step := workflow[stepStart:]
+
+	versionRe := regexp.MustCompile(smokeVersionLinePattern)
+
+	if versionRe.FindStringIndex(step) == nil {
+		t.Fatalf("smoke step %q in %s no longer derives the version from the tag via ${GITHUB_REF_NAME#v}", smokeDebianStepName, releaseWorkflowPath)
+	}
+
+	grepRe := regexp.MustCompile(smokeGrepLinePattern)
+	grepMatch := grepRe.FindStringSubmatch(step)
+
+	if grepMatch == nil {
+		t.Fatalf("smoke step %q in %s no longer greps the Debian changelog with a pattern built from the tag (expected grep -q \"^emeet-pixyd (${version%%-*}-[0-9][0-9]*)\")", smokeDebianStepName, releaseWorkflowPath)
+	}
+
+	return grepMatch[1]
+}
+
+// releaseWorkflowGrepRegex compiles the smoke step's shell pattern against an
+// interpolated version. grep -q runs without -E, so the pattern is a BRE: its
+// parens are literal and Go regex needs them escaped, while the [0-9] classes
+// and the quoted upstream version carry over unchanged.
+func releaseWorkflowGrepRegex(t *testing.T, grepTemplate string, upstream string) *regexp.Regexp {
+	t.Helper()
+
+	goPattern := strings.ReplaceAll(grepTemplate, "${version%%-*}", regexp.QuoteMeta(upstream))
+	goPattern = strings.ReplaceAll(goPattern, "(", `\(`)
+	goPattern = strings.ReplaceAll(goPattern, ")", `\)`)
+
+	goRe, buildErr := regexp.Compile(goPattern)
+
+	if buildErr != nil {
+		t.Fatalf("extracted smoke pattern %q from %s is not a valid regex: %v", grepTemplate, releaseWorkflowPath, buildErr)
+	}
+
+	return goRe
+}
+
 func packagingChangelogNewestSemver(t *testing.T, changelog string) string {
 	t.Helper()
+
 	for line := range strings.SplitSeq(changelog, "\n") {
 		trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(line, "-")), "-"))
-		if strings.HasPrefix(trimmed, "semver: ") {
-			return strings.TrimPrefix(trimmed, "semver: ")
+
+		if semver, found := strings.CutPrefix(trimmed, "semver: "); found {
+			return semver
 		}
 	}
+
 	t.Fatalf("packaging changelog has no semver entry")
+
 	return ""
+}
+
+func readRepoFile(t *testing.T, path string) string {
+	t.Helper()
+
+	data, err := os.ReadFile(path)
+
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+
+	return string(data)
 }
