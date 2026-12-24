@@ -66,7 +66,61 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 	camera := pixy.DisplayCameraState(s.Online, s.Camera)
 
 	info := waybarCameraStates[camera]
-	class := info.class
+	class := waybarClass(s, camera)
+
+	// Battery line (TODO #139) appears only when the device answers the
+	// official HID battery queries; waybar output stays stable otherwise.
+	// A reading additionally tags the class with charging/discharging so
+	// user CSS can style the two states (ChargeSta semantics: {1,2}=charging).
+	battery := ""
+
+	reading, ok := d.powerStatus(ctx)
+
+	if ok {
+		battery = reading.String()
+
+		stateClass := "discharging"
+		if reading.Charging {
+			stateClass = "charging"
+		}
+
+		class += " " + stateClass
+	}
+
+	// Position belief (TODO #333): the same reported position the /api PTZ
+	// operations build on, omitted while the daemon has none.
+	pan, tilt := d.waybarPosition(ctx, s.Device)
+
+	out := waybarJSON{
+		Text:    info.icon + " " + info.text,
+		Tooltip: waybarTooltip(s, camera, battery),
+		Class:   "custom-camera " + class,
+		Model:   string(s.Model),
+		Battery: battery,
+
+		UnsupportedHint: s.UnsupportedHint,
+
+		CameraReassertPending: s.CameraReassertPending,
+
+		Degraded: len(s.DegradedReasons) > 0,
+
+		Auto: string(s.Auto),
+		Pan:  pan,
+		Tilt: tilt,
+	}
+
+	data, err := json.Marshal(out)
+	if err != nil {
+		return `{"text":"?","tooltip":"json marshal error","class":"custom-camera offline"}`
+	}
+
+	return string(data)
+}
+
+// waybarClass is the module's CSS class: the camera state plus one suffix
+// per condition a user style may target.
+func waybarClass(s statusSnapshot, camera pixy.CameraState) string {
+	class := waybarCameraStates[camera].class
 
 	if s.InCall {
 		class += " in-call"
@@ -86,6 +140,11 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		class += " degraded"
 	}
 
+	return class
+}
+
+// waybarTooltip is the multi-line summary the bar shows on hover.
+func waybarTooltip(s statusSnapshot, camera pixy.CameraState, battery string) string {
 	var tooltip strings.Builder
 	tooltip.Grow(tooltipInitSize)
 	tooltip.WriteString("EMEET PIXY")
@@ -138,62 +197,18 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 		tooltip.WriteString(")")
 	}
 
-	// Battery line (TODO #139) appears only when the device answers the
-	// official HID battery queries; waybar output stays stable otherwise.
-	// A reading additionally tags the class with charging/discharging so
-	// user CSS can style the two states (ChargeSta semantics: {1,2}=charging).
-	battery := ""
-
-	reading, ok := d.powerStatus(ctx)
-
-	if ok {
-		battery = reading.String()
-
-		stateClass := "discharging"
-		if reading.Charging {
-			stateClass = "charging"
-		}
-
-		class += " " + stateClass
-
+	if battery != "" {
 		tooltip.WriteString("\nBattery: ")
 		tooltip.WriteString(battery)
 	}
 
-	// Position belief (TODO #333): the same reported position the /api PTZ
-	// operations build on, omitted while the daemon has none.
-	pan, tilt := d.waybarPosition(ctx, s.Device)
-
-	out := waybarJSON{
-		Text:    info.icon + " " + info.text,
-		Tooltip: tooltip.String(),
-		Class:   "custom-camera " + class,
-		Model:   string(s.Model),
-		Battery: battery,
-
-		UnsupportedHint: s.UnsupportedHint,
-
-		CameraReassertPending: s.CameraReassertPending,
-
-		Degraded: len(s.DegradedReasons) > 0,
-
-		Auto: string(s.Auto),
-		Pan:  pan,
-		Tilt: tilt,
-	}
-
-	data, err := json.Marshal(out)
-	if err != nil {
-		return `{"text":"?","tooltip":"json marshal error","class":"custom-camera offline"}`
-	}
-
-	return string(data)
+	return tooltip.String()
 }
 
 // waybarPosition returns the pan and tilt the daemon can vouch for, in
 // degrees. Both are nil while it has no position belief: a guessed 0 is never
 // printed, unknown means omitted.
-func (d *Daemon) waybarPosition(ctx context.Context, videoDev string) (pan, tilt *int) {
+func (d *Daemon) waybarPosition(ctx context.Context, videoDev string) (*int, *int) {
 	position, known := d.reportedPTZ(ctx, videoDev)
 	if !known {
 		return nil, nil
