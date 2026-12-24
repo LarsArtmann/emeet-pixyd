@@ -12,6 +12,8 @@ interface ImportMetaEnv {
 // static component import on its own. The default export is the factory type
 // that the container API's renderToString accepts.
 declare module "*.astro" {
-  const component: import("astro/runtime/server/index.js").AstroComponentFactory;
+  import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+
+  const component: AstroComponentFactory;
   export default component;
 }
