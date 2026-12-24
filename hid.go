@@ -38,6 +38,9 @@ type hidrawDevice struct {
 
 func (h *hidrawDevice) String() string { return h.path }
 
+//nolint:gochecknoglobals // spec seam: the hidraw transport specs stand in a socketpair fd for the hidraw node
+var hidrawOpen = os.OpenFile
+
 const (
 	hidByteTracking = 0x01
 	hidBytePrivacy  = 0x02
@@ -128,7 +131,7 @@ func (h *hidrawDevice) Send(
 	buf := make([]byte, hidBufSize)
 	copy(buf, report)
 
-	hidFile, err := os.OpenFile(h.path, os.O_WRONLY, 0)
+	hidFile, err := hidrawOpen(h.path, os.O_WRONLY, 0)
 	if err != nil {
 		return errorfamily.Wrapf(err, errorfamily.Classify(err), "hid.send_open", "hidSend open %s", h.path).
 			WithContext("device", h.String()).
@@ -169,7 +172,7 @@ func (h *hidrawDevice) SendRecv(
 	buf := make([]byte, hidBufSize)
 	copy(buf, report)
 
-	hidFile, openErr := os.OpenFile(h.path, os.O_RDWR, 0)
+	hidFile, openErr := hidrawOpen(h.path, os.O_RDWR, 0)
 	if openErr != nil {
 		return nil, errorfamily.Wrapf(openErr, errorfamily.Classify(openErr), "hid.recv_open", "open hidraw %s", h.path).
 			WithContext("device", h.String()).
