@@ -4,7 +4,7 @@
 > the actual code — not the marketing claims. Updated as features ship, change,
 > or break.
 >
-> **Last code-verified:** 2026-12-14 (post-release pass for v0.7.0: curated release notes marked functional after the published release; earlier the 2026-12-13 release-readiness pass against the tree that prepares v0.7.0: release pipeline, curated release notes, static asset caching and download facts rows added, every Summary count re-derived by `TestFeaturesSummary_MatchesRows`; race tests + lint 0 green at the tip). `TestHandleStream_NoFFmpeg` and `TestHandleStream_FramesFromFFmpeg` are host-independent (a scripted `ffmpeg` on `PATH`). The release and packaging rows were re-verified on 2026-12-20 (native packages, the armv7 build, the `validate` job's install and lintian checks).
+> **Last code-verified:** 2026-12-24 (CLI exit status, degraded state on the CLI and Waybar, update-check metrics, the browser CI workflow, registry-derived fuzz seeds; the new rows carry their dates). Previous: 2026-12-14 (post-release pass for v0.7.0: curated release notes marked functional after the published release; earlier the 2026-12-13 release-readiness pass against the tree that prepares v0.7.0: release pipeline, curated release notes, static asset caching and download facts rows added, every Summary count re-derived by `TestFeaturesSummary_MatchesRows`; race tests + lint 0 green at the tip). `TestHandleStream_NoFFmpeg` and `TestHandleStream_FramesFromFFmpeg` are host-independent (a scripted `ffmpeg` on `PATH`). The release and packaging rows were re-verified on 2026-12-20 (native packages, the armv7 build, the `validate` job's install and lintian checks).
 
 ## Status legend
 
@@ -101,6 +101,8 @@
 | Probe               | 🟢 `FULLY_FUNCTIONAL` | Re-scans sysfs; pure `probeDevices()` returns `probeResult`.                                                                                                                          |
 | Waybar Output       | 🟢 `FULLY_FUNCTIONAL` | JSON `text`/`tooltip`/`class` (`waybar.go`) + additive `model` and battery fields (omitted when absent). The class also tags `charging`/`discharging`; pan/tilt values and the auto mode are not yet JSON fields (ROADMAP). |
 | Version             | 🟢 `FULLY_FUNCTIONAL` | `emeet-pixyd version` via socket; appends `(update available: vX.Y.Z, URL)` when the update checker knows a newer release.                                                              |
+| Exit Status         | 🟢 `FULLY_FUNCTIONAL` | A failed command exits non-zero with its family's exit code (1 rejected or wrong usage, 65 corruption, 69 infrastructure, 70 orchestration, 75 transient); the stdout line is unchanged (`cli_exit.go`). Verified 2026-12-24. |
+| Degraded Lines       | 🟢 `FULLY_FUNCTIONAL` | `status` appends one line per degraded dependency, each with its fix (`degraded.go`); healthy output is byte-identical. Verified 2026-12-24. |
 | --version / --help  | 🟢 `FULLY_FUNCTIONAL` | `handleFlag()` before CLI dispatch.                                                                                                                                                   |
 
 ## Desktop Notifications
@@ -135,6 +137,8 @@
 | pprof Debug         | 🟢 `FULLY_FUNCTIONAL` | `/debug/pprof/*` gated behind `EMEET_PIXYD_DEBUG=true`.                                                                                                               |
 | Health Endpoint     | 🟢 `FULLY_FUNCTIONAL` | `/api/health` JSON; 503 when device offline, 200 online; additive `degraded` bool + `reasons` array (never flips the status contract).                              |
 | Status API          | 🟢 `FULLY_FUNCTIONAL` | `/api/status` JSON for shell widgets (Quickshell / DankMaterialShell): camera state, device, model, online, in-call, auto/audio, gesture, battery (omitted when absent) + additive `batteryPercent`/`batteryCharging` (2026-11-07, omitzero), version, plus additive `trackMode`, `speeds` and `presets` (2026-12-19). Always 200 while the daemon runs. |
+| Update Metrics       | 🟢 `FULLY_FUNCTIONAL` | `emeet_pixyd_update_available` and `emeet_pixyd_update_last_check_timestamp_seconds` at `/metrics`, recorded at every completed update check. Verified 2026-12-24. |
+| Degraded Waybar State | 🟢 `FULLY_FUNCTIONAL` | The Waybar JSON carries an additive `degraded` field, a `degraded` class and one tooltip line per reason, only while the daemon is degraded. Verified 2026-12-24. |
 | systemd Integration | 🟢 `FULLY_FUNCTIONAL` | `sd_notify` READY=1 + WATCHDOG=1 each poll tick.                                                                                                                      |
 
 ## Error Handling
@@ -220,12 +224,14 @@
 | ------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ginkgo BDD Suites        | 🟢 `FULLY_FUNCTIONAL` | Three Ginkgo/Gomega suites (`*_spec_test.go`): root `TestMainSuite` (271 specs: daemon lifecycle, hotplug uevent frames on the captured kernel wire shape, MJPEG frame pump, ffmpeg-shutdown matrix incl. SIGTERM-ignoring processes under `-race`), `internal/pixy` `TestPixySuite` (375), `internal/devicetables` `TestDevicetablesSuite` (81). Verified 2026-12-12. |
 | Website Browser Checks   | 🟢 `FULLY_FUNCTIONAL` | 38 Playwright checks over the built site (`website/tests/e2e/`: landing behaviour incl. the download button's architecture and fallback, docs navigation incl. tabs/search/copy, axe WCAG 2.1 A/AA at 1440/390 in both themes), run in the `website.yml` build job and locally with `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` at a system Chromium. Verified 38/38 in the `Website build` workflow on 2026-12-20 (`bacc7d5`). |
-| Panel Browser Suite      | 🟢 `FULLY_FUNCTIONAL` | `tests/webui/` Playwright suite over the real daemon panel (89 checks, green 2026-12-12); the Go-side browser runner (`webui_e2e_test.go`, `-tags=e2e`, `REQUIRE_WEBUI_E2E=1`) exists but has no CI workflow yet (TODO_LIST #249).                                                              |
+| Panel Browser Suite      | 🟢 `FULLY_FUNCTIONAL` | the `tests/webui` unit suite (102 vitest tests) and the Go browser runner (`webui_e2e_test.go`, `-tags=e2e`, `REQUIRE_WEBUI_E2E=1`, 13 Playwright specs against the real daemon handlers and the HID simulator), both in CI through `webui.yml` since 2026-12-24; the runner was green 13/13 locally on 2026-12-24, and its first CI run caught the tab-title signal bug. |
+| Ginkgo Repeat in CI  | 🟢 `FULLY_FUNCTIONAL` | `go-test.yml` runs each of the three Ginkgo suites three times in separate `go test -race` invocations, so an order- or timing-dependent spec has three chances to fail per run. Verified 2026-12-24. |
+| Registry Fuzz Seeds  | 🟢 `FULLY_FUNCTIONAL` | The `FuzzParseUevent` seeds are built from the device registry (a video and a hidraw seed per PIXY-family product ID), pinned by `TestUeventRegistrySeedsRoundTrip` and `TestUeventRegistrySeedsCoverEveryRegisteredModel`. Verified 2026-12-24. |                                                              |
 
 ## Summary
 
-- **Total features:** 106
-- 🟢 Fully functional: 102
+- **Total features:** 113
+- 🟢 Fully functional: 109
 - 🟡 Partially functional: 3 (Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
