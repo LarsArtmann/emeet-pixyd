@@ -5,9 +5,11 @@ package main
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -39,6 +41,17 @@ const (
 	updateCheckInterval     = 24 * time.Hour
 	updateFetchTimeout      = 10 * time.Second
 	updateMaxBodyBytes      = 1 << 20
+
+	// updateRateLimitDefaultBackoff replaces a missing or unparseable
+	// Retry-After on a 403/429 answer: long enough to clear a GitHub
+	// secondary rate limit, short enough not to skip a whole day.
+	updateRateLimitDefaultBackoff = 6 * time.Hour
+
+	// updateJitterFractionLow and updateJitterFractionHigh bound the random
+	// factor spread over every cadence wait (math/rand/v2 needs no seeding)
+	// so a fleet of installs does not call GitHub in the same second.
+	updateJitterFractionLow  = -0.10
+	updateJitterFractionHigh = 0.20
 )
 
 // UpdateInfo describes a newer upstream release observed by the update
@@ -54,9 +67,10 @@ type UpdateInfo struct {
 // lock (never d.mu — availability changes on a slow network cadence fully
 // independent of camera state, and snapshot() only reads it as a leaf lock).
 type updateState struct {
-	mu        sync.RWMutex
-	update    *UpdateInfo
-	lastCheck time.Time
+	mu         sync.RWMutex
+	update     *UpdateInfo
+	lastCheck  time.Time
+	retryAfter time.Time
 }
 
 // get returns the currently known update, nil when none is known.
@@ -102,6 +116,33 @@ func (u *updateState) adopt(update *UpdateInfo, lastCheck time.Time) {
 	u.lastCheck = lastCheck
 }
 
+// deferFetch keeps the LATER of the pending and the given not-before: a
+// second rate-limit answer with a shorter wait never shortens a longer
+// pending one.
+func (u *updateState) deferFetch(notBefore time.Time) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	if notBefore.After(u.retryAfter) {
+		u.retryAfter = notBefore
+	}
+}
+
+// retryNotBefore returns the earliest time a fetch is allowed again, zero
+// when no rate-limit wait is pending.
+func (u *updateState) retryNotBefore() time.Time {
+	u.mu.RLock()
+	defer u.mu.RUnlock()
+
+	return u.retryAfter
+}
+
+// retryDelayFrom reports how much longer the checker must wait before its
+// next fetch, zero once the not-before passed or none was recorded.
+func (u *updateState) retryDelayFrom(now time.Time) time.Duration {
+	return max(u.retryNotBefore().Sub(now), 0)
+}
+
 func (u *updateState) metricsSnapshot() (bool, float64) {
 	u.mu.RLock()
 	defer u.mu.RUnlock()
@@ -131,6 +172,59 @@ type githubCompare struct {
 //nolint:gochecknoglobals // shared HTTP client, safe for concurrent use
 var updateHTTPClient = &http.Client{Timeout: updateFetchTimeout}
 
+// updateRateLimitedError is the transient status error of a 403/429 answer
+// plus the not-before time that answer imposed: parsed from the Retry-After
+// header (delta-seconds or HTTP-date) or the default backoff. The wrapper
+// keeps family and code of the wrapped status error intact.
+type updateRateLimitedError struct {
+	err       error
+	notBefore time.Time
+}
+
+func (e updateRateLimitedError) Error() string {
+	return e.err.Error()
+}
+
+func (e updateRateLimitedError) Unwrap() error {
+	return e.err
+}
+
+// newUpdateRateLimitedError builds the rate-limit error for an answer: the
+// Retry-After value in either allowed form when present, the default
+// backoff otherwise.
+func newUpdateRateLimitedError(retryAfter string, cause error, now time.Time) updateRateLimitedError {
+	notBefore, ok := parseRetryAfter(retryAfter, now)
+	if !ok {
+		notBefore = now.Add(updateRateLimitDefaultBackoff)
+	}
+
+	return updateRateLimitedError{err: cause, notBefore: notBefore}
+}
+
+// parseRetryAfter reads a Retry-After value in one of its two allowed
+// forms: delta-seconds or an HTTP-date. ok is false when the value is
+// absent or unparseable; a past date parses and simply imposes no wait.
+func parseRetryAfter(value string, now time.Time) (time.Time, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return time.Time{}, false
+	}
+
+	if seconds, err := strconv.Atoi(value); err == nil {
+		if seconds < 0 {
+			return time.Time{}, false
+		}
+
+		return now.Add(time.Duration(seconds) * time.Second), true
+	}
+
+	if when, err := http.ParseTime(value); err == nil {
+		return when, true
+	}
+
+	return time.Time{}, false
+}
+
 // fetchJSON GETs a GitHub API endpoint and decodes its JSON body into
 // target. Non-2xx answers (rate limits, missing releases) are Transient —
 // the checker just retries on its next cadence tick.
@@ -153,8 +247,14 @@ func fetchJSON(ctx context.Context, url string, target any) error {
 	}()
 
 	if resp.StatusCode != http.StatusOK {
-		return errorfamily.NewTransient("update.http_status",
+		err := errorfamily.NewTransient("update.http_status",
 			fmt.Sprintf("GET %s answered %s", url, resp.Status))
+
+		if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+			return newUpdateRateLimitedError(resp.Header.Get("Retry-After"), err, time.Now())
+		}
+
+		return err
 	}
 
 	body, readErr := io.ReadAll(io.LimitReader(resp.Body, updateMaxBodyBytes))
@@ -328,6 +428,37 @@ func (d *Daemon) recordCompletedUpdateCheck(ctx context.Context) {
 	d.persistUpdateCheck(now)
 }
 
+// noteRetryAfter records the not-before a rate-limit failure carried so the
+// checker loop waits until then instead of firing on its daily tick.
+func (d *Daemon) noteRetryAfter(err error) {
+	var limited updateRateLimitedError
+	if !errors.As(err, &limited) {
+		return
+	}
+
+	d.updates.deferFetch(limited.notBefore)
+	slog.Debug("update feed imposed a retry wait", "not_before", limited.notBefore)
+}
+
+// jitterUpdateWait spreads a cadence wait by a random factor inside the
+// configured fraction bounds; math/rand/v2 seeds itself.
+func jitterUpdateWait(wait time.Duration) time.Duration {
+	factor := updateJitterFractionLow + rand.Float64()*(updateJitterFractionHigh-updateJitterFractionLow)
+
+	return wait + time.Duration(float64(wait)*factor)
+}
+
+// updateLoopWait chooses the checker's next wait: the server-imposed
+// not-before while one is pending (never sooner than the server allows),
+// otherwise the jittered cadence wait.
+func (d *Daemon) updateLoopWait(base time.Duration, now time.Time) time.Duration {
+	if retry := d.updates.retryDelayFrom(now); retry > 0 {
+		return retry
+	}
+
+	return jitterUpdateWait(base)
+}
+
 // checkForUpdate runs one upstream release check against the injected feed
 // functions and records the verdict. current is the running buildVersion. A
 // version that cannot be compared ("dev") returns before any network use;
@@ -347,6 +478,7 @@ func (d *Daemon) checkForUpdate(ctx context.Context, current string) {
 	if err != nil {
 		slog.Debug("update check failed", "error", err, "current", current)
 
+		d.noteRetryAfter(err)
 		d.recordCompletedUpdateCheck(ctx)
 
 		return
@@ -354,6 +486,7 @@ func (d *Daemon) checkForUpdate(ctx context.Context, current string) {
 
 	newer, err := d.newerThanCurrent(ctx, current, release)
 	if err != nil {
+		d.noteRetryAfter(err)
 		d.recordCompletedUpdateCheck(ctx)
 
 		return // already debug-logged; keep the last known observation
@@ -403,8 +536,12 @@ func (d *Daemon) newerThanCurrent(ctx context.Context, current string, release g
 // once per updateCheckInterval — or later, when a recent persisted verdict
 // (update-check.json in the state dir) pushes the first fetch back until the
 // daily interval has elapsed since that check, so a crash-looping daemon no
-// longer re-hits GitHub on every restart. Disabled by
-// EMEET_PIXYD_UPDATE_CHECK=off.
+// longer re-hits GitHub on every restart. Every cadence wait is jittered so
+// a fleet of installs does not call GitHub in the same second, and while a
+// Retry-After wait from a 403/429 answer is pending (the default backoff
+// when the header is missing) the next fetch waits until that not-before
+// instead of firing on the tick; the daemon keeps the last known verdict
+// and records nothing meanwhile. Disabled by EMEET_PIXYD_UPDATE_CHECK=off.
 func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	if !d.config.UpdateCheck {
 		slog.Debug("update check disabled (EMEET_PIXYD_UPDATE_CHECK)")
@@ -415,7 +552,7 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(d.updateCheckFirstFetchDelay(ctx)):
+	case <-time.After(d.updateLoopWait(d.updateCheckFirstFetchDelay(ctx), time.Now())):
 	}
 
 	for {
@@ -424,7 +561,7 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(updateCheckInterval):
+		case <-time.After(d.updateLoopWait(updateCheckInterval, time.Now())):
 		}
 	}
 }
