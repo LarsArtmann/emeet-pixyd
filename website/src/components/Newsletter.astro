@@ -22,16 +22,19 @@ const NEWSLETTER_FORM_ACTION = "https://buttondown.email/api/emails/embed-subscr
         method="POST"
         target="popupwindow"
         id="newsletter-form"
-        class="flex items-center gap-3 w-full md:w-auto"
+        class="flex items-end gap-3 w-full md:w-auto"
       >
-        <input
-          type="email"
-          name="email"
-          required
-          placeholder="you@example.com"
-          aria-label="Email address"
-          class="flex-1 md:w-64 px-4 py-2.5 bg-bg-elevated border border-border rounded-xl text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none transition-colors duration-150"
-        />
+        <div class="flex-1 md:w-64">
+          <label for="newsletter-email" class="block text-xs text-text-secondary mb-1.5">Email address</label>
+          <input
+            type="email"
+            id="newsletter-email"
+            name="email"
+            required
+            placeholder="you@example.com"
+            class="w-full px-4 py-2.5 bg-bg-elevated border border-border rounded-xl text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none transition-colors duration-150"
+          />
+        </div>
         <button
           type="submit"
           class="px-5 py-2.5 bg-accent text-bg-primary font-semibold rounded-xl text-sm hover:bg-accent-hover transition-all duration-200 border-none cursor-pointer whitespace-nowrap shadow-[var(--shadow-card)] shadow-accent/20 hover:shadow-accent/30 hover:-translate-y-0.5"

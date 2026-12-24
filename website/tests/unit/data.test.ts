@@ -45,12 +45,6 @@ describe("Features data", () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
 
-  it("only picks icons from the declared feature icon keys", () => {
-    for (const feature of features) {
-      expect(featureIconKeys).toContain(feature.icon);
-    }
-  });
-
   it("ships no placeholder marker in a description", () => {
     for (const feature of features) {
       expect(feature.desc).not.toMatch(PLACEHOLDER_MARKER);

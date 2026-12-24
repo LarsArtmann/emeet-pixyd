@@ -21,7 +21,8 @@ const source = readFileSync(
 // Mirrors the markup of src/components/Newsletter.astro.
 const NEWSLETTER_FORM_HTML = [
   '<form id="newsletter-form" action="https://buttondown.email/api/emails/embed-subscribe/larsartmann" method="POST" target="popupwindow">',
-  '  <input type="email" name="email" required placeholder="you@example.com" aria-label="Email address" />',
+  '  <label for="newsletter-email">Email address</label>',
+  '  <input type="email" id="newsletter-email" name="email" required placeholder="you@example.com" />',
   '  <button type="submit">Subscribe</button>',
   "</form>",
 ].join("\n");
