@@ -64,7 +64,12 @@ func (d *Daemon) readUpdateCheckState() (persistedUpdateCheck, error) {
 	if record.SchemaVersion != updateCheckStateVersion {
 		return persistedUpdateCheck{}, errorfamily.NewRejection(
 			"update.persist_schema",
-			fmt.Sprintf("update-check state %s carries schema version %d, want %d", d.updateCheckStatePath(), record.SchemaVersion, updateCheckStateVersion),
+			fmt.Sprintf(
+				"update-check state %s carries schema version %d, want %d",
+				d.updateCheckStatePath(),
+				record.SchemaVersion,
+				updateCheckStateVersion,
+			),
 		)
 	}
 
@@ -125,15 +130,15 @@ func (d *Daemon) persistUpdateCheck(at time.Time) {
 	}
 }
 
-func (d *Daemon) updateCheckFirstFetchDelay() time.Duration {
+func (d *Daemon) updateCheckFirstFetchDelay(ctx context.Context) time.Duration {
 	if !comparableBuildVersion(buildVersion) {
 		return updateCheckInitialDelay
 	}
 
-	return d.adoptPersistedUpdateCheck(time.Now())
+	return d.adoptPersistedUpdateCheck(ctx, time.Now())
 }
 
-func (d *Daemon) adoptPersistedUpdateCheck(now time.Time) time.Duration {
+func (d *Daemon) adoptPersistedUpdateCheck(ctx context.Context, now time.Time) time.Duration {
 	record, err := d.readUpdateCheckState()
 	if err != nil {
 		if !errors.Is(err, errUpdateCheckStateAbsent) {
@@ -146,16 +151,13 @@ func (d *Daemon) adoptPersistedUpdateCheck(now time.Time) time.Duration {
 	d.updates.adopt(record.Update, record.LastCheck)
 
 	available, lastCheck := d.updates.metricsSnapshot()
-	recordUpdateMetrics(context.Background(), available, lastCheck)
+	recordUpdateMetrics(ctx, available, lastCheck)
 
 	return updateCheckStartupDelay(record.LastCheck, now)
 }
 
 func updateCheckStartupDelay(lastCheck, now time.Time) time.Duration {
-	age := now.Sub(lastCheck)
-	if age < 0 {
-		age = 0
-	}
+	age := max(now.Sub(lastCheck), 0)
 
 	if age >= updateCheckInterval {
 		return updateCheckInitialDelay
