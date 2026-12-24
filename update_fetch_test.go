@@ -33,9 +33,10 @@ func overrideUpdateHTTPClient(t *testing.T, server *httptest.Server) {
 	transport := &retargetTransport{base: server.Client().Transport, target: serverURL}
 	previous := updateHTTPClient
 	updateHTTPClient = &http.Client{Transport: transport, Timeout: updateFetchTimeout}
-	t.Cleanup(func() { updateHTTPClient = previous })
 
+	t.Cleanup(func() { updateHTTPClient = previous })
 }
+
 
 type retargetTransport struct {
 	base   http.RoundTripper
