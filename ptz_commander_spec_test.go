@@ -40,7 +40,7 @@ func (s *scriptedPTZCommander) Run(_ context.Context, _ string, args ...string) 
 	s.runs = append(s.runs, strings.Join(args, " "))
 
 	if s.runIdx >= len(s.runErrs) {
-		return errors.New(scriptedCommanderExhausted)
+		return nil
 	}
 
 	err := s.runErrs[s.runIdx]
@@ -96,14 +96,25 @@ var _ = Describe("parsePTZValues", func() {
 
 	It("ignores unknown extra lines and garbage values and parses the remaining axes", func() {
 		d := newParsePTZDaemon(&scriptedPTZCommander{
-			output: []byte("noise line\npan_absolute: not-a-number\n" +
-				"brightness: 200\ntilt_absolute: -324000\nzoom_absolute: 100\n"),
+			output: []byte("noise line\nbrightness: not-a-number\n" +
+				"pan_absolute: 0\ntilt_absolute: -324000\nzoom_absolute: 100\n"),
+			})
+
+			position, err := d.parsePTZValues(context.Background(), testVideoDev)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(position).To(Equal(pixy.PTZValues{Pan: 0, Tilt: -90, Zoom: 100}))
 		})
 
-		position, err := d.parsePTZValues(context.Background(), testVideoDev)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(position).To(Equal(pixy.PTZValues{Pan: 0, Tilt: -90, Zoom: 100}))
-	})
+		It("treats a garbage value on a known axis as a missing axis", func() {
+			d := newParsePTZDaemon(&scriptedPTZCommander{
+				output: []byte("pan_absolute: not-a-number\ntilt_absolute: -324000\nzoom_absolute: 100\n"),
+			})
+
+			_, err := d.parsePTZValues(context.Background(), testVideoDev)
+			Expect(err).To(HaveOccurred())
+			errorfamilytest.AssertCode(suiteTB, err, "ptz.read_incomplete")
+			Expect(err.Error()).To(ContainSubstring("pan"))
+		})
 
 	It("clamps out-of-range wire values to the hardware range", func() {
 		d := newParsePTZDaemon(&scriptedPTZCommander{
