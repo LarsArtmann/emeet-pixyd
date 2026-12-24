@@ -78,6 +78,10 @@ func FuzzParseUevent(f *testing.F) {
 		"\x00\x00\x00",
 	}, pixyRegistryUeventSeeds(f)...)
 
+	// Tracked scenario frames: the four production events in both wire
+	// shapes, in code because testdata/fuzz is gitignored (TODO #273).
+	seeds = append(seeds, ueventScenarioSeeds()...)
+
 	for _, seed := range seeds {
 		f.Add(seed, "PRODUCT=", "/", 0, 1)
 		f.Add(seed, "HID_ID=", ":", 1, 2)
