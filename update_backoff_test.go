@@ -271,10 +271,11 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 	overrideBuildVersion(t, "v0.5.0")
 	daemon.config.UpdateCheck = true
 
-	// A ~100 ms old check leaves a first wait inside the probe window; the
-	// pending not-before must push the fetch beyond it.
-	daemon.persistUpdateCheck(time.Now().Add(-(updateCheckInterval - firstFetchResidue)))
+	// The verdict is set BEFORE persisting so the adoption at loop start
+	// re-adopts it instead of the zero record, and the pending not-before
+	// must then push the ~100 ms first wait beyond the probe window.
 	daemon.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "known"})
+	daemon.persistUpdateCheck(time.Now().Add(-(updateCheckInterval - firstFetchResidue)))
 	daemon.updates.deferFetch(time.Now().Add(retryWaitProbeHorizon))
 
 	ctx, cancel := context.WithTimeout(context.Background(), probeWindowDelay)
@@ -295,6 +296,7 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
 	overrideBuildVersion(t, "v0.5.0")
+	fixture.config.UpdateCheck = true
 
 	var fetchedAt atomic.Int64
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {

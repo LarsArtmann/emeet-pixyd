@@ -33,9 +33,13 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 	newestSemver, found := packagingChangelogNewestSemver(changelog)
 
 	if !found {
-		t.Fatalf("packaging changelog %s has no semver entry: the smoke step %q in %s would have no release revision to grep for", packageLogPath, smokeDebianStepName, releaseWorkflowPath)
+		t.Fatalf(
+			"packaging changelog %s has no semver entry: the smoke step %q in %s would have no release revision to grep for",
+			packageLogPath,
+			smokeDebianStepName,
+			releaseWorkflowPath,
+		)
 	}
-
 
 	// Apply the workflow's normalisation to a tag shaped like the newest
 	// changelog entry: strip the v prefix, then ${version%%-*} keeps only the
