@@ -7,3 +7,11 @@ interface ImportMetaEnv {
   readonly BUILD_DATE: string | null;
   readonly BUILD_SHA: string | null;
 }
+
+// Astro 7 ships no module declaration for .astro files, so tsc cannot type a
+// static component import on its own. The default export is the factory type
+// that the container API's renderToString accepts.
+declare module "*.astro" {
+  const component: import("astro/runtime/server/index.js").AstroComponentFactory;
+  export default component;
+}
