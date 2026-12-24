@@ -541,7 +541,7 @@ func TestPackaging_PostInstallScriptShipsInEveryFormat(t *testing.T) {
 	block, _, _ = strings.Cut(block, "\n"+nfpmBlockClose)
 
 	if !strings.Contains(block, "postinstall: "+packagedPostInstallScriptPath) {
-		t.Errorf("%s does not run %s as the nfpm postinstall script (the deb postinst, the rpm %%post, the Arch post_install)",
+		t.Errorf("%s does not run %s as the nfpm postinstall script (deb postinst, rpm %%post, Arch post_install)",
 			goreleaserConfig, packagedPostInstallScriptPath)
 	}
 
