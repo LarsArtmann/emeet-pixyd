@@ -161,16 +161,8 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 	}
 
 	// Position belief (TODO #333): the same reported position the /api PTZ
-	// operations build on. known=false (the daemon never commanded or read
-	// back a position) leaves pan and tilt out entirely.
-	position, known := d.reportedPTZ(ctx, s.Device)
-
-	var pan, tilt *int
-
-	if known {
-		panValue, tiltValue := position.Pan, position.Tilt
-		pan, tilt = &panValue, &tiltValue
-	}
+	// operations build on, omitted while the daemon has none.
+	pan, tilt := d.waybarPosition(ctx, s.Device)
 
 	out := waybarJSON{
 		Text:    info.icon + " " + info.text,
@@ -196,4 +188,16 @@ func (d *Daemon) waybarOutput(ctx context.Context) string {
 	}
 
 	return string(data)
+}
+
+// waybarPosition returns the pan and tilt the daemon can vouch for, in
+// degrees. Both are nil while it has no position belief: a guessed 0 is never
+// printed, unknown means omitted.
+func (d *Daemon) waybarPosition(ctx context.Context, videoDev string) (pan, tilt *int) {
+	position, known := d.reportedPTZ(ctx, videoDev)
+	if !known {
+		return nil, nil
+	}
+
+	return &position.Pan, &position.Tilt
 }
