@@ -22,6 +22,7 @@ const (
 	ffmpegBin             = "ffmpeg"
 	ffmpegShutdownTimeout = 2 * time.Second
 	ffmpegKillGrace       = 5 * time.Second
+	streamCooldownWindow  = 1 * time.Second
 	streamBufSize         = 64 * 1024
 
 	// snapshotFrameMaxAge bounds how old a cached frame may be when serving
@@ -47,6 +48,7 @@ var (
 	errStreamStart        error = errorfamily.NewInfrastructure("stream.start_error", "stream start error")
 	errStreamPrivacy      error = errorfamily.NewInfrastructure("stream.privacy", "camera in privacy mode")
 	errStreamSilent       error = errorfamily.NewTransient("stream.no_first_frame", "ffmpeg produced no frame in time")
+	errStreamCooldown     error = errorfamily.NewTransient("stream.retry_cooldown", "stream request inside the 1s retry cooldown; wait 1s (Retry-After) before reconnecting")
 )
 
 // writeStreamError answers a refused media request with the HTTP API's
@@ -137,6 +139,24 @@ func cleanupFFmpegTimeouts(cmd *exec.Cmd, shutdownTimeout, killGrace time.Durati
 			slog.Warn("ffmpeg did not exit after kill; abandoning its reaper", "pid", cmd.Process.Pid)
 		}
 	}
+}
+
+// allowStreamSpawn is the server half of the stream retry cooldown: it
+// admits at most one ffmpeg spawn per streamCooldownWindow, so a reload or
+// several open panels cannot multiply the client backoff into a spawn burst
+// of encoders that each die after the first-frame timeout. It reports
+// whether a spawn may start and stamps it as the new anchor.
+func (d *Daemon) allowStreamSpawn() bool {
+	d.streamSpawnMu.Lock()
+	defer d.streamSpawnMu.Unlock()
+
+	if time.Since(d.lastStreamSpawn) < streamCooldownWindow {
+		return false
+	}
+
+	d.lastStreamSpawn = time.Now()
+
+	return true
 }
 
 func (s *webServer) handleStream(
@@ -254,6 +274,12 @@ func (s *webServer) setupStream(
 	flusher, flushOk := responseWriter.(http.Flusher)
 	if !flushOk {
 		writeStreamError(responseWriter, errStreamNotSupported)
+
+		return streamResult{}
+	}
+
+	if !s.daemon.allowStreamSpawn() {
+		writeStreamError(responseWriter, errStreamCooldown)
 
 		return streamResult{}
 	}

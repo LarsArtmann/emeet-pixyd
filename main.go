@@ -102,6 +102,15 @@ type Daemon struct {
 
 	streamSema chan struct{}
 
+	// streamSpawnMu guards lastStreamSpawn, the gate that bounds a burst of
+	// stream requests (reload, several open panels) to one ffmpeg spawn per
+	// streamCooldownWindow; see allowStreamSpawn in stream.go.
+	streamSpawnMu sync.Mutex
+
+	// lastStreamSpawn is when the last ffmpeg spawn was allowed. The zero
+	// value lets the first request pass without waiting.
+	lastStreamSpawn time.Time
+
 	// broadcaster distributes state-change events to all connected SSE
 	// clients via a thread-safe fan-out hub.
 	broadcaster *Broadcaster
