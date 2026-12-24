@@ -189,6 +189,16 @@ func (s *webServer) handleStatusPanel(responseWriter http.ResponseWriter, reques
 	templ.Handler(statusPanel(status)).ServeHTTP(responseWriter, request) //nolint:contextcheck
 }
 
+func drainBroadcasts(ch <-chan struct{}) {
+	for {
+		select {
+		case <-ch:
+		default:
+			return
+		}
+	}
+}
+
 // handleEvents is the persistent SSE connection. DataStar establishes this via
 // data-init="@get('/ui/events', {openWhenHidden: true})". It sends the current
 // panel, header badge, and preview stage on connect, then patches on every
@@ -203,16 +213,13 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 	// is level-triggered, not replayed, so a change landing between that read
 	// and the subscription would never reach this client. Notifications that
 	// arrived up to here are drained because the patch below carries that
-	// state; every later one stays queued and gets its own patch. The drain
-	// must run BEFORE the state read: done after the patch it swallowed a
-	// change that the patch does not carry yet.
+	// state; a burst of pending notifications coalesces into that one patch.
+	// The drain must run BEFORE the state read: done after the patch it
+	// swallowed a change that the patch does not carry yet.
 	ch := s.daemon.broadcaster.Subscribe()
 	defer s.daemon.broadcaster.Unsubscribe(ch)
 
-	select {
-	case <-ch:
-	default:
-	}
+	drainBroadcasts(ch)
 
 	status := s.getWebStatusWithPTZ(request.Context())
 	if err := sse.PatchElementTempl(statusPanel(status)); err != nil { //nolint:contextcheck
@@ -236,6 +243,8 @@ func (s *webServer) handleEvents(responseWriter http.ResponseWriter, request *ht
 			if !ok {
 				return
 			}
+
+			drainBroadcasts(ch)
 
 			refreshed := s.getWebStatusWithPTZ(request.Context())
 			if err := sse.PatchElementTempl(statusPanel(refreshed)); err != nil { //nolint:contextcheck
