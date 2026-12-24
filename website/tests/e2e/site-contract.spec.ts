@@ -226,13 +226,7 @@ function probePage() {
   };
 }
 
-// Real site defect, kept as a pinned contract: /changelog/ links two
-// repo-relative paths, website/src/content/docs/guides/monitoring.mdx and
-// website/src/content/docs/guides/quickshell.mdx (CHANGELOG.md bullet text
-// uses them as Markdown link targets, around lines 162 and 163), and the
-// built site answers 404 for both. The assertions stay; drop this fixme once
-// CHANGELOG.md links those guides with their site URLs.
-test.fixme("every internal link resolves with 200, including footer, header nav and docs sidebar links", async () => {
+test("every internal link resolves with 200, including footer, header nav and docs sidebar links", async () => {
   expect(crawl.footerLinks, `${localOrigin} crawl collected ${crawl.footerLinks} footer links, expected at least one`).toBeGreaterThan(0);
   expect(crawl.headerLinks, `${localOrigin} crawl collected ${crawl.headerLinks} header nav links, expected at least one`).toBeGreaterThan(0);
   expect(crawl.docsSidebarLinks, `${localOrigin} crawl collected ${crawl.docsSidebarLinks} docs sidebar links, expected at least one`).toBeGreaterThan(0);
