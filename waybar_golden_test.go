@@ -364,3 +364,46 @@ func TestWaybarPanTiltAbsentWhenUnknown(t *testing.T) {
 		}
 	}
 }
+
+// TestWaybarUpdateField pins the TODO #354 additive update object: present
+// with exactly the version and url keys while the update checker knows a
+// newer release, omitted entirely otherwise (same rule as the tooltip line).
+func TestWaybarUpdateField(t *testing.T) {
+	t.Parallel()
+
+	withUpdate := testDaemonWithState(t, pixy.DesiredTracking, false)
+	withoutPosition(withUpdate)
+	withUpdate.updates.set(&UpdateInfo{
+		Version: "v0.9.0",
+		URL:     "https://github.com/LarsArtmann/emeet-pixyd/releases/tag/v0.9.0",
+	})
+
+	updateOut := decodeWaybar(t, withUpdate)
+
+	updateObj, ok := updateOut["update"].(map[string]any)
+	if !ok {
+		t.Fatalf("update field = %v, want an object", updateOut["update"])
+	}
+
+	if version, ok := updateObj["version"].(string); !ok || version != "v0.9.0" {
+		t.Errorf("update.version = %v, want %q", updateObj["version"], "v0.9.0")
+	}
+
+	wantURL := "https://github.com/LarsArtmann/emeet-pixyd/releases/tag/v0.9.0"
+	if url, ok := updateObj["url"].(string); !ok || url != wantURL {
+		t.Errorf("update.url = %v, want %q", updateObj["url"], wantURL)
+	}
+
+	if len(updateObj) != 2 {
+		t.Errorf("update object carries %d keys (%v), want exactly version and url", len(updateObj), updateObj)
+	}
+
+	withoutUpdate := testDaemonWithState(t, pixy.DesiredTracking, false)
+	withoutPosition(withoutUpdate)
+
+	noUpdateOut := decodeWaybar(t, withoutUpdate)
+
+	if _, present := noUpdateOut["update"]; present {
+		t.Errorf("update field present without a known release, want omitted: %v", noUpdateOut["update"])
+	}
+}

@@ -48,8 +48,15 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 		return
 	}
 
-	t.Fatalf("smoke step %q in %s greps for pattern %q, which does not match the newest changelog entry %q in %s rendered as %q: the release smoke check would fail against its own changelog",
-		smokeDebianStepName, releaseWorkflowPath, goRe.String(), newestSemver, packageLogPath, entryLine)
+	t.Fatalf(
+		"smoke step %q in %s greps for pattern %q, which does not match the newest changelog entry %q in %s rendered as %q: the release smoke check would fail against its own changelog",
+		smokeDebianStepName,
+		releaseWorkflowPath,
+		goRe.String(),
+		newestSemver,
+		packageLogPath,
+		entryLine,
+	)
 }
 
 // releaseWorkflowSmokeGrepTemplate extracts the changelog grep pattern from the
@@ -68,14 +75,22 @@ func releaseWorkflowSmokeGrepTemplate(t *testing.T, workflow string) string {
 	versionRe := regexp.MustCompile(smokeVersionLinePattern)
 
 	if versionRe.FindStringIndex(step) == nil {
-		t.Fatalf("smoke step %q in %s no longer derives the version from the tag via ${GITHUB_REF_NAME#v}", smokeDebianStepName, releaseWorkflowPath)
+		t.Fatalf(
+			"smoke step %q in %s no longer derives the version from the tag via ${GITHUB_REF_NAME#v}",
+			smokeDebianStepName,
+			releaseWorkflowPath,
+		)
 	}
 
 	grepRe := regexp.MustCompile(smokeGrepLinePattern)
 	grepMatch := grepRe.FindStringSubmatch(step)
 
 	if grepMatch == nil {
-		t.Fatalf("smoke step %q in %s no longer greps the Debian changelog with a pattern built from the tag (expected grep -q \"^emeet-pixyd (${version%%-*}-[0-9][0-9]*)\")", smokeDebianStepName, releaseWorkflowPath)
+		t.Fatalf(
+			"smoke step %q in %s no longer greps the Debian changelog with a pattern built from the tag (expected grep -q \"^emeet-pixyd (${version%%-*}-[0-9][0-9]*)\")",
+			smokeDebianStepName,
+			releaseWorkflowPath,
+		)
 	}
 
 	return grepMatch[1]
@@ -95,7 +110,12 @@ func releaseWorkflowGrepRegex(t *testing.T, grepTemplate string, upstream string
 	goRe, buildErr := regexp.Compile(goPattern)
 
 	if buildErr != nil {
-		t.Fatalf("extracted smoke pattern %q from %s is not a valid regex: %v", grepTemplate, releaseWorkflowPath, buildErr)
+		t.Fatalf(
+			"extracted smoke pattern %q from %s is not a valid regex: %v",
+			grepTemplate,
+			releaseWorkflowPath,
+			buildErr,
+		)
 	}
 
 	return goRe
@@ -121,7 +141,6 @@ func readRepoFile(t *testing.T, path string) string {
 	t.Helper()
 
 	data, err := os.ReadFile(path)
-
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}

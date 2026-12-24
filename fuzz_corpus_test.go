@@ -151,6 +151,108 @@ func ueventDataCarriesLine(data, line string) bool {
 	return false
 }
 
+// assertUeventCorpusAction checks that parseUevent reports the action the
+// fixture carries, either as an ACTION= pair or as the netlink header.
+func assertUeventCorpusAction(tb testing.TB, fixture, data string, parsed uevent) {
+	tb.Helper()
+
+	wantAction := ""
+
+	if strings.Contains(data, "ACTION=add") || strings.HasPrefix(data, "add@") {
+		wantAction = ueventAdd
+	}
+
+	if strings.Contains(data, "ACTION=remove") || strings.HasPrefix(data, "remove@") {
+		wantAction = ueventRemove
+	}
+
+	if wantAction == "" || parsed.Action == wantAction {
+		return
+	}
+
+	tb.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", fixture, parsed.Action, wantAction)
+}
+
+// assertUeventCorpusShape checks that parseUevent reports the subsystem and
+// devpath the fixture carries.
+func assertUeventCorpusShape(tb testing.TB, fixture, data string, parsed uevent) {
+	tb.Helper()
+
+	wantSubsys := ""
+
+	if strings.Contains(data, "SUBSYSTEM=video4linux") {
+		wantSubsys = "video4linux"
+	}
+
+	if strings.Contains(data, "SUBSYSTEM=hidraw") {
+		wantSubsys = "hidraw"
+	}
+
+	if wantSubsys != "" && parsed.Subsys != wantSubsys {
+		tb.Errorf("corpus entry %s: parseUevent().Subsys = %q, want %q", fixture, parsed.Subsys, wantSubsys)
+	}
+
+	if strings.Contains(data, "DEVPATH=") && parsed.DevPath == "" {
+		tb.Errorf("corpus entry %s: parseUevent() left DEVPATH empty", fixture)
+	}
+}
+
+// assertUeventCorpusProductLine checks that a fixture carrying a PIXY product
+// line in the shape the scanners read resolves to exactly the model its
+// product ID is registered under.
+func assertUeventCorpusProductLine(
+	tb testing.TB,
+	fixture string,
+	entry ueventCorpusEntry,
+	prefix, line string,
+	model pixy.Model,
+	isPixy bool,
+	profile pixy.DeviceProfile,
+) {
+	tb.Helper()
+
+	if !ueventDataCarriesLine(entry.data, line) || entry.prefix != prefix {
+		return
+	}
+
+	if !isPixy || model != profile.Model {
+		tb.Errorf("corpus entry %s: carries %q but pixyModelFromUevent = (%q, %t), want (%q, true)",
+			fixture, line, model, isPixy, profile.Model)
+	}
+}
+
+// assertUeventCorpusModel checks the pixyModelFromUevent result of one corpus
+// entry against the PIXY registry.
+func assertUeventCorpusModel(
+	tb testing.TB,
+	fixture string,
+	entry ueventCorpusEntry,
+	model pixy.Model,
+	isPixy bool,
+) {
+	tb.Helper()
+
+	if !isPixy && model != "" {
+		tb.Errorf("corpus entry %s: model %q reported with isPixy=false", fixture, model)
+	}
+
+	if isPixy && !knownPixyRegistryModel(model) {
+		tb.Errorf("corpus entry %s: isPixy=true with unregistered model %q", fixture, model)
+	}
+
+	for _, productID := range pixy.ProductIDs(pixy.FamilyPIXY) {
+		profile, known := pixy.ResolveProductID(productID, nil)
+		if !known || profile.Family != pixy.FamilyPIXY {
+			tb.Fatalf("PID 0x%04x from pixy.ProductIDs(pixy.FamilyPIXY) resolves no PIXY-family profile", productID)
+		}
+
+		assertUeventCorpusProductLine(tb, fixture, entry, "PRODUCT=",
+			fmt.Sprintf("PRODUCT=328f/%04x/100", uint16(productID)), model, isPixy, profile)
+		assertUeventCorpusProductLine(tb, fixture, entry, "HID_ID=",
+			fmt.Sprintf("HID_ID=0003:0000328F:%08X", uint16(productID)), model, isPixy, profile)
+	}
+}
+
 // TestFuzzParseUeventCorpusParses feeds every corpus file of FuzzParseUevent
 // through the entry points the fuzz target uses (parseUevent, then
 // pixyModelFromUevent in the shape the file carries). PIXY-shaped fixtures
@@ -167,61 +269,14 @@ func TestFuzzParseUeventCorpusParses(t *testing.T) {
 
 			parsed := parseUevent(entry.data)
 
-			if strings.Contains(entry.data, "ACTION=add") || strings.HasPrefix(entry.data, "add@") {
-				if parsed.Action != ueventAdd {
-					t.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", fixture, parsed.Action, ueventAdd)
-				}
-			}
-
-			if strings.Contains(entry.data, "ACTION=remove") || strings.HasPrefix(entry.data, "remove@") {
-				if parsed.Action != ueventRemove {
-					t.Errorf("corpus entry %s: parseUevent().Action = %q, want %q", fixture, parsed.Action, ueventRemove)
-				}
-			}
-
-			if strings.Contains(entry.data, "SUBSYSTEM=video4linux") && parsed.Subsys != "video4linux" {
-				t.Errorf("corpus entry %s: parseUevent().Subsys = %q, want video4linux", fixture, parsed.Subsys)
-			}
-
-			if strings.Contains(entry.data, "SUBSYSTEM=hidraw") && parsed.Subsys != "hidraw" {
-				t.Errorf("corpus entry %s: parseUevent().Subsys = %q, want hidraw", fixture, parsed.Subsys)
-			}
-
-			if strings.Contains(entry.data, "DEVPATH=") && parsed.DevPath == "" {
-				t.Errorf("corpus entry %s: parseUevent() left DEVPATH empty", fixture)
-			}
+			assertUeventCorpusAction(t, fixture, entry.data, parsed)
+			assertUeventCorpusShape(t, fixture, entry.data, parsed)
 
 			model, isPixy := pixyModelFromUevent(
 				[]byte(entry.data), entry.prefix, entry.sep, entry.vendorIdx, entry.productIdx, nil,
 			)
-			if !isPixy && model != "" {
-				t.Errorf("corpus entry %s: model %q reported with isPixy=false", fixture, model)
-			}
 
-			if isPixy && !knownPixyRegistryModel(model) {
-				t.Errorf("corpus entry %s: isPixy=true with unregistered model %q", fixture, model)
-			}
-
-			for _, productID := range pixy.ProductIDs(pixy.FamilyPIXY) {
-				profile, known := pixy.ResolveProductID(productID, nil)
-				if !known || profile.Family != pixy.FamilyPIXY {
-					t.Fatalf("PID 0x%04x from pixy.ProductIDs(pixy.FamilyPIXY) resolves no PIXY-family profile", productID)
-				}
-
-				productLine := fmt.Sprintf("PRODUCT=328f/%04x/100", uint16(productID))
-				if entry.prefix == "PRODUCT=" && ueventDataCarriesLine(entry.data, productLine) &&
-					(!isPixy || model != profile.Model) {
-					t.Errorf("corpus entry %s: carries %q but pixyModelFromUevent = (%q, %t), want (%q, true)",
-						fixture, productLine, model, isPixy, profile.Model)
-				}
-
-				hidLine := fmt.Sprintf("HID_ID=0003:0000328F:%08X", uint16(productID))
-				if entry.prefix == "HID_ID=" && ueventDataCarriesLine(entry.data, hidLine) &&
-					(!isPixy || model != profile.Model) {
-					t.Errorf("corpus entry %s: carries %q but pixyModelFromUevent = (%q, %t), want (%q, true)",
-						fixture, hidLine, model, isPixy, profile.Model)
-				}
-			}
+			assertUeventCorpusModel(t, fixture, entry, model, isPixy)
 		})
 	}
 }
