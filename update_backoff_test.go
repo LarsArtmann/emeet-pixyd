@@ -311,6 +311,7 @@ func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
 		fixture.releaseCalls++
+
 		fetchedAt.Store(time.Now().UnixNano())
 
 		return fixture.release, fixture.err

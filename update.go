@@ -443,7 +443,8 @@ func (d *Daemon) noteRetryAfter(err error) {
 // jitterUpdateWait spreads a cadence wait by a random factor inside the
 // configured fraction bounds; math/rand/v2 seeds itself.
 func jitterUpdateWait(wait time.Duration) time.Duration {
-	factor := updateJitterFractionLow + rand.Float64()*(updateJitterFractionHigh-updateJitterFractionLow)
+	spread := updateJitterFractionHigh - updateJitterFractionLow
+	factor := updateJitterFractionLow + rand.Float64()*spread //nolint:gosec // percent-scale jitter, no secrets
 
 	return wait + time.Duration(float64(wait)*factor)
 }
