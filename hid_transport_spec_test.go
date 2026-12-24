@@ -11,15 +11,15 @@ import (
 	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-	"golang.org/x/sys/unix"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"golang.org/x/sys/unix"
 )
 
 const hidrawSpecTimeout = 5 * time.Second
 
 var (
-	hidFifoAudioHead     = pixy.V2Head{cameraConfigPrefix, hidInterfaceAudio, audioConfigMarker, 0x04}
+	hidFifoAudioHead      = pixy.V2Head{cameraConfigPrefix, hidInterfaceAudio, audioConfigMarker, 0x04}
 	hidFifoPushedModeHead = pixy.V2Head{cameraConfigPrefix, hidInterfaceTracking, 0x01, 0x01}
 )
 
