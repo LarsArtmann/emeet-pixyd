@@ -8,9 +8,11 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 	errorfamily "github.com/larsartmann/go-error-family"
 	"github.com/larsartmann/go-error-family/errorfamilytest"
+
+	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -98,23 +100,23 @@ var _ = Describe("parsePTZValues", func() {
 		d := newParsePTZDaemon(&scriptedPTZCommander{
 			output: []byte("noise line\nbrightness: not-a-number\n" +
 				"pan_absolute: 0\ntilt_absolute: -324000\nzoom_absolute: 100\n"),
-			})
-
-			position, err := d.parsePTZValues(context.Background(), testVideoDev)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(position).To(Equal(pixy.PTZValues{Pan: 0, Tilt: -90, Zoom: 100}))
 		})
 
-		It("treats a garbage value on a known axis as a missing axis", func() {
-			d := newParsePTZDaemon(&scriptedPTZCommander{
-				output: []byte("pan_absolute: not-a-number\ntilt_absolute: -324000\nzoom_absolute: 100\n"),
-			})
+		position, err := d.parsePTZValues(context.Background(), testVideoDev)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(position).To(Equal(pixy.PTZValues{Pan: 0, Tilt: -90, Zoom: 100}))
+	})
 
-			_, err := d.parsePTZValues(context.Background(), testVideoDev)
-			Expect(err).To(HaveOccurred())
-			errorfamilytest.AssertCode(suiteTB, err, "ptz.read_incomplete")
-			Expect(err.Error()).To(ContainSubstring("pan"))
+	It("treats a garbage value on a known axis as a missing axis", func() {
+		d := newParsePTZDaemon(&scriptedPTZCommander{
+			output: []byte("pan_absolute: not-a-number\ntilt_absolute: -324000\nzoom_absolute: 100\n"),
 		})
+
+		_, err := d.parsePTZValues(context.Background(), testVideoDev)
+		Expect(err).To(HaveOccurred())
+		errorfamilytest.AssertCode(suiteTB, err, "ptz.read_incomplete")
+		Expect(err.Error()).To(ContainSubstring("pan"))
+	})
 
 	It("clamps out-of-range wire values to the hardware range", func() {
 		d := newParsePTZDaemon(&scriptedPTZCommander{

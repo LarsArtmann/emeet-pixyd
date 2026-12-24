@@ -133,7 +133,6 @@ func packagingChangelogNewestSemver(t *testing.T, changelog string) string {
 	}
 
 	t.Fatalf("packaging changelog has no semver entry")
-
 	return ""
 }
 
