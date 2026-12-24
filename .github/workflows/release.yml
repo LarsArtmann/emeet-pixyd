@@ -80,6 +80,37 @@ jobs:
         with:
           subject-checksums: ./dist/checksums.txt
 
+      # The website's OpenAPI copy is rendered from the development tree and
+      # says info.version "dev", so no published document identified its own
+      # contract. The generator is a go test, and the linker -X flag injects
+      # the release version into that test binary: the package under test
+      # keeps its import path inside a test binary, so -X must target the
+      # module path, not main. The grep assert proves the injection landed,
+      # because a silent "dev" would defeat the purpose. Files are staged in
+      # GoReleaser's dist/ scratch dir only and uploaded with gh, since
+      # GoReleaser has already created the release and built dist/.
+      - name: Attach the release's OpenAPI document to the release
+        run: |
+          set -euo pipefail
+          GOWORK=off go test -tags apicontract -run '^TestGenerate_APIContract$' -ldflags "-X github.com/LarsArtmann/emeet-pixyd.buildVersion=${GITHUB_REF_NAME#v}" .
+          mkdir -p dist
+          cp website/public/openapi.json "dist/openapi-${GITHUB_REF_NAME}.json"
+          cp website/public/openapi.yaml "dist/openapi-${GITHUB_REF_NAME}.yaml"
+          # Match against a captured here-string, never cmd | grep -q: under
+          # pipefail an early-exit reader SIGPIPEs the writer (exit 141).
+          version="${GITHUB_REF_NAME#v}"
+          json="$(cat "dist/openapi-${GITHUB_REF_NAME}.json")"
+          if ! grep -q "\"version\": \"${version}\"" <<<"${json}"; then
+            echo "::error::the generated OpenAPI JSON does not carry info.version ${version}"
+            exit 1
+          fi
+          gh release upload "${GITHUB_REF_NAME}" \
+            "dist/openapi-${GITHUB_REF_NAME}.json" \
+            "dist/openapi-${GITHUB_REF_NAME}.yaml" \
+            --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   smoke:
     name: Post-publish smoke
     needs: release
