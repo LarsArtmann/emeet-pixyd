@@ -11,12 +11,11 @@ export const featureIconKeys = [
 export type FeatureIcon = (typeof featureIconKeys)[number];
 
 export interface Feature {
-  icon: FeatureIcon;
   title: string;
   desc: string;
 }
 
-export const useCaseIconKeys = ["video", "chat", "stream", "mic", "shield", "camera"] as const;
+export const useCaseIconKeys = ["video", "chat", "mic", "shield", "camera"] as const;
 export type UseCaseIcon = (typeof useCaseIconKeys)[number];
 
 export const uiIconKeys = [
