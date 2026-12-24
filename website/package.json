@@ -42,7 +42,7 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
-    "@astrojs/starlight": "^0.42.10",
+    "@astrojs/starlight": "^0.43.3",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
     "astro-og-canvas": "^0.13.3",
@@ -57,7 +57,7 @@
     "@playwright/test": "^1.66.1",
     "happy-dom": "^21.0.4",
     "html-validate": "^11.30.0",
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.2",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.20.0"
