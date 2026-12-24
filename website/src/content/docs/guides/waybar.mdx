@@ -38,7 +38,7 @@ The `waybar` command outputs a JSON object:
 }
 ```
 
-The `text` field combines a Font Awesome icon with a short label. The `class` field is always prefixed with `custom-camera` and includes the camera state. When a call is detected, ` in-call` is appended to the class; when the device answers the battery queries, ` charging` or ` discharging` is appended as well.
+The `text` field combines a Font Awesome icon with a short label. The `class` field is always prefixed with `custom-camera` and includes the camera state. When a call is detected, ` in-call` is appended to the class; when the device answers the battery queries, ` charging` or ` discharging` is appended as well. While the daemon runs degraded (a missing optional helper binary, a listener that gave up), the object also carries `"degraded": true`, the class gains ` degraded`, and the tooltip lists each reason with its fix; a healthy daemon omits all three, so existing consumers parse unchanged.
 
 ### Text and Icons by State
 
@@ -79,6 +79,10 @@ The `text` field combines a Font Awesome icon with a short label. The `class` fi
 #custom-emeet-pixyd.custom-camera.discharging {
   opacity: 0.9;
 }
+
+#custom-emeet-pixyd.custom-camera.degraded {
+  color: #f59e0b;
+}
 ```
 
 ## Tooltip
@@ -100,6 +104,12 @@ In call: yes
 When the device answers the official battery queries, a `Battery: 87% (charging)`
 line is appended and the JSON object carries an additive `battery` field
 (omitted otherwise — absence is an expected outcome, not an error).
+
+While the daemon is degraded, one line per reason follows, each with its fix:
+
+```
+Degraded: extdep:v4l2-ctl (install v4l2-ctl, then restart the daemon)
+```
 
 ## Click Actions
 

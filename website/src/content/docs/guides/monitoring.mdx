@@ -47,6 +47,10 @@ Both `/api/health` and `/api/status` carry two additive fields: `degraded` (bool
 
 Degradation does **not** flip the status code: `/api/health` stays driven by camera reachability, and if the web listener itself is dead you cannot ask it anyway — `socket-accept` is the case where the field earns its keep (the API answers, the CLI surface is broken). Alert on `"degraded": true` as a warning-level signal: the daemon is running with reduced surfaces, not down.
 
+### Degraded state outside the API
+
+The CLI reports it too: while degraded, `emeet-pixyd status` appends one line per reason, `degraded: <reason> (<fix>)` (for example `degraded: extdep:v4l2-ctl (install v4l2-ctl, then restart the daemon)`), and the [Waybar module](/guides/waybar/) carries `degraded: true`, a `degraded` class and the same lines in its tooltip. A healthy daemon prints none of it.
+
 ## Calibrating the liveness check
 
 `/api/health` returning `503` means **the daemon is alive but the webcam is unplugged** — an expected laptop-dock/unplug state, not an outage. A check that requires `200` will flap red every time the camera leaves the desk.

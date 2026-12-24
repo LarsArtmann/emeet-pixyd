@@ -36,6 +36,9 @@ The daemon has no authentication and binds to `127.0.0.1`, so a Prometheus on an
 | `emeet_pixyd_in_call`      | Float64Gauge | Whether a call is detected (1=yes, 0=no)                           |
 | `emeet_pixyd_auto_mode`    | Float64Gauge | Current auto mode (0=off, 1=full, 2=tracking-only, 3=privacy-only) |
 | `emeet_pixyd_breaker_state` | Float64Gauge | HID circuit breaker (1=tripped, 0=closed); trips immediately on the third consecutive commit failure, re-derives from the strike count on every poll tick |
+| `emeet_pixyd_camera_reassert_pending` | Float64Gauge | Whether a device-appear camera write is still being retried (1=pending, 0=none) |
+| `emeet_pixyd_update_available` | Float64Gauge | 1 when the daily update check found a newer release, 0 otherwise; first appears after the first completed check (30 s after startup), never on a `dev` build or with the check disabled |
+| `emeet_pixyd_update_last_check_timestamp_seconds` | Float64Gauge | Unix time of the last completed update check, successful or not; the check runs 30 s after startup and then daily |
 
 ### Counters
 
