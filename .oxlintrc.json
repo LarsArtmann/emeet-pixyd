@@ -15,7 +15,7 @@
     "suspicious": "error"
   },
   "rules": {
-    "no-underscore-dangle": { "allow": ["__showToast"] },
+    "no-underscore-dangle": ["error", { "allow": ["__showToast"] }],
     "oxc/no-async-await": "off",
     "oxc/no-optional-chaining": "off",
     "oxc/no-rest-spread-properties": "off"

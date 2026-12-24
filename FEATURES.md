@@ -238,7 +238,7 @@
 
 ## Summary
 
-- **Total features:** 119
+- **Total features:** 120
 - 🟢 Fully functional: 115
 - 🟡 Partially functional: 4 (Container Install Jobs: CI jobs written, first run pending; Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed)
 - 🔴 Broken: 0
