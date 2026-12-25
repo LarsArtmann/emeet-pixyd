@@ -69,6 +69,6 @@
   height: auto;
   margin: 1rem auto;
   border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg);
   background: var(--sl-color-bg);
 }
