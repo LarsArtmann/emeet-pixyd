@@ -20,7 +20,7 @@ func TestReconcile_FreshStateReassertsBelievedCamera(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw0", withSim)
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, withSim)
 	d.persistedIntent.Store(false)
 
 	if hw := sim.Tracking(); hw == pixy.StatePrivacy {
@@ -50,7 +50,7 @@ func TestReconcile_PersistedModeReasserted(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw0", withSim)
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, withSim)
 	d.persistedIntent.Store(true)
 
 	if hw := sim.Tracking(); hw == pixy.StatePrivacy {
@@ -77,7 +77,7 @@ func TestReconcile_ReassertsEvenWhenHardwareLooksMatching(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, "/dev/video0", "/dev/hidraw0", withSim)
+	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
 	d.persistedIntent.Store(true)
 
 	d.reconcileOnDeviceAppear(context.Background())
@@ -105,7 +105,7 @@ func TestReconcile_QueryFailureStillReassertsCamera(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw0", withSim)
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, withSim)
 	d.persistedIntent.Store(true)
 
 	sim.sendRecvErr = errors.New("simulated query failure")
@@ -243,8 +243,8 @@ func TestAutoOff_ManualCameraModeSurvivesTicks(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw0",
+		testVideoDev,
+		testHIDDev,
 		withAutoOff(),
 		withNoopTracking(),
 		withNoopAudio(),
@@ -321,7 +321,7 @@ func TestStateRoundTrip_PreservedCameraMode(t *testing.T) {
 func TestDeviceCommandIncludesModel(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredIdle, "/dev/video0", "/dev/hidraw0")
+	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev)
 	setModel(d, pixy.Model2K)
 
 	result := d.handleCommand(context.Background(), "device")
@@ -330,7 +330,7 @@ func TestDeviceCommandIncludesModel(t *testing.T) {
 		t.Fatalf("device command failed: %v", result.Err)
 	}
 
-	if want := "/dev/video0 /dev/hidraw0 PIXY 2K"; result.Message != want {
+	if want := testVideoDev + " " + testHIDDev + " PIXY 2K"; result.Message != want {
 		t.Errorf("device output = %q, want %q", result.Message, want)
 	}
 }
@@ -339,7 +339,7 @@ func TestDeviceCommandIncludesModel(t *testing.T) {
 func TestWebStatusCarriesModel(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredIdle, "/dev/video0", "")
+	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, "")
 	setModel(d, pixy.Model2K)
 
 	status := (&webServer{daemon: d}).getWebStatus(t.Context())

@@ -65,10 +65,10 @@ func newPTZDaemon(tb testing.TB, opts ...testDaemonOption) *Daemon {
 
 	// PTZ behavior tests must be hardware-independent: relative-mode commands
 	// (e.g. "tilt -30") read current position via parsePTZ. Wire a deterministic
-	// stub so relative math is reproducible regardless of real /dev/video0 state.
+	// stub so relative math is reproducible regardless of real camera state.
 	opts = append([]testDaemonOption{withNoopParsePTZ()}, opts...)
 
-	return newTestDaemon(tb, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7", opts...)
+	return newTestDaemon(tb, pixy.DesiredTracking, testVideoDev, testHIDDev, opts...)
 }
 
 func newPTZCaptureDaemon(tb testing.TB, opts ...testDaemonOption) (*Daemon, *[]v4l2Call) {
@@ -115,7 +115,7 @@ func TestHandlePTZCommand_NoDevice(t *testing.T) {
 func TestHandlePTZCommand_V4L2Error(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7", func(d *Daemon) {
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, func(d *Daemon) {
 		d.deps.v4l2Set = func(context.Context, string, string, string) error {
 			return ErrInvalidValue
 		}
@@ -157,7 +157,7 @@ func TestHandleCenterCommand_Success(t *testing.T) {
 
 	var calls int
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7", withCaptureCenter(&calls))
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withCaptureCenter(&calls))
 
 	resp := d.handleCenterCommand(context.Background())
 	notError(t, resp)

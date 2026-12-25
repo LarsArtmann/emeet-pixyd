@@ -24,10 +24,10 @@ func TestV4L2Set_CommandFormat(t *testing.T) {
 	t.Parallel()
 
 	cmd := exec.CommandContext(
-		context.Background(), "v4l2-ctl", "-d", "/dev/video0",
+		context.Background(), "v4l2-ctl", "-d", testVideoDev,
 		"--set-ctrl=pan_absolute=0",
 	)
-	assertV4L2CommandContains(t, cmd, []string{"v4l2-ctl", "/dev/video0"})
+	assertV4L2CommandContains(t, cmd, []string{"v4l2-ctl", testVideoDev})
 }
 
 func TestParsePTZValues_InvalidDevice(t *testing.T) {
