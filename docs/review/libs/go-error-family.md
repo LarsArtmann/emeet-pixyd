@@ -1,5 +1,7 @@
 # Library utilization review: go-error-family
 
+Usage sections re-verified 2026-12-25.
+
 Verdict: **USED, EXPAND**. Construction and boundary mapping are at ceiling: every error in the
 repo is built through the library (39 sentinels, 131 wraps, 9 `Compose`), stdlib defaults are
 registered, and `ExitCode`/`HTTPStatus`/`LogError` drive all three daemon exit paths and the HTTP
