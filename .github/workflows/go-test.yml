@@ -241,6 +241,49 @@ jobs:
           test "$("${aarch64_runner}" ./dist/emeet-pixyd_linux_arm64_v8.0/emeet-pixyd --version)" = "${want}"
           test "$("${arm_runner}" ./dist/emeet-pixyd_linux_arm_7/emeet-pixyd --version)" = "${want}"
 
+      # Proves the tag-time paths on every push, without creating a git tag:
+      # GORELEASER_CURRENT_TAG makes this second snapshot run use the newest
+      # CHANGELOG version as its tag, the way the release job's tag push does,
+      # so the tag templating, the release-notes lookup and the version
+      # stamped into the packages and the OpenAPI document are proven here and
+      # not first at tag time. Runs LAST because its --clean discards the
+      # dist/ the steps above already consumed; the container jobs read the
+      # artifact uploaded earlier, not this dist/.
+      - name: Prove the tag-time paths without a tag
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          heading="$(grep -m1 '^## \[[0-9]' CHANGELOG.md)"
+          version="$(sed -e 's/^## \[//' -e 's/\].*//' <<<"${heading}")"
+          echo "newest CHANGELOG version: ${version}"
+          # A version without a CHANGELOG section must fail here, before
+          # anything is built, exactly like the release job fails before
+          # anything is published.
+          scripts/release-notes.sh CHANGELOG.md "${version}" > "${RUNNER_TEMP}/release-notes.md"
+          GORELEASER_CURRENT_TAG="v${version}" goreleaser release --snapshot --clean --skip=publish --skip=sign --release-notes="${RUNNER_TEMP}/release-notes.md"
+          # Package file names are version-less by design (the documented
+          # releases/latest/download/<name> URLs never change), so the stamped
+          # version is asserted in each package's metadata.
+          deb_payload="${RUNNER_TEMP}/deb-payload"
+          dpkg-deb -x dist/emeet-pixyd_linux_amd64.deb "${deb_payload}"
+          changelog="$(zcat "${deb_payload}/usr/share/doc/emeet-pixyd/changelog.Debian.gz")"
+          # Byte-identical to the release smoke step's grep; pinned to it by
+          # TestPackaging_ValidateWorkflowTagTimeGrepMatchesReleaseSmokeGrep.
+          grep -q "^emeet-pixyd (${version%%-*}-[0-9][0-9]*)" <<<"${changelog}"
+          sudo apt-get install -y rpm
+          rpm_version="$(rpm -qp --queryformat '%{VERSION}' dist/emeet-pixyd_linux_amd64.rpm)"
+          pkginfo="$(tar --use-compress-program=unzstd -xOf dist/emeet-pixyd_linux_amd64.pkg.tar.zst .PKGINFO)"
+          pkgver="$(grep '^pkgver = ' <<<"${pkginfo}")"
+          pkgver="${pkgver#pkgver = }"
+          grep -q "^${version}" <<<"${rpm_version}"
+          grep -q "^${version}" <<<"${pkgver}"
+          # The generator is a go test; the linker -X flag injects the release
+          # version exactly as release.yml does at tag time. Nothing is
+          # committed from the runner: the job's checkout is ephemeral.
+          GOWORK=off go test -tags apicontract -run '^TestGenerate_APIContract$' -ldflags "-X github.com/LarsArtmann/emeet-pixyd.buildVersion=${version}" .
+          openapi="$(cat website/public/openapi.json)"
+          grep -q "\"version\": \"${version}\"" <<<"${openapi}"
+
   # The rpm step in validate only INSPECTS the package, never installs it. A
   # real Fedora userland proves what metadata checks cannot: the transaction
   # succeeds, the payload lands at its real filesystem paths and removal
