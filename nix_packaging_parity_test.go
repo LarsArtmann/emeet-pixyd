@@ -49,6 +49,7 @@ func TestNixPackageParity_ShipsNativePackageContents(t *testing.T) {
 	t.Parallel()
 
 	config := readRegistryFile(t, goreleaserConfig)
+
 	_, block, found := strings.Cut(config, nfpmBlockOpen)
 	if !found {
 		t.Fatalf("%s carries no %q block", goreleaserConfig, nfpmBlockOpen)
@@ -62,7 +63,11 @@ func TestNixPackageParity_ShipsNativePackageContents(t *testing.T) {
 	sourceFiles := flakeSourceFilesRegion(t, flakeNix)
 
 	if !strings.Contains(flakeNix, flakeCallPackageTarget) {
-		t.Fatalf("%s does not build the package via %s, so the pinned package.nix install steps never run for the flake package", flakePath, flakeCallPackageTarget)
+		t.Fatalf(
+			"%s does not build the package via %s, so the pinned install steps never run for the flake package",
+			flakePath,
+			flakeCallPackageTarget,
+		)
 	}
 
 	shipped := 0
@@ -77,7 +82,13 @@ func TestNixPackageParity_ShipsNativePackageContents(t *testing.T) {
 		source := nixEntrySource(entry)
 
 		if !nixStepsLineHasTokens(stepLines, source, nativeToNixPath(entry.dst)) {
-			t.Errorf("%s installs no step line that installs %s: the native packages ship it as %s at %s", packagePath, source, entry.src, entry.dst)
+			t.Errorf(
+				"%s installs no step line that installs %s: the native packages ship it as %s at %s",
+				packagePath,
+				source,
+				entry.src,
+				entry.dst,
+			)
 		}
 
 		if entry.entryType == nfpmSymlinkType {
@@ -85,12 +96,21 @@ func TestNixPackageParity_ShipsNativePackageContents(t *testing.T) {
 		}
 
 		if !strings.Contains(sourceFiles, flakeSourcePathPrefix+source) {
-			t.Errorf("%s excludes %s from its source fileset, so the derivation source carries no such file and the package.nix install step for %s fails with cannot stat", flakePath, source, entry.src)
+			t.Errorf(
+				"%s excludes %s from its source fileset, so the install step for %s fails with cannot stat",
+				flakePath,
+				source,
+				entry.src,
+			)
 		}
 	}
 
 	if shipped == 0 {
-		t.Fatalf("%s lists no packager-independent contents entry, so %s pins nothing (the nfpms contents format changed)", goreleaserConfig, packagePath)
+		t.Fatalf(
+			"%s lists no packager-independent contents entry, so %s pins nothing (the nfpms contents format changed)",
+			goreleaserConfig,
+			packagePath,
+		)
 	}
 }
 
@@ -115,7 +135,12 @@ func parseNfpmContents(t *testing.T, block string) []nfpmContent {
 			return
 		}
 
-		entries = append(entries, nfpmContent{src: source, dst: destination, packager: packager, entryType: entryType})
+		entries = append(entries, nfpmContent{
+			src:       source,
+			dst:       destination,
+			packager:  packager,
+			entryType: entryType,
+		})
 
 		source, destination, packager, entryType = "", "", "", ""
 	}
