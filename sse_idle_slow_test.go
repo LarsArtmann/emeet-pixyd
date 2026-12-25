@@ -92,7 +92,9 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 	trackingCtx, cancelTracking := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelTracking()
 
-	trackingRequest, err := http.NewRequestWithContext(trackingCtx, http.MethodPost, server.URL+"/api/track", http.NoBody)
+	trackingRequest, err := http.NewRequestWithContext(
+		trackingCtx, http.MethodPost, server.URL+"/api/track", http.NoBody,
+	)
 	if err != nil {
 		t.Fatalf("new tracking request: %v", err)
 	}
@@ -127,6 +129,7 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 			return
 		}
 		patchEvents <- events
+
 		patchDone <- nil
 	}()
 
