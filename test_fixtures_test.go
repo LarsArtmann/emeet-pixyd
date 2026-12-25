@@ -106,7 +106,7 @@ func setModel(d *Daemon, model pixy.Model) {
 func newHangingDaemon(t *testing.T) *Daemon {
 	t.Helper()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
 	d.deps.commander = hangCommander{}
 
 	return d

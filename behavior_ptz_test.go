@@ -171,8 +171,8 @@ func TestBehavior_PTZWebSliderReflectsUserInput(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw7",
+		testVideoDev,
+		testHIDDev,
 		withNoopV4L2(),
 		withSeededPTZCache(),
 	)
@@ -239,8 +239,8 @@ func TestBehavior_PTZWebReachesV4L2Camera(t *testing.T) {
 			d := newTestDaemon(
 				t,
 				pixy.DesiredTracking,
-				"/dev/video0",
-				"/dev/hidraw7",
+				testVideoDev,
+				testHIDDev,
 				withCaptureV4L2(&v4l2Calls),
 				withSeededPTZCache(),
 				withNoopParsePTZ(),
@@ -261,7 +261,7 @@ func TestBehavior_PTZWebReachesV4L2Camera(t *testing.T) {
 			assertCommandContains(t, html, tc.wantSignal, "signal value")
 
 			// And v4l2-ctl was called with the correct control and scaled value
-			assertV4L2CallFull(t, v4l2Calls, "/dev/video0", tc.wantCtrl, tc.wantVal)
+			assertV4L2CallFull(t, v4l2Calls, testVideoDev, tc.wantCtrl, tc.wantVal)
 
 			// And the PTZ cache is updated with the set value
 			wantVal, _ := strconv.Atoi(tc.value)
