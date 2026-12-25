@@ -129,7 +129,7 @@ test.describe("Panel offline and reconnect", () => {
     ).toMatchObject({ camera: "idle", controllable: true, online: true });
   });
 
-  // TODO #262 expects the device-offline flip to also show the panel's offline
+  // Item #262 expects the device-offline flip to also show the panel's offline
   // banner. The shipped panel has no device-offline banner: #offline-banner
   // ("Connection lost") is driven by the SSE connection state in
   // static/app.js (setSSEState), and a device-offline broadcast only patches
