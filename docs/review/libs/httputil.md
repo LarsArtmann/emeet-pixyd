@@ -1,5 +1,7 @@
 # Library utilization review: httputil in emeet-pixyd
 
+Usage sections re-verified 2026-12-25.
+
 **Verdict: ADOPT (root module, partial chain: Recovery, RequestID, Logging, SecurityHeaders). `server_timing`: DO NOT ADOPT. `endpoints`: DO NOT ADOPT.**
 
 The daemon runs a real `net/http` server on `127.0.0.1:8090` with a browser UI, SSE and MJPEG, so httputil applies. It hand-rolls exactly the four pieces the library's loopback recipe ships (security headers, a status-recording logging middleware, a request ID middleware, `chain`) and is missing the fifth, panic recovery. Adoption of the browser-facing extras (CORS, CSRF, nonce, rate limit, compression) is mostly not worthwhile for a loopback daemon, with one exception worth a decision: any web page open in the user's browser can POST to the unauthenticated action endpoints today, and `CSRFMiddleware` is the library's answer. One verified blocker has to be handled first: the library's `ResponseRecorder` has no `Unwrap`, so the daemon's per-stream `SetWriteDeadline` trick stops working through `Logging`.
@@ -32,24 +34,27 @@ Root module dependency cost at v1.9.1: `justinas/nosurf`, `go-etag/server` (+ `e
 
 ## Current usage in emeet-pixyd
 
-Service shape: browser application on loopback with two streaming routes (`GET /api/events` SSE, `GET /api/stream` MJPEG). In library terms it sits between the "loopback tool" recipe and the "server-rendered application" recipe, with the streaming constraints of the third.
+ADOPTED since the review (2026-12-25 verification): `github.com/larsartmann/httputil v1.9.1` is a direct dependency in `go.mod`, and recommendations 1, 2 and 4 of the adoption plan are implemented (WriteTimeout 0, `NewMiddlewareStack` chain with Recovery, `httpspec`-free but library-built request IDs). The hand-rolled `chain`, `statusRecorder`, `loggingMiddlewareFactory` and `requestIDMiddleware` are deleted.
+
+Service shape: unchanged, browser application on loopback with two streaming routes (`GET /ui/events` SSE since the 2026-12-20 move off `/api/*`, `GET /api/stream` MJPEG).
 
 | Piece | Where | What it does today |
 | --- | --- | --- |
-| Server construction | `/home/lars/projects/emeet-pixyd/main.go:201-216` | Plain `http.Server`; `ReadHeaderTimeout` 5s, `ReadTimeout` 10s, `WriteTimeout` 30s, `IdleTimeout` 60s, `MaxHeaderBytes` |
-| Middleware chain | `/home/lars/projects/emeet-pixyd/main.go:209-211`, `/home/lars/projects/emeet-pixyd/http.go:49-57` | `chain(securityHeaderMiddleware, loggingMiddleware, requestIDMW)(mux)`; hand-rolled left-to-right `chain`, no ordering validation |
-| Security headers | `/home/lars/projects/emeet-pixyd/http.go:117-131` | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP with `'unsafe-inline' 'unsafe-eval'` |
-| Logging + status recorder | `/home/lars/projects/emeet-pixyd/http.go:95-114`, `http.go:60-93` | `statusRecorder` (WriteHeader capture, Flush, Push, `Unwrap`) plus a `slog.Info("http request")` line with method, path, status, duration |
-| Request ID | `/home/lars/projects/emeet-pixyd/http.go:135-145` | Echoes `X-Request-ID` or generates `time.Now().UnixNano()`; never read by the logger or any handler |
-| Panic recovery | none | Relies on `net/http`'s per-connection recover: stack to stderr, connection closed, no 500 body, no `slog` record |
-| Body size limit | `/home/lars/projects/emeet-pixyd/handlers.go:25`, `handlers.go:320`, `handlers.go:354` | `http.MaxBytesReader(w, r.Body, 1<<10)` in `action` and `handleSpeed` |
-| Static assets | `/home/lars/projects/emeet-pixyd/handlers.go:59-60`, `handlers.go:482`, `middleware.go:11-18` | Embedded FS via `http.FileServer`, `Cache-Control: public, max-age=604800`, URLs versioned `?v=<buildVersion>` (`templates.templ:88,142,143`) |
-| Streaming deadline | `/home/lars/projects/emeet-pixyd/handlers.go:255-258`, `/home/lars/projects/emeet-pixyd/stream.go:189-192` | `http.NewResponseController(w).SetWriteDeadline(time.Time{})` to lift the 30s `WriteTimeout` for SSE and MJPEG |
-| Health | `/home/lars/projects/emeet-pixyd/handlers.go:145-170` | `GET /api/health`: 200 or 503 plus `{status, camera, version, degraded, reasons}`; contract documented in the website monitoring guide |
-| Request metrics | none | `/metrics` (`handlers.go:512`) exposes OTel domain metrics only (`metrics.go`); no per-request counters |
-| Shutdown | `/home/lars/projects/emeet-pixyd/main.go:327-333` | `httpSrv.Shutdown` with a 5s context, after `sd_notify("STOPPING=1")` |
-| Listen failure | `/home/lars/projects/emeet-pixyd/main.go:294-299` | Non-fatal: logged and `markDegraded(degradedWebServer)` |
-| Origin / host checks | none | No handler inspects `Origin`, `Sec-Fetch-Site` or `Host` |
+| Library dependency | `go.mod` | `github.com/larsartmann/httputil v1.9.1`, direct; `justinas/nosurf`, `go-etag/server`, `golang.org/x/time` ride along as indirect |
+| Middleware chain | `http.go:73` (`newHTTPMiddlewareStack`), built in `NewDaemon` at `main.go:183` | `httputil.NewMiddlewareStack()` with `Recovery(logger)`, `RequestID(DefaultRequestIDConfig())`, `Logging(logger)`, `SecurityHeaders(securityHeadersConfig)`, in that order (Recovery outermost), then `Validate()`. Every `Add`/`Validate` failure is wrapped with code `http.middleware_stack`; `NewDaemon` re-wraps with `daemon.middleware_stack` and fails startup before any listener binds. Test-constructed daemons build lazily via `Daemon.httpMiddlewareStack()` (`main.go:260`), which panics on a build error (a programming error) |
+| Security headers | `http.go:60` (`securityHeadersConfig`) | Built on `httputil.DefaultSecurityHeadersConfig()` with `ReferrerPolicy: "no-referrer"` and the pinned CSP string kept verbatim |
+| Panic recovery | httputil `Recovery(logger)` in the stack | Adopted; gap 3 closed. No `RecoveryConfig.OnPanic` metrics hook |
+| Request ID | httputil `RequestID(httputil.DefaultRequestIDConfig())` | Adopted; gap 4 closed. The old UnixNano echo middleware is gone |
+| Access logging | httputil `Logging(logger)` | Adopted; the hand-rolled `statusRecorder` + `slog.Info("http request")` are gone. `writeJSON` (`http.go:18`) stays: the library has no JSON helper, and the JSON API needs Problem bodies |
+| WriteTimeout | `main.go:138` (`httpWriteTimeoutDisabled = 0`), applied in `newHTTPServer` (`main.go:282`) | Gap 1 closed as prescribed: 0 server-wide, no per-handler deadline clears anywhere in the web handlers. The only remaining `SetWriteDeadline(time.Now())` is the MJPEG privacy abort that unblocks a wedged write on a slow client (`stream.go:201`); the Unix socket path keeps its own `net.Conn` deadline (`socket.go:157`) |
+| Body size limit | `handlers.go:316`, `handlers.go:351` | `http.MaxBytesReader(w, r.Body, maxBodyBytes)` (1 KiB) in `action` and `handleSpeed`; `MaxBodySize` middleware not adopted |
+| Static assets | `handlers.go:530`, `middleware.go:11-36` | `cachingFS` kept (hand-rolled): `Cache-Control` from `staticCacheControl`, `public, max-age=604800, immutable` in release builds; `datastar.js` served from the `go-datastar/static` bundle, others from `//go:embed static` |
+| Health | `/api/health` | 200 or 503 plus `{status, camera, version, degraded, reasons}`; library health handlers still not adopted |
+| Request metrics | none | `/metrics` exposes OTel domain metrics only; no per-request counters, `Metrics` middleware not adopted |
+| Shutdown | `main.go:428` | `httpSrv.Shutdown` with a bounded context, after `sd_notify("STOPPING=1")` (`main.go:404`) |
+| Listen failure | `main.go:396` | Non-fatal: logged and `markDegraded(degradedWebServer)` |
+| Origin / host checks, CSRF | none | Still absent; the CSRF decision (TODO_LIST #210) is pending owner decision, unchanged |
+| httpspec | not used | The optional contract test was not added |
 
 ## Capability matrix
 
