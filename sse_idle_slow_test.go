@@ -117,17 +117,16 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 	defer cancelPatch()
 
 	patchDone := make(chan error, 1)
-
-	var patchEvents []datastartest.Event
+	patchEvents := make(chan []datastartest.Event, 1)
 
 	go func() {
-		patchEvents, patchErr := datastartest.ReadNEvents(sseResponse.Body, 1)
+		events, patchErr := datastartest.ReadNEvents(sseResponse.Body, 1)
 		if patchErr != nil {
 			patchDone <- patchErr
 
 			return
 		}
-		_ = patchEvents
+		patchEvents <- events
 		patchDone <- nil
 	}()
 
@@ -136,6 +135,13 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 		if patchErr != nil {
 			t.Fatalf("read patch after idle window: %v", patchErr)
 		}
+
+		received := <-patchEvents
+		if got := len(received); got != 1 {
+			t.Fatalf("patch events = %d, want 1", got)
+		}
+
+		datastartest.RequireEventType(t, received[0], "datastar-patch-elements")
 	case <-patchCtx.Done():
 		t.Fatalf("no patch reached the still-open connection within 5s of POST /api/tracking/fullbody: %v", patchCtx.Err())
 	}
