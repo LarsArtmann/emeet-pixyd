@@ -87,7 +87,7 @@ Middleware ordering contract against an SSE + MJPEG server (from the library's `
 
 ## Gaps and opportunities
 
-### 1. `ResponseRecorder` has no `Unwrap`: `SetWriteDeadline` fails through `Logging`
+### 1. `ResponseRecorder` has no `Unwrap`: `SetWriteDeadline` fails through `Logging` (RESOLVED, see the usage section)
 
 Verified at v1.9.1: `httputil/recorder.go` defines `Status`, `WroteHeader`, `HeaderSnapshot`, `WriteHeader`, `Write`, `Flush`, `Hijack`, `Push` and nothing else. `ResponseRecorder` embeds the `http.ResponseWriter` interface, which does not promote `Unwrap`. A probe program wrapping a writer that implements `SetWriteDeadline` gave `nil` directly and `feature not supported` through `httputil.Logging`.
 
@@ -108,21 +108,21 @@ Every `POST /api/...` route (`handlers.go:488-506`) toggles privacy, tracking, P
 - Why it might be skipped: it touches every action endpoint and the UI, and it is undone by any non-browser local client (the CLI uses the Unix socket, so no break there).
 - Effort: M. Risk: medium (UI breakage if the header is not applied to all DataStar requests). Priority: P2, owner decision.
 
-### 3. No panic recovery
+### 3. No panic recovery (RESOLVED, see the usage section)
 
 A handler panic today produces `net/http`'s stderr dump and a dropped connection, with no `slog` record and no 500. Handlers do device I/O with typed nils and locks; the daemon is long-lived under systemd.
 
 - Proposed change: `httputil.Recovery(slog.Default())` outermost. Optionally count panics in `daemonMetrics` through `RecoveryConfig.OnPanic`.
 - Effort: S. Risk: low. Priority: P2.
 
-### 4. Request ID is generated but never used
+### 4. Request ID is generated but never used (RESOLVED, see the usage section)
 
 `http.go:139` produces `UnixNano` (guessable, not sortable across reboots in a useful way) and the chain order at `main.go:210` puts `requestIDMW` inside `loggingMiddleware`, so the access log line never carries it. No handler reads it.
 
 - Proposed change: `httputil.RequestID(httputil.DefaultRequestIDConfig())` placed outside `Logging` (library rule), which adds `request_id` to every request log line. Update `middleware_test.go:73` which pins the timestamp format.
 - Effort: S. Risk: low. Priority: P2 (rides with the adoption).
 
-### 5. Hand-rolled `chain`, `statusRecorder`, `loggingMiddlewareFactory`, `securityHeadersMiddleware`
+### 5. Hand-rolled `chain`, `statusRecorder`, `loggingMiddlewareFactory`, `securityHeadersMiddleware` (RESOLVED, see the usage section)
 
 About 110 lines in `http.go` and 28 in `middleware.go` duplicate `Chain`/`MiddlewareStack`, `NewResponseRecorder`, `Logging` and `SecurityHeaders`. Three package-level mutable vars (`middleware.go:22-28`) exist only as test seams.
 
@@ -154,8 +154,8 @@ About 110 lines in `http.go` and 28 in `middleware.go` duplicate `Chain`/`Middle
 
 ## Recommendation
 
-1. P1: Switch `WriteTimeout` to 0 and remove the two `SetWriteDeadline` blocks (`handlers.go:255-258`, `stream.go:189-192`); add a test that an SSE handler runs longer than 30s against the real server config. Do this first; it is correct with or without the library and makes the chain stream-safe.
-2. P2: Adopt `github.com/larsartmann/httputil v1.9.1`. Build the chain with `NewMiddlewareStack`: `Recovery(slog.Default())`, `RequestID(DefaultRequestIDConfig())`, `Logging(slog.Default())`, `SecurityHeaders(cfg)` with `ReferrerPolicy: "no-referrer"` and the current CSP string. Fail startup on `Validate()`. Delete `chain`, `statusRecorder`, `loggingMiddlewareFactory`, `securityHeadersMiddleware`, `requestIDMiddleware` and the three globals in `middleware.go`. Update `middleware_test.go`. Refresh both `vendorHash` values.
+1. P1: Switch `WriteTimeout` to 0 and remove the two `SetWriteDeadline` blocks (`handlers.go:255-258`, `stream.go:189-192`); add a test that an SSE handler runs longer than 30s against the real server config. Do this first; it is correct with or without the library and makes the chain stream-safe. (RESOLVED, see the usage section)
+2. P2: Adopt `github.com/larsartmann/httputil v1.9.1`. Build the chain with `NewMiddlewareStack`: `Recovery(slog.Default())`, `RequestID(DefaultRequestIDConfig())`, `Logging(slog.Default())`, `SecurityHeaders(cfg)` with `ReferrerPolicy: "no-referrer"` and the current CSP string. Fail startup on `Validate()`. Delete `chain`, `statusRecorder`, `loggingMiddlewareFactory`, `securityHeadersMiddleware`, `requestIDMiddleware` and the three globals in `middleware.go`. Update `middleware_test.go`. Refresh both `vendorHash` values. (RESOLVED, see the usage section)
 3. P2 (owner decision): Add `CSRFMiddleware(CSRFConfig{})` and wire the token into DataStar's request headers, to stop cross-site POSTs to the camera-control endpoints.
 4. P3: Add an `httpspec.Run` contract test on the composed handler.
 5. No action for `server_timing` and `endpoints`.
