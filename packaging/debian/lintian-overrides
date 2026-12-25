@@ -5,3 +5,8 @@ emeet-pixyd: statically-linked-binary
 # no intent-to-package bug for the first entry to close. Remove this line with
 # the second entry of packaging/changelog.yaml, or lintian reports it unused.
 emeet-pixyd: initial-upload-closes-no-bugs
+# The postinst prints the installation guide's next steps, so its text names
+# systemctl. The script never invokes it; lintian reads the hint line as a
+# call. Without the hint naming systemctl the override is unused, so the two
+# change together.
+emeet-pixyd: maintainer-script-calls-systemctl
