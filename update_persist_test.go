@@ -295,18 +295,21 @@ func TestUpdateCheckState_FileWithoutRetryAfterStillLoads(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
 
 	// A file written before the retryAfter field existed carries no such
-	// member at all and must still adopt cleanly.
+	// member at all and must still adopt cleanly. The clock is truncated to
+	// whole seconds so the RFC3339 lastCheck keeps the exact 1h age.
+	now := time.Now().Truncate(time.Second)
+
 	content := fmt.Sprintf(
 		`{"v":%d,"lastCheck":%q}`,
 		updateCheckStateVersion,
-		time.Now().Add(-freshCheckAge).UTC().Format(time.RFC3339Nano),
+		now.Add(-freshCheckAge).UTC().Format(time.RFC3339Nano),
 	)
 
 	if err := os.WriteFile(fixture.updateCheckStatePath(), []byte(content), pixy.PermissionStateFile); err != nil {
 		t.Fatalf("write legacy update-check state: unexpected error: %v", err)
 	}
 
-	delay := fixture.adoptPersistedUpdateCheck(context.Background(), time.Now(), productionUpdateCadence())
+	delay := fixture.adoptPersistedUpdateCheck(context.Background(), now, productionUpdateCadence())
 
 	if want := updateCheckInterval - freshCheckAge; delay != want {
 		t.Errorf("first-fetch delay = %v, want %v", delay, want)
