@@ -59,7 +59,7 @@ All paths are relative to `/home/lars/projects/emeet-pixyd`. Counts are `grep` h
 
 Paths below are relative to the repo root unless absolute.
 
-### 1. Error context is never attached (P2, effort M, risk low)
+### 1. Error context is never attached (P2, effort M, risk low) (RESOLVED, see the usage section)
 
 - What: no error carries `ErrorContext()`. Device paths, command heads and axes are folded into the message with `%s`/`%x` (`hid.go:127,139,163,186`, `identity.go:70,80,96`, `motor.go:120`).
 - Why it matters: `LogError` (`/home/lars/projects/go-error-family/log.go:45-71`) emits `family`, `code`, `retryable`, `exit_code` and every context key as a structured `context.*` attribute. Today the daemon exit log gets four attributes and a blob message. Context also powers `diagnose` rules and `AssertContext`.
@@ -73,7 +73,7 @@ Paths below are relative to the repo root unless absolute.
 - Proposed change: replace the inline `t.Errorf` blocks in `errorfamily_test.go`, `failfast_test.go:38` and the family assertions in `update_test.go`/`subprocess_timeout_test.go` with `errorfamilytest.AssertFamily/AssertCode/AssertHTTPStatus/AssertExitCode/AssertRetryable`.
 - Note: `errorfamilytest` is a normal package (imports `testing`), so it must stay out of non-test files. The repo rule "no `init()`" is unaffected.
 
-### 3. `IsRetryable`/`RetryPolicy` are unused in production (P3, effort S, risk low)
+### 3. `IsRetryable`/`RetryPolicy` are unused in production (P3, effort S, risk low) (RESOLVED, see the usage section)
 
 - What: the daemon has exactly two loops that could branch on family: `uevent.go:108` (logs and retries every read error) and `socket.go:106` (fixed 100 ms accept retry).
 - Why it does not matter much: both loops retry unconditionally by design ("runtime listener failures are never fatal", AGENTS.md), and HID retries are governed by the circuit breaker and the 200 ms config/commit protocol, where a generic retry policy would be wrong.
@@ -118,9 +118,9 @@ Paths below are relative to the repo root unless absolute.
 
 ## Recommendation
 
-1. (P2, S) Replace hand-written family/code/status assertions in `errorfamily_test.go`, `failfast_test.go`, `update_test.go`, `subprocess_timeout_test.go` with `errorfamilytest` helpers. No dependency change.
-2. (P2, M) Attach `WithContext`/`WithContextf` at the hidraw path, identity head, motor axis and socket path wrap sites (`hid.go`, `identity.go`, `motor.go`, `socket.go`), so `LogError` emits structured `context.*` fields.
-3. (P3, S) In the uevent read loop (`uevent.go:108`), split log level on `errorfamily.IsRetryable(err)`.
+1. (P2, S) Replace hand-written family/code/status assertions in `errorfamily_test.go`, `failfast_test.go`, `update_test.go`, `subprocess_timeout_test.go` with `errorfamilytest` helpers. No dependency change. (RESOLVED, see the usage section)
+2. (P2, M) Attach `WithContext`/`WithContextf` at the hidraw path, identity head, motor axis and socket path wrap sites (`hid.go`, `identity.go`, `motor.go`, `socket.go`), so `LogError` emits structured `context.*` fields. (RESOLVED, see the usage section)
+3. (P3, S) In the uevent read loop (`uevent.go:108`), split log level on `errorfamily.IsRetryable(err)`. (RESOLVED, see the usage section)
 4. (P3, M) After step 2, evaluate `diagnose.NewRunner(&diagnose.FilesystemRule{})` on the state-dir and hidraw startup failures; adopt only if it produces a useful `Fix`.
 5. No action on `HTTPHandler`, `HandleError`, `WrapOnce`, `RetryPolicy`, `bridge`, `agent`, `diagnose/git`, `diagnose/postgres`.
 
