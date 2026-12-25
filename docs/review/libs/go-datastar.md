@@ -2,7 +2,7 @@
 
 Usage sections re-verified 2026-12-25.
 
-**Verdict: ADOPT, partial.** emeet-pixyd does not use go-datastar at all today; it drives the upstream SDK directly and hand-rolls the three things the library packages: a 70-line fan-out hub, a 56 KB self-hosted `datastar.js` with no update mechanism, and line-by-line SSE assertions in tests. go-datastar is NOT a wrapper of the upstream SDK but a reimplementation on `go-sse`, so a full swap of the SDK is a rewrite with no functional gain for this daemon; the `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK.
+**Verdict: ADOPT, partial.** emeet-pixyd drives the upstream SDK directly and keeps its own fan-out hub, so the go-datastar root module is not adopted (it is a reimplementation on `go-sse`, not a wrapper of the upstream SDK, and a full swap of the SDK is a rewrite with no functional gain for this daemon), and `broadcast` is not adopted either. The `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK, and both are adopted and implemented: `go-datastar/static` v0.8.0 serves the embedded client bundle and `go-datastar/datastartest` v0.7.0 replaces line-by-line SSE assertions in tests (see the usage section).
 
 ## Versions reviewed
 
@@ -11,25 +11,25 @@ Usage sections re-verified 2026-12-25.
 | Review date | 2026-12-04 |
 | Consumer commit | `fa6807a` |
 | Consumer dependency (direct) | `github.com/starfederation/datastar-go v1.2.2` (go.mod) |
-| Consumer dependency on go-datastar | none |
+| Consumer dependency on go-datastar | `github.com/larsartmann/go-datastar/static v0.8.0` and `github.com/larsartmann/go-datastar/datastartest v0.7.0` (direct, go.mod); the root module rides along as `v0.7.0` indirect |
 | Library root `github.com/larsartmann/go-datastar` | tag `v0.7.0` (2026-11-07), HEAD commit `e445198` (2026-11-28) |
 | Sub-module `broadcast` | `broadcast/v0.7.0` (2026-11-07) |
 | Sub-module `datastartest` | `datastartest/v0.7.0` (2026-11-07) |
 | Sub-module `static` | `static/v0.8.0` (2026-11-17), commit `f909928` |
 | Upstream SDK version the library wraps | none. It does not import `starfederation/datastar-go`; it is an independent protocol implementation on `github.com/larsartmann/go-sse v0.7.0` (root go.mod). README states wire-format parity against upstream v1.2.2 |
 | Embedded JS client in `static` | DataStar client v1.0.4 (sha256 pinned in `static/static.go`, checked by a test) |
-| JS client shipped by consumer | `static/datastar.js` header says `// Datastar v1.0.2` (file dated 2026-08-02) |
+| JS client shipped by consumer | DataStar client v1.0.4, served from `static.Bytes()` of `go-datastar/static` v0.8.0 (`serveDatastarJS`, `handlers.go:508-516`); the previously vendored `static/datastar.js` (v1.0.2, downloaded by hand on 2026-08-02) is deleted |
 
-Version alignment: consumer SDK v1.2.2 is the version the library claims parity with (library README, upstream check dated 2026-11-07), so the wire format is the same on both sides. The consumer's JS runtime (1.0.2) is two client releases behind the library's embedded bundle (1.0.4).
+Version alignment: consumer SDK v1.2.2 is the version the library claims parity with (library README, upstream check dated 2026-11-07), so the wire format is the same on both sides. The consumer's JS runtime is now the library's own embedded bundle (client v1.0.4 via `static.Bytes()`), so there is no client version drift.
 
 ## Library surface
 
 | Module path | Latest tag | Purpose | Consumer status |
 | --- | --- | --- | --- |
-| `github.com/larsartmann/go-datastar` (root) | `v0.7.0` | Patches as values (`NewElementsPatch`, `NewSignalsPatch`, `NewScriptPatch`), `Response` fluent writer, `ReadSignals`, `ScriptHandler()`, `ScriptTagVersioned(path)`, `ETagFor`, `Version()` | Not used; equivalent surface already covered by upstream SDK except script serving |
-| `github.com/larsartmann/go-datastar/static` | `v0.8.0` | Embedded `datastar.js` v1.0.4, `Bytes()`, `Version`, `VersionIsValid`; zero deps; Renovate-managed bundle bumps | Not used; consumer vendors its own copy at `/home/lars/projects/emeet-pixyd/static/datastar.js` |
+| `github.com/larsartmann/go-datastar` (root) | `v0.7.0` | Patches as values (`NewElementsPatch`, `NewSignalsPatch`, `NewScriptPatch`), `Response` fluent writer, `ReadSignals`, `ScriptHandler()`, `ScriptTagVersioned(path)`, `ETagFor`, `Version()` | Indirect only (`v0.7.0` via `datastartest`); not used in production code |
+| `github.com/larsartmann/go-datastar/static` | `v0.8.0` | Embedded `datastar.js` v1.0.4, `Bytes()`, `Version`, `VersionIsValid`; zero deps; Renovate-managed bundle bumps | ADOPTED; `serveDatastarJS` writes `static.Bytes()` on `GET /static/datastar.js` and the script tag keys `?v=` on `static.Version` |
 | `github.com/larsartmann/go-datastar/broadcast` | `v0.7.0` | `NewBroadcaster(opts...)` fan-out of `datastar.Patch` values; is an `http.Handler`; heartbeat (15s default, `WithHeartbeatDisabled`), `WithReplayCapacity`, `WithStore`, `SubscriberCount`, `OnDrop` via go-sse | Not used; replaced in spirit by hand-written `Broadcaster` in `sse.go` |
-| `github.com/larsartmann/go-datastar/datastartest` | `v0.7.0` | `Collect`, `CollectPost`, `CollectN`, `CollectWithTimeout`, `ReadEvents`, `FindElement`, `FindSignals`, `FindScript`, `RequireElements`, `RequireSignals`, `RequireScript`, `WithDatastarSignals` | Not used; tests parse SSE with `bufio.ReadString('\n')` |
+| `github.com/larsartmann/go-datastar/datastartest` | `v0.7.0` | `Collect`, `CollectPost`, `CollectN`, `CollectWithTimeout`, `ReadEvents`, `FindElement`, `FindSignals`, `FindScript`, `RequireElements`, `RequireSignals`, `RequireScript`, `WithDatastarSignals` | ADOPTED, test-only; `MustReadNEvents`/`Require*` in `sse_test.go`, `sse_coalesce_test.go`, `zoom_web_test.go` |
 
 Dependency cost of each sub-module (read from their go.mod): `static` pulls in nothing else. `datastartest` requires the root module, `go-sse v0.7.0` and `go-sse/ssetest v0.5.0`; `go-sse v0.7.0` requires `a-h/templ v0.3.1100`, the consumer's pinned version, so no templ regeneration, and the root module's indirect `go-branded-id v0.7.1` raises the consumer's direct `v0.7.0` by one patch. Its `replace` directives are ignored for external consumers, so every module resolves from the proxy at its published tag (all tagged at review time). `broadcast` requires the root module and `go-sse`. All are at `go 1.27` (`static` is `go 1.26`), matching the consumer's `go 1.27`.
 
@@ -50,7 +50,7 @@ All DataStar server code lives in the root package on the upstream SDK. Since th
 
 ## Gaps and opportunities
 
-### 1. Self-hosted `static/datastar.js` has no version or update mechanism (P1, S, low risk)
+### 1. Self-hosted `static/datastar.js` has no version or update mechanism (P1, S, low risk) (RESOLVED, see the usage section)
 
 What: the bundle was downloaded by hand on 2026-08-02 (v1.0.2) and is tracked only by git. No header/version test exists in the consumer; nothing flags that the runtime is behind. The `?v=` cache buster uses the daemon build version, not the bundle version, so it works but is unrelated to the JS content.
 
@@ -64,13 +64,13 @@ Risk: client jumps 1.0.2 to 1.0.4 (minor protocol-compatible releases; library p
 
 What: `datastar.ScriptHandler()` (`go-datastar/script_handler.go:37`) serves the embedded bundle with a sha256 ETag and `Cache-Control: public, max-age=86400`; `ScriptTagVersioned("/datastar.js")` appends `?v=<static.Version>`; `ETagFor` is exported.
 
-Why it matters: the consumer's `cachingFS` sends no ETag, so a cached copy is never revalidated within its 7 day max-age.
+Why it matters: the consumer's `cachingFS` sends no ETag, so a cached copy is never revalidated within its 7 day max-age. The implemented route (`serveDatastarJS`) also sends no ETag, so this gap stays open.
 
 Proposed change (optional, only if the root module is already being added for item 4): `mux.Handle("GET /datastar.js", datastar.ScriptHandler())` and replace the script tag with `templ.Raw(datastar.ScriptTagVersioned("/datastar.js"))`. Pulls the root module (plus `go-sse`, `go-error-family` which is already a consumer dependency, `golang.org/x/mod`, `go-branded-id`).
 
 Risk: low. If item 4 is WONT, stay with item 1 alone and accept no ETag.
 
-### 3. `datastartest` would replace hand-rolled SSE parsing in tests (P2, S, low risk)
+### 3. `datastartest` would replace hand-rolled SSE parsing in tests (P2, S, low risk) (RESOLVED, see the usage section)
 
 What: `datastartest.ReadEvents(r io.Reader) ([]Event, error)`, `MustReadEvents(tb, r)`, `FindElement(events, selector)`, `FindSignals`, `FindScript`, `RequireElements(tb, evt, wantSelector, wantMode, wantHTML)`, `RequireSignals(tb, evt, wantJSON)`, `RequireScript(tb, evt, wantJS)`. `Collect*`/`CollectPost*` take an `http.Handler` and build their own request; they parse the same wire format the upstream SDK emits, so they work against the existing handlers without changing production code.
 
@@ -109,8 +109,8 @@ Why not:
 
 ## Recommendation
 
-1. Adopt `github.com/larsartmann/go-datastar/static v0.8.0`: serve `static.Bytes()` in place of `static/datastar.js`, add the header-equals-`static.Version` test, key the script tag's `?v=` on `static.Version` (`templates.templ:142`), update `vendorHash` in both `flake.nix` and `package.nix` (P1).
-2. Adopt `github.com/larsartmann/go-datastar/datastartest v0.7.0` in tests only: replace `readSSELine` string matching in `sse_test.go` with `MustReadEvents` + `RequireElements`/`RequireSignals`/`RequireScript` (P2).
+1. Adopt `github.com/larsartmann/go-datastar/static v0.8.0`: serve `static.Bytes()` in place of `static/datastar.js`, add the header-equals-`static.Version` test, key the script tag's `?v=` on `static.Version` (`templates.templ:142`), update `vendorHash` in both `flake.nix` and `package.nix` (P1). (RESOLVED, see the usage section)
+2. Adopt `github.com/larsartmann/go-datastar/datastartest v0.7.0` in tests only: replace `readSSELine` string matching in `sse_test.go` with `MustReadEvents` + `RequireElements`/`RequireSignals`/`RequireScript` (P2). (RESOLVED, see the usage section)
 3. If the root module enters the graph through item 2 anyway, add `datastar.ScriptHandler()` at `GET /datastar.js` with `ScriptTagVersioned` for ETag plus cache headers (P2, optional).
 4. Do not adopt `broadcast`; keep `/home/lars/projects/emeet-pixyd/sse.go` (WONT).
 5. Do not swap the upstream SDK for the go-datastar root module (WONT).
