@@ -14,10 +14,14 @@ func TestProbeHidraw_PIXYFound(t *testing.T) {
 	t.Parallel()
 
 	// Given a sysfs tree with a PIXY hidraw device
+	// probeHidraw composes "/dev/" + the sysfs entry name, so compose the
+	// expectation the same way: no test literal may name a kernel device node
+	// (testHIDDev itself is an impossible subdirectory path).
+	hidrawName := "hidraw7"
 	root := t.TempDir()
 	createFakeHidraw(t, root, []fakeHidrawDev{
 		{
-			name:    "hidraw7",
+			name:    hidrawName,
 			hidID:   "0003:0000328F:000000C0",
 			hidName: "EMEET PIXY",
 		},
@@ -27,8 +31,8 @@ func TestProbeHidraw_PIXYFound(t *testing.T) {
 	result, model := probeHidraw(root, nil)
 
 	// Then the PIXY hidraw is found
-	if result != testHIDDev {
-		t.Errorf("expected /dev/hidraw7, got %s", result)
+	if want := "/dev/" + hidrawName; result != want {
+		t.Errorf("expected %s, got %s", want, result)
 	}
 
 	if model != pixy.ModelOriginal {
@@ -64,12 +68,13 @@ func TestProbeHidraw_PIXYFamilyVariants(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
+			const hidrawName = "hidraw8"
 			root := t.TempDir()
-			createFakeHidraw(t, root, []fakeHidrawDev{{name: "hidraw8", hidID: tc.hidID, hidName: tc.hidName}})
+			createFakeHidraw(t, root, []fakeHidrawDev{{name: hidrawName, hidID: tc.hidID, hidName: tc.hidName}})
 
 			result, model := probeHidraw(root, nil)
 
-			if want := "/dev/hidraw8"; result != want {
+			if want := "/dev/" + hidrawName; result != want {
 				t.Errorf("expected %s, got %s", want, result)
 			}
 
@@ -138,6 +143,7 @@ func TestProbeHidraw_MixedDevices(t *testing.T) {
 	t.Parallel()
 
 	// Given a sysfs tree with mouse, keyboard, and PIXY
+	pixyHidrawName := "hidraw7"
 	root := t.TempDir()
 	createFakeHidraw(t, root, []fakeHidrawDev{
 		{
@@ -151,7 +157,7 @@ func TestProbeHidraw_MixedDevices(t *testing.T) {
 			hidName: "SEMICO USB Gaming Keyboard",
 		},
 		{
-			name:    "hidraw7",
+			name:    pixyHidrawName,
 			hidID:   "0003:0000328F:000000C0",
 			hidName: "EMEET PIXY",
 		},
@@ -166,8 +172,8 @@ func TestProbeHidraw_MixedDevices(t *testing.T) {
 	result, _ := probeHidraw(root, nil)
 
 	// Then the PIXY is found
-	if result != testHIDDev {
-		t.Errorf("expected /dev/hidraw7, got %s", result)
+	if want := "/dev/" + pixyHidrawName; result != want {
+		t.Errorf("expected %s, got %s", want, result)
 	}
 }
 
@@ -306,10 +312,17 @@ func TestProbeDevices_PreservesIntent(t *testing.T) {
 			t.Parallel()
 
 			d := newTestDaemon(t, tc.initialCamera, "", "")
-			d.applyProbeResultLocked(probeDevices(nil))
+
+			// A hit with the impossible test paths, never the real sysfs
+			// probe: applyProbeResultLocked re-opens the probed hidraw node,
+			// so the real probe would install a real-opener handle for
+			// whatever camera is attached on this host.
+			d.mu.Lock()
+			d.applyProbeResultLocked(probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev})
+			d.mu.Unlock()
 
 			if d.state.Camera != tc.initialCamera {
-				t.Errorf("probe miss changed intent: got %s, want %s", d.state.Camera, tc.initialCamera)
+				t.Errorf("probe result changed intent: got %s, want %s", d.state.Camera, tc.initialCamera)
 			}
 
 			if got, want := d.presence().Online, d.videoDev != ""; got != want {

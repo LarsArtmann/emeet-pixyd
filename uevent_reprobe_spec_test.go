@@ -131,14 +131,18 @@ func (s *scriptedUevents) fire() {
 }
 
 // ueventHIDSeam stands in for the hidraw node the scripted probe reports.
-// Every open of any path returns one end of a socketpair, so the daemon's
-// reports arrive at the spec's end as 32-byte messages and no /dev/hidraw*
-// node is ever touched. The seam is the package variable hidrawOpen, the same
-// spec seam the hidraw transport specs use, and it is restored on cleanup.
+// Every open of any path duplicates one end of a socketpair into a fresh
+// *os.File, because each hidraw operation opens the node and closes it again
+// on return: a shared wrapper would be closed by the first config write and
+// the commit write would hit an already-closed file. The reports arrive at
+// the spec's end as 32-byte messages and no /dev/hidraw* node is ever
+// touched. The seam is the package variable hidrawOpen, the same spec seam
+// the hidraw transport specs use, and it is restored on cleanup.
 type ueventHIDSeam struct {
 	videoPath  string
 	hidrawPath string
 
+	hidrawFd  int
 	testEnd   *os.File
 	failOpens atomic.Bool
 
@@ -158,15 +162,15 @@ func newUeventHIDSeam() *ueventHIDSeam {
 	Expect(unix.SetNonblock(socketFds[0], true)).To(Succeed())
 	Expect(unix.SetNonblock(socketFds[1], true)).To(Succeed())
 
-	deviceEnd := os.NewFile(uintptr(socketFds[0]), "uevent-spec-hidraw-device")
-	testEnd := os.NewFile(uintptr(socketFds[1]), "uevent-spec-hidraw-test")
-
 	seam := &ueventHIDSeam{
 		videoPath:     filepath.Join(specDir, "video0"),
 		hidrawPath:    filepath.Join(specDir, "hidraw0"),
-		testEnd:       testEnd,
+		hidrawFd:      socketFds[0],
+		testEnd:       os.NewFile(uintptr(socketFds[1]), "uevent-spec-hidraw-test"),
 		collectorDone: make(chan struct{}),
 	}
+
+	testEnd := seam.testEnd
 
 	previousOpen := hidrawOpen
 
@@ -175,7 +179,12 @@ func newUeventHIDSeam() *ueventHIDSeam {
 			return nil, errUeventSpecOpenFailed
 		}
 
-		return deviceEnd, nil
+		duplicated, dupErr := unix.Dup(seam.hidrawFd)
+		if dupErr != nil {
+			return nil, dupErr
+		}
+
+		return os.NewFile(uintptr(duplicated), "uevent-spec-hidraw"), nil
 	}
 
 	go func() {
@@ -199,7 +208,7 @@ func newUeventHIDSeam() *ueventHIDSeam {
 		// Cleanup runs after lifecycleStop's (DeferCleanup is LIFO and the
 		// daemon launched later), so closing the test end cannot race a
 		// writer: it only unblocks the collector's pending read.
-		Expect(testEnd.Close()).NotTo(HaveOccurred())
+		_ = testEnd.Close()
 		Eventually(seam.collectorDone, lifecycleTimeout).Should(
 			BeClosed(),
 			"the frame collector goroutine must exit with the seam",
@@ -207,7 +216,7 @@ func newUeventHIDSeam() *ueventHIDSeam {
 
 		hidrawOpen = previousOpen
 
-		Expect(deviceEnd.Close()).NotTo(HaveOccurred())
+		Expect(unix.Close(seam.hidrawFd)).NotTo(HaveOccurred())
 	})
 
 	return seam
@@ -247,13 +256,17 @@ func (s *ueventHIDSeam) pushFrame(report []byte) {
 	Expect(writeErr).NotTo(HaveOccurred(), "pushing a device frame into the seam")
 	Expect(written).To(Equal(len(report)), "the seam must take the whole pushed frame")
 }
-
 // ueventBranchDaemon builds an absent-camera daemon driven through run()'s
 // signal seam: the uevent listener and the probe are scripted, the polling
 // ticker is parked, and applyProbeResultLocked binds the probed node's
 // transport to the socketpair seam, so the branch's reports arrive at the
 // spec instead of at hardware.
-func ueventBranchDaemon(camera pixy.DesiredCameraMode, probes *scriptedProbe, events *scriptedUevents, seam *ueventHIDSeam) *Daemon {
+func ueventBranchDaemon(
+	camera pixy.DesiredCameraMode,
+	probes *scriptedProbe,
+	events *scriptedUevents,
+	seam *ueventHIDSeam,
+) *Daemon {
 	GinkgoHelper()
 
 	daemon := newSpecDaemon(camera, "", "", withAutoOff(), withConfig(specShortDir()))
