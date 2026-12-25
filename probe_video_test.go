@@ -40,8 +40,9 @@ func TestProbeVideo4linux_PikoDualFound(t *testing.T) {
 	})
 
 	result, model, unsupported := probeVideo4linux(root, nil)
-	if result != testVideoDev || model != pixy.ModelPikoDual {
-		t.Errorf("probeVideo4linux = (%s, %q), want (%s, %q)", result, model, testVideoDev, pixy.ModelPikoDual)
+	want := "/dev/" + testVideoDev0
+	if result != want || model != pixy.ModelPikoDual {
+		t.Errorf("probeVideo4linux = (%s, %q), want (%s, %q)", result, model, want, pixy.ModelPikoDual)
 	}
 
 	if unsupported != "" {
@@ -134,7 +135,7 @@ func TestProbeVideo4linux_FixedEMEETRecognizedNotControllable(t *testing.T) {
 	}
 
 	// But it IS recognized with an actionable hint.
-	for _, want := range []string{"EMEET C960", "0x003f", "/dev/video0"} {
+	for _, want := range []string{"EMEET C960", "0x003f", "/dev/" + testVideoDev0} {
 		if !strings.Contains(unsupported, want) {
 			t.Errorf("hint %q missing %q", unsupported, want)
 		}
@@ -174,8 +175,8 @@ func TestProbeVideo4linux_ExtraProductIDTreatedAsPIXY(t *testing.T) {
 	result, model, unsupported := probeVideo4linux(root, []pixy.USBProductID{0x0119})
 
 	// Then the device is controllable under a visible custom model name
-	if result != "/dev/video0" {
-		t.Errorf("expected /dev/video0, got %s", result)
+	if result != "/dev/"+testVideoDev0 {
+		t.Errorf("expected /dev/%s, got %s", testVideoDev0, result)
 	}
 
 	if model != pixy.Model("PIXY (PID 0x0119)") {
@@ -201,8 +202,8 @@ func TestProbeVideo4linux_PIXYWinsOverFixedEMEET(t *testing.T) {
 	result, model, unsupported := probeVideo4linux(root, nil)
 
 	// Then the PIXY wins and no unsupported hint leaks
-	if result != "/dev/video2" {
-		t.Errorf("expected /dev/video2, got %s", result)
+	if result != "/dev/"+testVideoDev2 {
+		t.Errorf("expected /dev/%s, got %s", testVideoDev2, result)
 	}
 
 	if model != pixy.ModelOriginal {
@@ -218,7 +219,7 @@ func TestUnsupportedEMEETFromUevent_ControllableDeviceYieldsEmpty(t *testing.T) 
 	t.Parallel()
 
 	uevent := []byte("PRODUCT=328f/00c0/2004\n")
-	if hint := unsupportedEMEETFromUevent(uevent, "PRODUCT=", "/", 0, 1, "/dev/video0"); hint != "" {
+	if hint := unsupportedEMEETFromUevent(uevent, "PRODUCT=", "/", 0, 1, "/dev/"+testVideoDev0); hint != "" {
 		t.Errorf("expected empty hint for controllable PIXY, got %q", hint)
 	}
 }
@@ -271,8 +272,8 @@ func TestProbeVideo4linux_MultipleCamerasPIXYSecond(t *testing.T) {
 	result, _, _ := probeVideo4linux(root, nil)
 
 	// Then the PIXY is found even though it's not the first device
-	if result != "/dev/video2" {
-		t.Errorf("expected /dev/video2, got %s", result)
+	if result != "/dev/"+testVideoDev2 {
+		t.Errorf("expected /dev/%s, got %s", testVideoDev2, result)
 	}
 }
 
