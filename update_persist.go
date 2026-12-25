@@ -32,7 +32,7 @@ type persistedUpdateCheck struct {
 	// RetryAfter is the rate-limit not-before pending at persist time, zero
 	// (and omitted on the wire) when no wait was pending; a file from before
 	// the field existed loads as zero.
-	RetryAfter time.Time `json:"retryAfter,omitempty"`
+	RetryAfter time.Time `json:"retryAfter,omitzero"`
 }
 
 func (d *Daemon) updateCheckStatePath() string {
@@ -122,17 +122,17 @@ func (d *Daemon) writeUpdateCheckState(record persistedUpdateCheck) error { //no
 	return nil
 }
 
-func (d *Daemon) persistUpdateCheck(at time.Time) {
+func (d *Daemon) persistUpdateCheck(checkedAt time.Time) {
 	// Only a not-before still in the future is a pending wait; an elapsed
 	// one imposes nothing and would otherwise survive every later restart.
 	retryAfter := time.Time{}
-	if pending := d.updates.retryNotBefore(); pending.After(at) {
+	if pending := d.updates.retryNotBefore(); pending.After(checkedAt) {
 		retryAfter = pending.UTC()
 	}
 
 	record := persistedUpdateCheck{
 		SchemaVersion: updateCheckStateVersion,
-		LastCheck:     at.UTC(),
+		LastCheck:     checkedAt.UTC(),
 		Update:        d.updates.get(),
 		RetryAfter:    retryAfter,
 	}

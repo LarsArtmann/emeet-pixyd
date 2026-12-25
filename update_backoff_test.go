@@ -417,6 +417,7 @@ func TestRunUpdateChecker_SecondFetchAfterInjectedInterval(t *testing.T) {
 
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
 		fixture.releaseCalls++
+
 		fetchTimes = append(fetchTimes, time.Now())
 
 		return fixture.release, fixture.err
