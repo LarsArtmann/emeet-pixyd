@@ -82,8 +82,8 @@ func TestSSEEndpoint_PTZReturnsPatchSignals(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw7",
+		testVideoDev,
+		testHIDDev,
 		withSim,
 		withNoopParsePTZ(),
 		withSeededPTZCache(),
@@ -263,8 +263,8 @@ func TestSSEEndpoint_ChangeBetweenSnapshotAndLoopIsDelivered(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw7",
+		testVideoDev,
+		testHIDDev,
 		withNoopV4L2(),
 		func(daemon *Daemon) {
 			changeState := sync.OnceFunc(func() {
@@ -542,8 +542,8 @@ func TestHandlePTZ_ErrorReturnsFullPanelPatch(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw7",
+		testVideoDev,
+		testHIDDev,
 		withNoopParsePTZ(),
 		withSeededPTZCache(),
 		withFailingV4L2,
