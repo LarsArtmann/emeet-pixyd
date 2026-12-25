@@ -6,7 +6,7 @@
     <title>Library utilization review: emeet-pixyd, 2026-12-04</title>
     <style>
       /* =========================================================================
-         BAUHAUS DARK — Dashboard template
+         BAUHAUS DARK, Dashboard template
          Design language: form follows function. Primary colors on graphite.
          Zero external dependencies: system fonts, no CDN, no build step.
          Token architecture: see references/bauhaus-tokens.md
@@ -63,7 +63,7 @@
         --radius: 0px; /* Bauhaus default: sharp corners */
         --radius-sm: 0px;
 
-        /* --- Type stacks (system only — zero external fonts) --- */
+        /* --- Type stacks (system only, zero external fonts) --- */
         --font-heading:
           ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
           "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -837,10 +837,10 @@
     </style>
   </head>
   <body>
-    <!-- Full-bleed top bar (optional — remove for quieter reports) -->
+    <!-- Full-bleed top bar (optional, remove for quieter reports) -->
     <div class="top-bar">
       <span>LIBRARY UTILIZATION REVIEW</span>
-      <span>2026-12-04</span>
+      <span>2026-12-04, statuses refreshed 2026-12-25</span>
       <span>emeet-pixyd @ fa6807a</span>
     </div>
 
@@ -885,28 +885,33 @@
             <div class="stat-label">Modules judged (root + sub)</div>
           </div>
           <div class="stat-card stat-warn">
-            <div class="stat-value">1</div>
-            <div class="stat-label">Module in use today</div>
+            <div class="stat-value">4</div>
+            <div class="stat-label">Modules in use today</div>
           </div>
           <div class="stat-card stat-good">
-            <div class="stat-value">3</div>
-            <div class="stat-label">Modules to adopt</div>
+            <div class="stat-value">0</div>
+            <div class="stat-label">Modules still to adopt</div>
           </div>
         </div>
 
         <p>
-          emeet-pixyd depends on exactly one of the ten libraries today: <code>go-error-family</code>
-          v0.12.0, and that one is used well but not to the max. Of the other nine, only
-          <code>httputil</code> and <code>go-datastar</code> earn adoption, each for a specific part
-          of their surface. The remaining seven solve problems this daemon does not have, and
-          adopting them would add dependencies and behavior risk for no gain.
+          As of the 2026-12-25 status refresh, emeet-pixyd adopts four modules across three of the
+          ten libraries: <code>go-error-family</code> v0.12.0 (root, with <code>WithContext</code>
+          at the wrap sites and the <code>errorfamilytest</code> helpers in tests),
+          <code>httputil</code> v1.9.1 root (Recovery, RequestID, Logging, SecurityHeaders only),
+          <code>go-datastar/static</code> v0.8.0 and <code>go-datastar/datastartest</code> v0.7.0
+          (test-only). Not adopted: the <code>httputil</code> <code>server_timing</code> and
+          <code>endpoints</code> packages, the CSRF middleware (owner decision pending, TODO_LIST
+          #210), the go-datastar root and <code>broadcast</code>, the go-sse root, go-htmx,
+          go-retry, go-idempotency, go-business-rules, go-etag and go-codec, each for a concrete
+          misfit recorded in its report.
         </p>
 
         <div class="callout callout-warning">
           <strong>Most valuable single change</strong>
-          Adopt <code>go-datastar/static v0.8.0</code>. The daemon ships a hand-downloaded
-          <code>datastar.js</code> v1.0.2 with no version test and no update path, two client
-          releases behind what the library embeds and pins by sha256.
+          Decide on CSRF protection (owner decision pending, TODO_LIST #210). The camera-control
+          POSTs stay unauthenticated, and <code>httputil.CSRFMiddleware</code> is the answer once
+          its token is wired into every DataStar request.
         </div>
 
         <h2 id="matrix"><span class="num">01</span>Verdict matrix</h2>
@@ -926,26 +931,26 @@
               <td>v0.12.0</td>
               <td><span class="badge badge-fixed">USED, EXPAND</span></td>
               <td>root</td>
-              <td>Construction and exit/HTTP mapping are at ceiling; context enrichment and the test helpers are unused.</td>
+              <td>Construction and boundary mapping are at ceiling; WithContext and the errorfamilytest helpers are adopted.</td>
             </tr>
             <tr>
               <td><a href="httputil.md">httputil</a></td>
               <td>v1.9.1</td>
-              <td><span class="badge badge-fixed">ADOPT, partial</span></td>
-              <td>none</td>
-              <td>Replaces the hand-rolled chain and adds the missing panic recovery. Blocked first on a stream-safety fix.</td>
+              <td><span class="badge badge-fixed">ADOPTED, root</span></td>
+              <td>root</td>
+              <td>ADOPT (root module, partial chain: Recovery, RequestID, Logging, SecurityHeaders). server_timing: DO NOT ADOPT. endpoints: DO NOT ADOPT.</td>
             </tr>
             <tr>
               <td><a href="go-datastar.md">go-datastar</a></td>
               <td>v0.7.0</td>
-              <td><span class="badge badge-fixed">ADOPT, partial</span></td>
-              <td>none</td>
+              <td><span class="badge badge-fixed">ADOPTED, static + datastartest</span></td>
+              <td>static v0.8.0, datastartest v0.7.0 (test-only)</td>
               <td>Take <code>static</code> and <code>datastartest</code>. Not the root SDK swap, not <code>broadcast</code>.</td>
             </tr>
             <tr>
               <td><a href="go-sse.md">go-sse</a></td>
               <td>v0.7.0</td>
-              <td><span class="badge badge-medium">DO NOT ADOPT root</span></td>
+              <td><span class="badge badge-medium">NOT ADOPTED, covered by datastartest</span></td>
               <td>none</td>
               <td>The local 70-line hub is the right design. <code>ssetest</code> is covered by <code>datastartest</code>.</td>
             </tr>
@@ -1012,11 +1017,11 @@
             <tr><td>go-error-family/diagnose/git</td><td>v0.5.4</td><td><span class="badge badge-low">WONT</span></td></tr>
             <tr><td>go-error-family/diagnose/postgres</td><td>v0.5.4</td><td><span class="badge badge-low">WONT</span></td></tr>
             <tr><td>go-error-family/examples</td><td>v0.3.2</td><td><span class="badge badge-low">N/A</span></td></tr>
-            <tr><td>httputil</td><td>v1.9.1</td><td><span class="badge badge-fixed">ADOPT, partial chain</span></td></tr>
+            <tr><td>httputil</td><td>v1.9.1</td><td><span class="badge badge-fixed">ADOPTED, root</span></td></tr>
             <tr><td>httputil/server_timing</td><td>v1.0.3</td><td><span class="badge badge-low">DO NOT ADOPT</span></td></tr>
             <tr><td>httputil/endpoints</td><td>v0.2.0</td><td><span class="badge badge-low">DO NOT ADOPT</span></td></tr>
-            <tr><td>go-datastar/static</td><td>v0.8.0</td><td><span class="badge badge-fixed">ADOPT, P1</span></td></tr>
-            <tr><td>go-datastar/datastartest</td><td>v0.7.0</td><td><span class="badge badge-fixed">ADOPT, P2, test-only</span></td></tr>
+            <tr><td>go-datastar/static</td><td>v0.8.0</td><td><span class="badge badge-fixed">ADOPTED</span></td></tr>
+            <tr><td>go-datastar/datastartest</td><td>v0.7.0</td><td><span class="badge badge-fixed">ADOPTED, test-only</span></td></tr>
             <tr><td>go-datastar</td><td>v0.7.0</td><td><span class="badge badge-low">WONT</span></td></tr>
             <tr><td>go-datastar/broadcast</td><td>v0.7.0</td><td><span class="badge badge-low">WONT</span></td></tr>
             <tr><td>go-sse</td><td>v0.7.0</td><td><span class="badge badge-low">DO NOT ADOPT</span></td></tr>
@@ -1050,7 +1055,7 @@
         <div class="migration-step">
           <div class="migration-num">1</div>
           <div class="migration-content">
-            <h4>P1: Adopt go-datastar/static v0.8.0</h4>
+            <h4>P1: Adopt go-datastar/static v0.8.0 (RESOLVED, see the usage section)</h4>
             <p>
               Serve <code>static.Bytes()</code> in place of <code>static/datastar.js</code>, add a
               test that the bundle header equals <code>static.Version</code>, and key the script
@@ -1062,7 +1067,7 @@
         <div class="migration-step">
           <div class="migration-num">2</div>
           <div class="migration-content">
-            <h4>P2: Make the HTTP server stream-safe, then adopt httputil v1.9.1</h4>
+            <h4>P2: Make the HTTP server stream-safe, then adopt httputil v1.9.1 (RESOLVED, see the usage section)</h4>
             <p>
               Set <code>WriteTimeout: 0</code> and drop the two per-stream deadline clears. Verified
               blocker: through <code>httputil.Logging</code> the deadline call fails, because the
@@ -1075,7 +1080,7 @@
         <div class="migration-step">
           <div class="migration-num">3</div>
           <div class="migration-content">
-            <h4>P2, owner decision: CSRF protection on the action endpoints</h4>
+            <h4>P2, owner decision: CSRF protection on the action endpoints (OPEN, TODO_LIST #210)</h4>
             <p>
               No handler checks <code>Origin</code>, <code>Sec-Fetch-Site</code> or <code>Host</code>,
               so any page open in the browser can POST to the unauthenticated camera-control
@@ -1087,7 +1092,7 @@
         <div class="migration-step">
           <div class="migration-num">4</div>
           <div class="migration-content">
-            <h4>P2: go-error-family, context and test helpers</h4>
+            <h4>P2: go-error-family, context and test helpers (RESOLVED, see the usage section)</h4>
             <p>
               Attach <code>WithContext</code> at the hidraw, identity, motor and socket wrap sites so
               <code>LogError</code> emits structured fields, and replace 34 hand-written assertions
@@ -1099,7 +1104,7 @@
         <div class="migration-step">
           <div class="migration-num">5</div>
           <div class="migration-content">
-            <h4>P2: Adopt go-datastar/datastartest v0.7.0, test-only</h4>
+            <h4>P2: Adopt go-datastar/datastartest v0.7.0, test-only (RESOLVED, see the usage section)</h4>
             <p>
               Replace line-by-line SSE matching in <code>sse_test.go</code> with typed event,
               element, signal and script assertions. Test-only; brings <code>go-sse</code> and
