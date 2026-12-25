@@ -151,15 +151,18 @@ func (u *updateState) markChecked(at time.Time) {
 
 // adopt installs a persisted observation at startup: the last verdict, when
 // it was checked, and the persisted rate-limit not-before (zero when the
-// file carried none). Nothing is pending in memory yet, so the not-before is
-// recorded as-is.
+// file carried none). A not-before only ever EXTENDS a pending wait, never
+// shortens one, mirroring deferFetch.
 func (u *updateState) adopt(update *UpdateInfo, lastCheck, retryAfter time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.update = update
 	u.lastCheck = lastCheck
-	u.retryAfter = retryAfter
+
+	if retryAfter.After(u.retryAfter) {
+		u.retryAfter = retryAfter
+	}
 }
 
 // deferFetch keeps the LATER of the pending and the given not-before: a
