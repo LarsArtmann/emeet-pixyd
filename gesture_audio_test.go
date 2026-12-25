@@ -160,7 +160,7 @@ func TestHandleTogglePrivacy_FromPrivacy(t *testing.T) {
 
 	d := newTestDaemon(
 		t,
-		pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw7",
+		pixy.DesiredPrivacy, testVideoDev, testHIDDev,
 		withCaptureTracking(&stateArg),
 	)
 
@@ -179,7 +179,7 @@ func TestHandleTogglePrivacy_FromTracking(t *testing.T) {
 
 	d := newTestDaemon(
 		t,
-		pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7",
+		pixy.DesiredTracking, testVideoDev, testHIDDev,
 		withCaptureTracking(&stateArg),
 	)
 
@@ -198,7 +198,7 @@ func TestHandleTogglePrivacy_FromIdle(t *testing.T) {
 
 	d := newTestDaemon(
 		t,
-		pixy.DesiredIdle, "/dev/video0", "/dev/hidraw7",
+		pixy.DesiredIdle, testVideoDev, testHIDDev,
 		withCaptureTracking(&stateArg),
 	)
 

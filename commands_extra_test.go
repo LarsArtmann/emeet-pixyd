@@ -25,7 +25,7 @@ func TestHandleCommandStatus(t *testing.T) {
 func TestHandleCommandUnknown(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "/dev/hidraw0")
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev)
 
 	result := d.handleCommand(context.Background(), "foobar")
 	assertEqual(t, result.String(), "error: unknown command: foobar")
@@ -53,7 +53,7 @@ func TestHandleCommandAutoToggle(t *testing.T) {
 func TestHandleCommandAudioInvalid(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "/dev/hidraw0")
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev)
 
 	result := d.handleCommand(context.Background(), "audio xyz")
 	if result.String() == "" || !strings.HasPrefix(result.String(), "error: audio xyz:") {
@@ -142,7 +142,7 @@ func TestHandleCommandTogglePrivacy(t *testing.T) {
 
 	d := newTestDaemon(
 		t,
-		pixy.DesiredPrivacy, testVideoDev, "/dev/hidraw0",
+		pixy.DesiredPrivacy, testVideoDev, testHIDDev,
 		withCaptureTrackingSlice(&captured),
 	)
 
