@@ -18,14 +18,17 @@ import { expect, test } from "@playwright/test";
 
 const LIVE_UPDATE_TIMEOUT = 20_000;
 
-// static/app.js stream backoff: STREAM_RETRY_INITIAL_MS = 3000, doubled per
-// failed attempt (6000 next), capped at STREAM_RETRY_MAX_MS = 30000. The first
-// retry fires 3000ms after the first error event, the second cannot fire
-// before 3000 + 6000 = 9000ms after it, so an 8s observation window that opens
-// at the first answer can contain at most the initial request plus the first
-// retry.
+// /api/stream request arithmetic for the 8s observation window, derived from
+// static/app.js and the page's connect sequence:
+//   1. the server-rendered preview <img src="/api/stream">,
+//   2. the SSE initial patch re-renders the preview stage and the fresh img
+//      node fetches /api/stream again (measured 65ms after load in a trace),
+//   3. scheduled retries carry ?ts and fire at least STREAM_RETRY_INITIAL_MS
+//      = 3000ms after the last error, doubled per attempt (6000ms next), so
+//      the second retry cannot fire before 3000 + 6000 = 9000ms after the
+//      last error, beyond the 8s window: at most one retry lands inside.
 const STREAM_OBSERVATION_WINDOW_MS = 8_000;
-const MAX_STREAM_REQUESTS_IN_WINDOW = 2;
+const MAX_STREAM_REQUESTS_IN_WINDOW = 3;
 
 const MODES = {
   Idle: { camera: "idle", endpoint: "/ui/idle" },
