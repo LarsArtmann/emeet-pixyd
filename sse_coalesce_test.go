@@ -22,8 +22,8 @@ func TestSSEEndpoint_BurstCoalescesIntoOnePanelPatch(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw7",
+		testVideoDev,
+		testHIDDev,
 		withNoopV4L2(),
 		func(daemon *Daemon) {
 			modes := []pixy.DesiredCameraMode{pixy.DesiredTracking, pixy.DesiredPrivacy}

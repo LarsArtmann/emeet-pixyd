@@ -199,7 +199,7 @@ func TestReconcile_ReassertsPersistedSpeeds(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, "/dev/video0", "/dev/hidraw0", withSim)
+	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
 	d.persistedIntent.Store(true)
 
 	d.mu.Lock()

@@ -70,8 +70,8 @@ func TestDatastarTest_SignalPatch(t *testing.T) {
 	d := newTestDaemon(
 		t,
 		pixy.DesiredTracking,
-		"/dev/video0",
-		"/dev/hidraw7",
+		testVideoDev,
+		testHIDDev,
 		withSim,
 		withNoopParsePTZ(),
 		withSeededPTZCache(),
