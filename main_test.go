@@ -12,9 +12,15 @@ import (
 	errorfamily "github.com/larsartmann/go-error-family"
 )
 
+// testVideoDev and testHIDDev are deliberately impossible device paths: the
+// kernel and udev create only flat /dev/video<N> and /dev/hidraw<N> nodes, so
+// a subdirectory path can never name a device node on any machine. The
+// maintainer's desk has the real PIXY at the flat paths (owned by the running
+// system daemon); real-looking constants here once let tests reach it through
+// the default (real) HID/V4L2 openers.
 const (
-	testVideoDev = "/dev/video0"
-	testHIDDev   = "/dev/hidraw7"
+	testVideoDev = "/dev/video/testonly0"
+	testHIDDev   = "/dev/hidraw/testonly0"
 )
 
 const (
@@ -95,7 +101,7 @@ func withCommander(runner CommandRunner) testDaemonOption {
 }
 
 // withNoopParsePTZ wires a deterministic parsePTZ stub (the home position) so
-// relative-mode PTZ commands (e.g. "tilt -30") don't read real /dev/video0
+// relative-mode PTZ commands (e.g. "tilt -30") don't read real camera
 // hardware state.
 func withNoopParsePTZ() testDaemonOption {
 	return func(d *Daemon) { d.deps.parsePTZ = noopParsePTZ }
@@ -425,8 +431,8 @@ func testV4L2ProbesPIXY(t *testing.T, devices []fakeVideoDev) {
 	createFakeVideo4linux(t, root, devices)
 
 	result, _, _ := probeVideo4linux(root, nil)
-	if result != testVideoDev {
-		t.Errorf("expected /dev/video0, got %s", result)
+	if want := "/dev/" + testVideoDev0; result != want {
+		t.Errorf("expected %s, got %s", want, result)
 	}
 }
 
