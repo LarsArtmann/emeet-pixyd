@@ -86,7 +86,7 @@ func TestWebUIE2E(t *testing.T) {
 		withNoopParsePTZ(),
 	)
 
-	// TODO #262: test-only presence hook. The probe stub reads this flag, and
+	// Item #262: test-only presence hook. The probe stub reads this flag, and
 	// the /__test/presence route below flips it and then runs the same
 	// re-probe-and-reconcile path the netlink uevent branch of eventLoop runs,
 	// so a spec can take the panel offline and back without a reload and
@@ -125,6 +125,7 @@ func TestWebUIE2E(t *testing.T) {
 
 			return
 		}
+
 		if unmarshalErr := json.Unmarshal(body, &payload); unmarshalErr != nil {
 			http.Error(responseWriter, `presence hook: body must be {"online": true|false}`, http.StatusBadRequest)
 
