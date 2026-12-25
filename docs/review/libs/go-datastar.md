@@ -1,5 +1,7 @@
 # Library review: larsartmann/go-datastar
 
+Usage sections re-verified 2026-12-25.
+
 **Verdict: ADOPT, partial.** emeet-pixyd does not use go-datastar at all today; it drives the upstream SDK directly and hand-rolls the three things the library packages: a 70-line fan-out hub, a 56 KB self-hosted `datastar.js` with no update mechanism, and line-by-line SSE assertions in tests. go-datastar is NOT a wrapper of the upstream SDK but a reimplementation on `go-sse`, so a full swap of the SDK is a rewrite with no functional gain for this daemon; the `static` and `datastartest` sub-modules, however, are drop-in wins that work alongside the existing SDK.
 
 ## Versions reviewed
