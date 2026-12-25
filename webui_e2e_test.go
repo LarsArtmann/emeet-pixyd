@@ -69,7 +69,7 @@ func TestWebUIE2E(t *testing.T) {
 		skipOrFatal(t, "pnpm is not on PATH, install it first: "+lookErr.Error())
 	}
 
-	_, withSimulator := withPixySimulator()
+	simulator, withSimulator := withPixySimulator()
 
 	// A path under a temp dir can never name a real camera node: ffmpeg fails
 	// fast on the missing input, yet the stream handler still runs its real
@@ -146,6 +146,15 @@ func TestWebUIE2E(t *testing.T) {
 		oldVideo, oldHidraw := d.videoDev, d.hidrawDev
 		probe := d.deps.probeDevices(d.config.ExtraProductIDs)
 		d.applyProbeResultLocked(probe)
+
+		// applyProbeResultLocked rebuilds d.hidDev as a real hidraw device for
+		// the fake node. This host has no such node (and the real ones belong
+		// to the daemon), so put the protocol simulator back: the re-assert on
+		// reappear must talk to the simulator, never to a /dev/hidraw* node.
+		if payload.Online {
+			d.hidDev = simulator
+		}
+
 		newVideo, newHidraw := d.videoDev, d.hidrawDev
 		d.mu.Unlock()
 		d.broadcastStateChanged()
