@@ -17,13 +17,14 @@ const (
 	staleCheckAge    = 25 * time.Hour
 	probeWindowDelay = 250 * time.Millisecond
 	readOnlyDirPerm  = 0o500
+	testBuildVersion = "v0.5.0"
 )
 
-func overrideBuildVersion(t *testing.T, version string) {
+func overrideBuildVersion(t *testing.T) {
 	t.Helper()
 
 	previous := buildVersion
-	buildVersion = version
+	buildVersion = testBuildVersion
 
 	t.Cleanup(func() { buildVersion = previous })
 }
@@ -207,7 +208,7 @@ func TestUpdateCheckState_DevBuildAndDisabledCheckLeaveFileUntouched(t *testing.
 //nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_RecentPersistedCheckDefersFirstFetch(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t, "v0.5.0")
+	overrideBuildVersion(t)
 
 	fixture.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 	fixture.persistUpdateCheck(time.Now().Add(-freshCheckAge))
@@ -233,7 +234,7 @@ func TestRunUpdateChecker_RecentPersistedCheckDefersFirstFetch(t *testing.T) {
 //nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_StalePersistedCheckKeepsInitialDelay(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t, "v0.5.0")
+	overrideBuildVersion(t)
 
 	fixture.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 	fixture.persistUpdateCheck(time.Now().Add(-staleCheckAge))
