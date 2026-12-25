@@ -34,6 +34,16 @@
           || lib.hasSuffix ".templ" file.name
         ) ./.)
         ./static
+        # The native-package payload package.nix installs (nfpms contents
+        # entries without a packager filter): without these the derivation
+        # source carries no packaging files and the install steps cannot find
+        # them.
+        ./packaging/70-emeet-pixy.rules
+        ./packaging/emeet-pixyd.service
+        ./packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml
+        ./packaging/man/emeet-pixyd.1
+        ./packaging/man/emeet-pixy.1
+        ./README.md
       ];
 
       src = lib.fileset.toSource {
