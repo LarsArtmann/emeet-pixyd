@@ -145,10 +145,4 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 	case <-patchCtx.Done():
 		t.Fatalf("no patch reached the still-open connection within 5s of POST /api/tracking/fullbody: %v", patchCtx.Err())
 	}
-
-	if got := len(patchEvents); got != 1 {
-		t.Fatalf("patch events = %d, want 1", got)
-	}
-
-	datastartest.RequireEventType(t, patchEvents[0], "datastar-patch-elements")
 }

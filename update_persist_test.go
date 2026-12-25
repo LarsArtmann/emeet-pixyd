@@ -140,7 +140,8 @@ func TestAdoptPersistedUpdateCheck_MissingFileFallsBack(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
 	ctx := context.Background()
 
-	if got := fixture.adoptPersistedUpdateCheck(ctx, time.Now(), productionUpdateCadence()); got != updateCheckInitialDelay {
+	got := fixture.adoptPersistedUpdateCheck(ctx, time.Now(), productionUpdateCadence())
+	if got != updateCheckInitialDelay {
 		t.Errorf("first-fetch delay = %v, want the plain initial delay without a persisted file", got)
 	}
 
