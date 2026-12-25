@@ -17,6 +17,12 @@ const (
 	// package's changelog for it; both lines are extracted verbatim below.
 	smokeVersionLinePattern = `version="\$\{GITHUB_REF_NAME#v\}"`
 	smokeGrepLinePattern    = `grep -q "(\^emeet-pixyd \(\$\{version%%-\*\}-\[0-9\]\[0-9\]\*\))"`
+
+	// The validate job proves the same grep on every push, against a snapshot
+	// built with GORELEASER_CURRENT_TAG set to the newest CHANGELOG version;
+	// the two pattern strings are pinned byte-identical so they cannot drift.
+	validateWorkflowPath    = ".github/workflows/go-test.yml"
+	validateTagTimeStepName = "Prove the tag-time paths without a tag"
 )
 
 // TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog pins the smoke step's
@@ -66,6 +72,49 @@ func TestPackaging_ReleaseWorkflowSmokeGrepMatchesChangelog(t *testing.T) {
 		packageLogPath,
 		entryLine,
 	)
+}
+
+// TestPackaging_ValidateWorkflowTagTimeGrepMatchesReleaseSmokeGrep pins the
+// validate job's tag-time Debian changelog grep to the release workflow's
+// smoke grep: the two pattern strings must stay byte-identical, so the check
+// proven on every push cannot drift from the one that gates the published
+// package.
+func TestPackaging_ValidateWorkflowTagTimeGrepMatchesReleaseSmokeGrep(t *testing.T) {
+	t.Parallel()
+
+	release := readRepoFile(t, releaseWorkflowPath)
+	want := releaseWorkflowSmokeGrepTemplate(t, release)
+
+	validate := readRepoFile(t, validateWorkflowPath)
+	stepStart := strings.Index(validate, "name: "+validateTagTimeStepName)
+
+	if stepStart < 0 {
+		t.Fatalf(
+			"validate workflow %s has no step %q: the tag-time Debian changelog grep is unpinned",
+			validateWorkflowPath,
+			validateTagTimeStepName,
+		)
+	}
+
+	got := regexp.MustCompile(smokeGrepLinePattern).FindStringSubmatch(validate[stepStart:])
+
+	if got == nil {
+		t.Fatalf(
+			"step %q in %s no longer greps the Debian changelog with a pattern built from the tag (expected grep -q \"^emeet-pixyd (${version%%-*}-[0-9][0-9]*)\")",
+			validateTagTimeStepName,
+			validateWorkflowPath,
+		)
+	}
+
+	if got[1] != want {
+		t.Fatalf(
+			"the tag-time changelog pattern %q in %s drifted from the release smoke pattern %q in %s: the two must stay byte-identical",
+			got[1],
+			validateWorkflowPath,
+			want,
+			releaseWorkflowPath,
+		)
+	}
 }
 
 // releaseWorkflowSmokeGrepTemplate extracts the changelog grep pattern from the

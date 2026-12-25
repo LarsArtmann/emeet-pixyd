@@ -23,7 +23,7 @@ import (
 func newStreamDaemon(t *testing.T) (*Daemon, *httptest.Server) {
 	t.Helper()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
 	server := newTestWebServer(t, d)
 
 	return d, server
@@ -72,7 +72,7 @@ while :; do sleep 1; done
 `
 
 // withFakeFFmpeg puts a scripted ffmpeg first on PATH, so the stream tests
-// never depend on a real ffmpeg or a real /dev/video0 being present.
+// never depend on a real ffmpeg or a real video node being present.
 func withFakeFFmpeg(t *testing.T) {
 	t.Helper()
 
@@ -128,7 +128,7 @@ func TestHandleStream_FramesFromFFmpeg(t *testing.T) { //nolint:paralleltest // 
 func TestHandleStream_RefusedInPrivacyMode(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev)
 	server := newTestWebServer(t, d)
 
 	resp := getStream(t, server.URL+"/api/stream")
@@ -150,7 +150,7 @@ func TestHandleStream_RefusedInPrivacyMode(t *testing.T) {
 func TestHandleSnapshot_RefusedInPrivacyMode(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev)
 	d.lastFrame.Set([]byte{0xFF, 0xD8, 0x42, 0xFF, 0xD9})
 	server := newTestWebServer(t, d)
 
@@ -184,7 +184,7 @@ func TestSetTracking_PrivacyClearsCachedFrame(t *testing.T) {
 func TestHandleSnapshot_NoFrame(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
 	server := newTestWebServer(t, d)
 
 	resp := getStream(t, server.URL+"/api/snapshot")
@@ -196,7 +196,7 @@ func TestHandleSnapshot_NoFrame(t *testing.T) {
 func TestHandleSnapshot_WithFrame(t *testing.T) {
 	t.Parallel()
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
 	d.lastFrame.Set([]byte{0xFF, 0xD8, 0x42, 0xFF, 0xD9})
 	webSrv := &webServer{daemon: d}
 	mux := newWebMux(webSrv)
@@ -322,7 +322,7 @@ while :; do sleep 1; done
 }
 
 // withPidfileFakeFFmpeg puts the pidfile-recording scripted ffmpeg first on
-// PATH, so the privacy-abort test runs without a real ffmpeg or /dev/video0.
+// PATH, so the privacy-abort test runs without a real ffmpeg or video node.
 func withPidfileFakeFFmpeg(t *testing.T, pidFile string) {
 	t.Helper()
 
@@ -346,7 +346,7 @@ func TestHandleStream_PrivacyChangeUnblocksStalledWriter(t *testing.T) { //nolin
 	pidFile := filepath.Join(t.TempDir(), "fake-ffmpeg.pid")
 	withPidfileFakeFFmpeg(t, pidFile)
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
 	webSrv := &webServer{daemon: d}
 
 	writer := newStalledWriter()
