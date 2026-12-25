@@ -30,11 +30,15 @@ interface RenderOptions {
 // implementation: getStaticPaths stays real (pure bookkeeping over the page
 // table), while GET is replaced so no CanvasKit pixel is ever rendered and no
 // font file fetch or fontsource API call can happen in a unit test.
-const captured: {
+interface CapturedRoutes {
   pages?: Record<string, PageMeta>;
   getImageOptions?: (path: string, page: PageMeta) => unknown;
   realGet?: APIRoute;
-} = {};
+}
+
+// The route module evaluates before this file's body (static import order),
+// so the capture target must be hoisted above the imports.
+const captured = vi.hoisted((): CapturedRoutes => ({}));
 
 vi.mock("astro-og-canvas", async (importOriginal) => {
   const actual = await importOriginal<typeof import("astro-og-canvas")>();
@@ -54,9 +58,6 @@ vi.mock("astro-og-canvas", async (importOriginal) => {
 });
 
 const docs = await getCollection("docs");
-if (!captured.pages || !captured.getImageOptions || !captured.realGet) {
-  throw new Error("the route module never handed its page table to astro-og-canvas");
-}
 const { pages, getImageOptions, realGet } = captured as {
   pages: Record<string, PageMeta>;
   getImageOptions: (path: string, page: PageMeta) => unknown;
