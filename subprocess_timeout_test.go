@@ -47,7 +47,7 @@ func TestV4L2Set_HungCommanderIsBounded(t *testing.T) {
 
 	start := time.Now()
 
-	err := d.v4l2Set(context.Background(), "/dev/video0", "pan_absolute", "1000")
+	err := d.v4l2Set(context.Background(), testVideoDev, "pan_absolute", "1000")
 	if err == nil {
 		t.Fatal("expected error from hung commander")
 	}
@@ -78,7 +78,7 @@ func TestParsePTZValues_HungCommanderIsBounded(t *testing.T) {
 
 	start := time.Now()
 
-	vals, err := d.parsePTZValues(ctx, "/dev/video0")
+	vals, err := d.parsePTZValues(ctx, testVideoDev)
 
 	if vals != (pixy.PTZValues{}) {
 		t.Errorf("expected zero PTZValues on read failure, got %+v", vals)
@@ -141,7 +141,7 @@ func TestStream_SilentFFmpegBoundedAndHealthyStarts(t *testing.T) {
 
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	d := newTestDaemon(t, pixy.DesiredTracking, "/dev/video0", "/dev/hidraw7")
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
 	webSrv := &webServer{daemon: d}
 
 	silent := httptest.NewRecorder()
