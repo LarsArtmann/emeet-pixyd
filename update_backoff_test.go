@@ -275,7 +275,7 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 	overrideUpdateHTTPClient(t, server)
 
 	daemon := newTestDaemon(t, "privacy", testVideoDev, "")
-	overrideBuildVersion(t, "v0.5.0")
+	overrideBuildVersion(t)
 
 	daemon.config.UpdateCheck = true
 
@@ -303,7 +303,7 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 //nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t, "v0.5.0")
+	overrideBuildVersion(t)
 
 	fixture.config.UpdateCheck = true
 
