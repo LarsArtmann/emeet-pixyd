@@ -128,6 +128,7 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 
 			return
 		}
+
 		patchEvents <- events
 
 		patchDone <- nil
