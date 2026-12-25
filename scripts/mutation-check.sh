@@ -293,7 +293,10 @@ control_run() {
 		re="${MUT_REGEX[${i}]}"
 		bare="${re#\^}"
 		bare="${bare%\$}"
-		parts="${parts:+${parts}|}${bare}"
+		case " ${parts} " in
+		*" ${bare} "*) ;;
+		*) parts="${parts:+${parts}|}${bare}" ;;
+		esac
 	done
 	echo "clean control run: go test -count=1 -run '^(${parts})$' ."
 	if ! out="$(go test -count=1 -run "^(${parts})$" . 2>&1)"; then
@@ -338,15 +341,17 @@ run_mutant() {
 	local target="${ROOT}/${file}"
 	local snap sha_before sha_after out rc start end ms verdict
 
+	# Snapshot BEFORE the apply: the in-memory copy and its sha256 are the
+	# pristine bytes the restore must return the file to.
+	snap="$(base64 -w0 "${target}")"
+	sha_before="$(sha256sum "${target}" | awk '{print $1}')"
+
 	if ! out="$(apply_mutant "${target}" "${anchor}" "${new}" 2>&1)"; then
 		ROWS+=("$(printf '%-24s %-13s %8s  %s' "${name}" "FAIL(anchor)" '-' "${regex}")")
 		echo "${name}: FAIL(anchor): ${out}"
 		FAILED=$((FAILED + 1))
 		return 0
 	fi
-
-	snap="$(base64 -w0 "${target}")"
-	sha_before="$(sha256sum "${target}" | awk '{print $1}')"
 
 	start="$(date +%s%N)"
 	if out="$(go test -count=1 -timeout=60s -run "${regex}" "${pkg}" 2>&1)"; then
