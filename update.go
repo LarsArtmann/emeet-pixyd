@@ -47,12 +47,47 @@ const (
 	// secondary rate limit, short enough not to skip a whole day.
 	updateRateLimitDefaultBackoff = 6 * time.Hour
 
+	// updateRetryAfterMaxWait caps an honoured Retry-After: a garbage
+	// far-future header (or a multi-month secondary limit) must not silence
+	// the checker for months, so any larger wait resolves to one week.
+	updateRetryAfterMaxWait = 7 * 24 * time.Hour
+
 	// updateJitterFractionLow and updateJitterFractionHigh bound the random
 	// factor spread over every cadence wait (math/rand/v2 needs no seeding)
 	// so a fleet of installs does not call GitHub in the same second.
 	updateJitterFractionLow  = -0.10
 	updateJitterFractionHigh = 0.20
 )
+
+// updateCadence is the update checker's timing: how long after startup the
+// first fetch waits and how often it re-fetches afterwards. It rides the
+// daemon's updateState so tests can inject short values; the zero value
+// resolves to the production defaults, which is what NewDaemon's zero-valued
+// updateState carries.
+type updateCadence struct {
+	firstFetchDelay time.Duration
+	checkInterval   time.Duration
+}
+
+// resolve fills unset values with the shipped defaults so a cadence nobody
+// injected keeps the production timing (30s first fetch, 24h interval).
+func (c updateCadence) resolve() updateCadence {
+	if c.firstFetchDelay <= 0 {
+		c.firstFetchDelay = updateCheckInitialDelay
+	}
+
+	if c.checkInterval <= 0 {
+		c.checkInterval = updateCheckInterval
+	}
+
+	return c
+}
+
+// updateCadence returns the checker's timing with the shipped defaults filled
+// in for unset values.
+func (d *Daemon) updateCadence() updateCadence {
+	return d.updates.cadence.resolve()
+}
 
 // UpdateInfo describes a newer upstream release observed by the update
 // checker: the release tag as published (e.g. "v0.6.0") and the human-facing
@@ -71,6 +106,12 @@ type updateState struct {
 	update     *UpdateInfo
 	lastCheck  time.Time
 	retryAfter time.Time
+
+	// cadence is the checker's timing (see updateCadence). Tests inject
+	// short values before the checker loop starts; a production daemon
+	// leaves it zero and reads the resolved defaults. Never written after
+	// the loop starts, so reads need no lock.
+	cadence updateCadence
 }
 
 // get returns the currently known update, nil when none is known.
@@ -108,12 +149,17 @@ func (u *updateState) markChecked(at time.Time) {
 	u.lastCheck = at
 }
 
-func (u *updateState) adopt(update *UpdateInfo, lastCheck time.Time) {
+// adopt installs a persisted observation at startup: the last verdict, when
+// it was checked, and the persisted rate-limit not-before (zero when the
+// file carried none). Nothing is pending in memory yet, so the not-before is
+// recorded as-is.
+func (u *updateState) adopt(update *UpdateInfo, lastCheck, retryAfter time.Time) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 
 	u.update = update
 	u.lastCheck = lastCheck
+	u.retryAfter = retryAfter
 }
 
 // deferFetch keeps the LATER of the pending and the given not-before: a
@@ -203,7 +249,8 @@ func newUpdateRateLimitedError(retryAfter string, cause error, now time.Time) up
 
 // parseRetryAfter reads a Retry-After value in one of its two allowed
 // forms: delta-seconds or an HTTP-date. ok is false when the value is
-// absent or unparseable; a past date parses and simply imposes no wait.
+// absent or unparseable; a past date parses and simply imposes no wait; a
+// wait beyond updateRetryAfterMaxWait caps at it.
 func parseRetryAfter(value string, now time.Time) (time.Time, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -215,14 +262,24 @@ func parseRetryAfter(value string, now time.Time) (time.Time, bool) {
 			return time.Time{}, false
 		}
 
-		return now.Add(time.Duration(seconds) * time.Second), true
+		return cappedRetryNotBefore(now.Add(time.Duration(seconds)*time.Second), now), true
 	}
 
 	if when, err := http.ParseTime(value); err == nil {
-		return when, true
+		return cappedRetryNotBefore(when, now), true
 	}
 
 	return time.Time{}, false
+}
+
+// cappedRetryNotBefore clamps a not-before to updateRetryAfterMaxWait past
+// now, so a garbage far-future header cannot silence the checker for months.
+func cappedRetryNotBefore(notBefore, now time.Time) time.Time {
+	if maxWait := now.Add(updateRetryAfterMaxWait); notBefore.After(maxWait) {
+		return maxWait
+	}
+
+	return notBefore
 }
 
 // fetchJSON GETs a GitHub API endpoint and decodes its JSON body into
@@ -533,16 +590,17 @@ func (d *Daemon) newerThanCurrent(ctx context.Context, current string, release g
 }
 
 // runUpdateChecker polls the upstream release feed until ctx is done: first
-// after updateCheckInitialDelay (let startup settle behind READY=1), then
-// once per updateCheckInterval — or later, when a recent persisted verdict
-// (update-check.json in the state dir) pushes the first fetch back until the
-// daily interval has elapsed since that check, so a crash-looping daemon no
-// longer re-hits GitHub on every restart. Every cadence wait is jittered so
-// a fleet of installs does not call GitHub in the same second, and while a
-// Retry-After wait from a 403/429 answer is pending (the default backoff
-// when the header is missing) the next fetch waits until that not-before
-// instead of firing on the tick; the daemon keeps the last known verdict
-// and records nothing meanwhile. Disabled by EMEET_PIXYD_UPDATE_CHECK=off.
+// after the cadence's first-fetch delay (30s by default, letting startup
+// settle behind READY=1), then once per the cadence's check interval, or
+// later when a recent persisted verdict (update-check.json in the state
+// dir) pushes the first fetch back until the interval has elapsed since
+// that check, so a crash-looping daemon no longer re-hits GitHub on every
+// restart. Every cadence wait is jittered so a fleet of installs does not
+// call GitHub in the same second, and while a Retry-After wait from a
+// 403/429 answer is pending (the default backoff when the header is
+// missing) the next fetch waits until that not-before instead of firing on
+// the tick; the daemon keeps the last known verdict and records nothing
+// meanwhile. Disabled by EMEET_PIXYD_UPDATE_CHECK=off.
 func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	if !d.config.UpdateCheck {
 		slog.Debug("update check disabled (EMEET_PIXYD_UPDATE_CHECK)")
@@ -550,10 +608,12 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 		return
 	}
 
+	cadence := d.updateCadence()
+
 	select {
 	case <-ctx.Done():
 		return
-	case <-time.After(d.updateLoopWait(d.updateCheckFirstFetchDelay(ctx), time.Now())):
+	case <-time.After(d.updateLoopWait(d.updateCheckFirstFetchDelay(ctx, cadence), time.Now())):
 	}
 
 	for {
@@ -562,7 +622,7 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(d.updateLoopWait(updateCheckInterval, time.Now())):
+		case <-time.After(d.updateLoopWait(cadence.checkInterval, time.Now())):
 		}
 	}
 }

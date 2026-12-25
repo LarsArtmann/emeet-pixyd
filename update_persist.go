@@ -29,6 +29,10 @@ type persistedUpdateCheck struct {
 	SchemaVersion int         `json:"v"`
 	LastCheck     time.Time   `json:"lastCheck"`
 	Update        *UpdateInfo `json:"update,omitempty"`
+	// RetryAfter is the rate-limit not-before pending at persist time, zero
+	// (and omitted on the wire) when no wait was pending; a file from before
+	// the field existed loads as zero.
+	RetryAfter time.Time `json:"retryAfter,omitempty"`
 }
 
 func (d *Daemon) updateCheckStatePath() string {
@@ -119,10 +123,18 @@ func (d *Daemon) writeUpdateCheckState(record persistedUpdateCheck) error { //no
 }
 
 func (d *Daemon) persistUpdateCheck(at time.Time) {
+	// Only a not-before still in the future is a pending wait; an elapsed
+	// one imposes nothing and would otherwise survive every later restart.
+	retryAfter := time.Time{}
+	if pending := d.updates.retryNotBefore(); pending.After(at) {
+		retryAfter = pending.UTC()
+	}
+
 	record := persistedUpdateCheck{
 		SchemaVersion: updateCheckStateVersion,
 		LastCheck:     at.UTC(),
 		Update:        d.updates.get(),
+		RetryAfter:    retryAfter,
 	}
 
 	if err := d.writeUpdateCheckState(record); err != nil {
@@ -130,40 +142,44 @@ func (d *Daemon) persistUpdateCheck(at time.Time) {
 	}
 }
 
-func (d *Daemon) updateCheckFirstFetchDelay(ctx context.Context) time.Duration {
+func (d *Daemon) updateCheckFirstFetchDelay(ctx context.Context, cadence updateCadence) time.Duration {
 	if !comparableBuildVersion(buildVersion) {
-		return updateCheckInitialDelay
+		return cadence.firstFetchDelay
 	}
 
-	return d.adoptPersistedUpdateCheck(ctx, time.Now())
+	return d.adoptPersistedUpdateCheck(ctx, time.Now(), cadence)
 }
 
-func (d *Daemon) adoptPersistedUpdateCheck(ctx context.Context, now time.Time) time.Duration {
+func (d *Daemon) adoptPersistedUpdateCheck(ctx context.Context, now time.Time, cadence updateCadence) time.Duration {
 	record, err := d.readUpdateCheckState()
 	if err != nil {
 		if !errors.Is(err, errUpdateCheckStateAbsent) {
 			slog.Debug("ignoring unusable persisted update-check state", "error", err)
 		}
 
-		return updateCheckInitialDelay
+		return cadence.firstFetchDelay
 	}
 
-	d.updates.adopt(record.Update, record.LastCheck)
+	d.updates.adopt(record.Update, record.LastCheck, record.RetryAfter)
 
 	available, lastCheck := d.updates.metricsSnapshot()
 	recordUpdateMetrics(ctx, available, lastCheck)
 
-	return updateCheckStartupDelay(record.LastCheck, now)
+	return updateCheckStartupDelay(record.LastCheck, now, cadence)
 }
 
-func updateCheckStartupDelay(lastCheck, now time.Time) time.Duration {
+// updateCheckStartupDelay defers the first fetch until a full check interval
+// has passed since a persisted check: a younger check waits the remainder of
+// the interval, an older one (or a missing check) keeps the first-fetch
+// delay.
+func updateCheckStartupDelay(lastCheck, now time.Time, cadence updateCadence) time.Duration {
 	age := max(now.Sub(lastCheck), 0)
 
-	if age >= updateCheckInterval {
-		return updateCheckInitialDelay
+	if age >= cadence.checkInterval {
+		return cadence.firstFetchDelay
 	}
 
-	return updateCheckInterval - age
+	return cadence.checkInterval - age
 }
 
 func comparableBuildVersion(version string) bool {
