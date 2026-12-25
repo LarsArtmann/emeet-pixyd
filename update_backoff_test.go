@@ -25,6 +25,18 @@ const (
 	// the fetch once the not-before has passed.
 	retryWaitProbeShort = probeWindowDelay / 2
 
+	// cadenceProbeFirstDelay sits mid-probe-window so the first fetch lands
+	// inside it; a loop still on the production 30s delay would fetch never.
+	cadenceProbeFirstDelay = probeWindowDelay / 2
+
+	// cadenceProbeInterval jitters to [135ms, 180ms], so exactly one
+	// follow-up fetch fits into the 250 ms probe window.
+	cadenceProbeInterval = 150 * time.Millisecond
+
+	// cadenceProbeFarOut pushes a cadence wait beyond the probe window so a
+	// test that wants an exact fetch count gets it.
+	cadenceProbeFarOut = time.Hour
+
 	// firstFetchResidue leaves a ~100 ms first wait after adopting the
 	// persisted check, close enough for the probe window to reach it when
 	// the not-before clamp is missing.
@@ -83,6 +95,12 @@ func TestUpdateRetryAfterParsing(t *testing.T) {
 		ok    bool
 	}{
 		{name: "delta seconds", value: "3600", want: now.Add(time.Hour), ok: true},
+		{
+			name:  "far-future delta caps at the maximum (30 days)",
+			value: "2592000",
+			want:  now.Add(updateRetryAfterMaxWait),
+			ok:    true,
+		},
 		{name: "zero delta imposes no wait", value: "0", want: now, ok: true},
 		{name: "negative delta is unparseable", value: "-5", ok: false},
 		{name: "absent is unparseable", value: "", ok: false},
@@ -307,6 +325,14 @@ func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 
 	fixture.config.UpdateCheck = true
 
+	// A one-millisecond injected first delay makes the proof sharp: without
+	// the pending not-before the loop would fetch at once, well before the
+	// not-before.
+	fixture.updates.cadence = updateCadence{
+		firstFetchDelay: time.Millisecond,
+		checkInterval:   cadenceProbeFarOut,
+	}
+
 	var fetchedAt atomic.Int64
 
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
@@ -331,5 +357,86 @@ func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 
 	if time.Unix(0, fetchedAt.Load()).Before(notBefore) {
 		t.Errorf("fetched at %v, want no fetch before the not-before %v", time.Unix(0, fetchedAt.Load()), notBefore)
+	}
+}
+
+//nolint:paralleltest // overrides the package-level buildVersion
+func TestRunUpdateChecker_FirstFetchAfterInjectedDelay(t *testing.T) {
+	fixture := newUpdateCheckFixture(t, "v0.5.0")
+	overrideBuildVersion(t)
+
+	fixture.config.UpdateCheck = true
+	fixture.updates.cadence = updateCadence{
+		firstFetchDelay: cadenceProbeFirstDelay,
+		checkInterval:   cadenceProbeFarOut,
+	}
+
+	var fetchedAt atomic.Int64
+
+	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
+		fixture.releaseCalls++
+
+		fetchedAt.Store(time.Now().UnixNano())
+
+		return fixture.release, fixture.err
+	}
+
+	started := time.Now()
+
+	ctx, cancel := context.WithTimeout(context.Background(), probeWindowDelay)
+	defer cancel()
+
+	fixture.runUpdateChecker(ctx)
+
+	if fixture.releaseCalls != 1 {
+		t.Fatalf("release feed calls = %d, want exactly 1 inside the probe window", fixture.releaseCalls)
+	}
+
+	// The first wait is jittered like every cadence wait, so the earliest
+	// legal fetch sits at the low jitter bound of the injected delay.
+	lowBound := cadenceProbeFirstDelay + time.Duration(float64(cadenceProbeFirstDelay)*updateJitterFractionLow)
+	notBefore := started.Add(lowBound - jitterBoundSlack)
+
+	if time.Unix(0, fetchedAt.Load()).Before(notBefore) {
+		t.Errorf("fetched at %v, want no fetch before the injected delay %v", time.Unix(0, fetchedAt.Load()), notBefore)
+	}
+}
+
+//nolint:paralleltest // overrides the package-level buildVersion
+func TestRunUpdateChecker_SecondFetchAfterInjectedInterval(t *testing.T) {
+	fixture := newUpdateCheckFixture(t, "v0.5.0")
+	overrideBuildVersion(t)
+
+	fixture.config.UpdateCheck = true
+	fixture.updates.cadence = updateCadence{
+		firstFetchDelay: time.Millisecond,
+		checkInterval:   cadenceProbeInterval,
+	}
+
+	var fetchTimes []time.Time
+
+	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
+		fixture.releaseCalls++
+		fetchTimes = append(fetchTimes, time.Now())
+
+		return fixture.release, fixture.err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), probeWindowDelay)
+	defer cancel()
+
+	fixture.runUpdateChecker(ctx)
+
+	if len(fetchTimes) != 2 {
+		t.Fatalf("fetches = %d at %v, want exactly 2 inside the probe window", len(fetchTimes), fetchTimes)
+	}
+
+	// The cadence wait is jittered like every wait, so the second fetch is
+	// legal only from the low jitter bound onwards.
+	lowBound := cadenceProbeInterval + time.Duration(float64(cadenceProbeInterval)*updateJitterFractionLow)
+	minimumGap := lowBound - jitterBoundSlack
+
+	if gap := fetchTimes[1].Sub(fetchTimes[0]); gap < minimumGap {
+		t.Errorf("second fetch %v after the first, want at least the injected interval %v", gap, minimumGap)
 	}
 }

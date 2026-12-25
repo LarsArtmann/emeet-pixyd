@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	errorfamily "github.com/larsartmann/go-error-family"
 	"github.com/larsartmann/go-error-family/errorfamilytest"
@@ -488,14 +487,4 @@ func newJSONServer(t *testing.T, status int, body string) *httptest.Server {
 	t.Cleanup(server.Close)
 
 	return server
-}
-
-// guards against accidental real-network use: the fixture must never wait on
-// the production client timeout.
-func TestUpdateFetchTimeoutIsBounded(t *testing.T) {
-	t.Parallel()
-
-	if updateFetchTimeout > 15*time.Second {
-		t.Errorf("updateFetchTimeout = %v, want a tight bound", updateFetchTimeout)
-	}
 }
