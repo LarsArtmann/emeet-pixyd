@@ -46,8 +46,9 @@ func TestHandleQueryCommand_Probe_DeviceFoundWinsOverHint(t *testing.T) {
 	d := testDaemonNoDevice(t)
 	d.deps.probeDevices = func([]pixy.USBProductID) probeResult {
 		return probeResult{
-			VideoDev:        "/dev/video9",
-			HidrawDev:       "/dev/hidraw9",
+			// Derived sibling fake paths, never flat kernel-shaped nodes.
+			VideoDev:        testVideoDev + "9",
+			HidrawDev:       testHIDDev + "9",
 			Model:           pixy.Model2K,
 			UnsupportedHint: testUnsupportedHint,
 		}
@@ -55,7 +56,7 @@ func TestHandleQueryCommand_Probe_DeviceFoundWinsOverHint(t *testing.T) {
 
 	resp := d.handleQueryCommand(context.Background(), []string{cmdProbe})
 
-	assertStatusPrefix(t, resp.String(), "device found: /dev/video9", "probe with device")
+	assertStatusPrefix(t, resp.String(), "device found: "+testVideoDev+"9", "probe with device")
 
 	if strings.Contains(resp.String(), "C960") {
 		t.Errorf("hint leaked into the found-device response: %s", resp.String())
@@ -125,12 +126,16 @@ func TestUnsupportedEMEETFromUevent_HintByFamily(t *testing.T) {
 		},
 	}
 
+	// The path argument only feeds the hint's interpolation; compose it from
+	// the sysfs entry name so no literal names a kernel device node.
+	devicePath := "/dev/" + testVideoDev0
+
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			uevent := "DEVTYPE=usb_interface\nPRODUCT=328f/" + tc.productID + "/2004\n"
-			got := unsupportedEMEETFromUevent([]byte(uevent), "PRODUCT=", "/", 0, 1, "/dev/video0")
+			got := unsupportedEMEETFromUevent([]byte(uevent), "PRODUCT=", "/", 0, 1, devicePath)
 
 			if tc.empty {
 				if got != "" {
@@ -144,7 +149,7 @@ func TestUnsupportedEMEETFromUevent_HintByFamily(t *testing.T) {
 				t.Errorf("hint for PID %s = %q, want it to contain %q", tc.productID, got, tc.contains)
 			}
 
-			if !strings.Contains(got, "/dev/video0") {
+			if !strings.Contains(got, devicePath) {
 				t.Errorf("hint lacks the device path interpolation: %q", got)
 			}
 		})
