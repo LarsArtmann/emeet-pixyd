@@ -30,7 +30,7 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 	simulator, withSim := withPixySimulator()
 	d := newTestDaemon(
 		t,
-		pixy.DesiredTracking,
+		pixy.DesiredPrivacy,
 		testVideoDev,
 		testHIDDev,
 		withNoopV4L2(),
@@ -92,20 +92,20 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 	trackingCtx, cancelTracking := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelTracking()
 
-	trackingRequest, err := http.NewRequestWithContext(trackingCtx, http.MethodPost, server.URL+"/api/tracking/fullbody", http.NoBody)
+	trackingRequest, err := http.NewRequestWithContext(trackingCtx, http.MethodPost, server.URL+"/api/track", http.NoBody)
 	if err != nil {
 		t.Fatalf("new tracking request: %v", err)
 	}
 
 	trackingResponse, err := server.Client().Do(trackingRequest)
 	if err != nil {
-		t.Fatalf("POST /api/tracking/fullbody: %v", err)
+		t.Fatalf("POST /api/track: %v", err)
 	}
 
 	defer func() { _ = trackingResponse.Body.Close() }()
 
 	if trackingResponse.StatusCode != http.StatusOK {
-		t.Fatalf("POST /api/tracking/fullbody status = %d, want %d", trackingResponse.StatusCode, http.StatusOK)
+		t.Fatalf("POST /api/track status = %d, want %d", trackingResponse.StatusCode, http.StatusOK)
 	}
 
 	if simulator.Tracking() != pixy.StateTracking {
@@ -143,6 +143,6 @@ func TestSSEEndpoint_IdleStreamOutlivesProxyTimeout(t *testing.T) {
 
 		datastartest.RequireEventType(t, received[0], "datastar-patch-elements")
 	case <-patchCtx.Done():
-		t.Fatalf("no patch reached the still-open connection within 5s of POST /api/tracking/fullbody: %v", patchCtx.Err())
+		t.Fatalf("no patch reached the still-open connection within 5s of POST /api/track: %v", patchCtx.Err())
 	}
 }
