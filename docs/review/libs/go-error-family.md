@@ -42,18 +42,18 @@ The consumer is on the latest root tag. No bump is available.
 
 ## Current usage in emeet-pixyd
 
-All paths are relative to `/home/lars/projects/emeet-pixyd`. Counts are `grep` hit counts over non-website Go files, including tests.
+All paths are relative to `/home/lars/projects/emeet-pixyd`. Counts are `grep` hit counts over non-test Go files (2026-12-25). Since the review, gaps 1 and 2 below were implemented: `WithContext` is used at the wrap sites and `errorfamilytest` replaced the hand-rolled assertions.
 
-- Registry: `errorfamily.go:23` calls `errorfamily.RegisterStdlibDefaults(errorfamily.DefaultRegistry)` under a `sync.Once`. AGENTS.md (Error handling bullet, line 83) forbids registry entries for project sentinels and forbids bare `errors.New`/`fmt.Errorf`/`errors.Join` in production code.
-- Sentinels: `errorfamily.NewRejection` x15, `NewTransient` x13, `NewInfrastructure` x11. Examples: `errors.go:74-82`, `stream.go:27-43`, `hid.go:18-20`, `update.go:128,158`, `internal/pixy/pixy.go:47-61`, `internal/pixy/config.go:184-199`, `internal/pixy/v2head.go:47-56`. Unused families: Conflict, Corruption, Orchestration (0 hits each).
-- Wraps: `errorfamily.Wrap` x88, `Wrapf` x24, `WrapInfrastructuref` x10, `WrapTransientf` x9. `Wrap`+`Classify` dominates (`hid.go:127-196`, `state.go:114-151`, `stream.go:326-420`, `ptz.go:85-278`, `device.go:39-60`). 21 functions carry a `//nolint:erraudit` directive because the family is inherited (`hid.go:113`, `motor.go:174`, `uevent.go:134`, and others).
-- Inherited-family helper: `internal/pixy/wrap.go:20,29` (`pixy.Wrap`/`pixy.Wrapf`).
-- Joins: `errorfamily.Compose` at `auto.go:60`, `hid.go:169`, `internal/pixy/ipc.go:37` and 6 more sites.
-- Exit boundary: `main.go:503-504` (`NewDaemon` failure) and `main.go:508-509` (`Run` failure) call `errorfamily.LogError` then `os.Exit(errorfamily.ExitCode(err))`. The CLI path at `main.go:402-409` uses `ExitCode` but prints `"Error: %v\nIs emeet-pixyd running?\n"` by hand.
-- HTTP boundary: `errorfamily.HTTPStatus(err)` x19, for example `handlers.go:438,464` (`http.Error(w, err.Error(), HTTPStatus(err))`) and `stream.go:54-247`. Input validation at `handlers.go:385,401,508,558` uses literal `http.StatusBadRequest` strings.
-- `Code(err)`: `errorfamily_test.go:181,255` only. `IsRetryable`: `errorfamily_test.go:86` only. No production use.
-- Tests: 34 assertions on `Classify`/`HTTPStatus`/`ExitCode` in `errorfamily_test.go`, all hand-written `if got != want { t.Errorf }` (`errorfamily_test.go:28-38,178-192`). Zero uses of `errorfamilytest`, zero of `ErrorFamily()`/`ErrorContext()`.
-- Zero hits in the whole repo: `WithContext*`, `WithContextAny`, `WithCause`, `WithExitCode`, `WithHTTPStatus`, `WrapOnce`, `HandleError*`, `HTTPHandler`, `RegisterTemplate`/`TemplateForCode`, `Family.RetryPolicy`, `IsRetryable` (production), `NewRegistry`/`Registry.Clone`, `RegisterClassifier`.
+- Registry: `errorfamily.go:23` calls `errorfamily.RegisterStdlibDefaults(errorfamily.DefaultRegistry)` under a `sync.Once`. AGENTS.md (Error handling bullet) forbids registry entries for project sentinels and forbids bare `errors.New`/`fmt.Errorf`/`errors.Join` in production code (`errorfamily.Compose` for joins).
+- Sentinels: `errorfamily.NewRejection` x32, `NewTransient` x12, `NewInfrastructure` x12. Examples: `errors.go:74-98`, `stream.go:43-49`, `hid.go`, `internal/pixy/pixy.go`, `internal/pixy/config.go`. The Orchestration family is now used once, for the API's internal-error Problem sentinel (`errAPIInternalServerError`, `api_errors.go:78`); Conflict and Corruption remain unused (0 hits).
+- Wraps: `errorfamily.Wrap` x23, `Wrapf` x33, `WrapInfrastructuref` x11, `WrapTransientf` x13, always with the family chosen via `errorfamily.Classify(err)` to match the cause; `Wrap`+`Classify` dominates the device paths (`hid.go`, `identity.go`, `motor.go`, `socket.go`, `stream.go`). 28 trailing `//nolint:erraudit` directives mark functions whose wraps inherit the family.
+- Enrichment (new since the review): `WithContext`/`WithContextf` attach structured context at the wrap sites in `hid.go` (`device`, `report_head`), `identity.go`, `motor.go`, `socket.go` and `update.go`.
+- Inherited-family helper: `internal/pixy/wrap.go:20,29` (`pixy.Wrap`/`pixy.Wrapf`, nil-safe, family via `errorfamily.Classify`).
+- Joins: `errorfamily.Compose` at `auto.go:60`, `hid.go:185`, `internal/pixy/ipc.go:37`, `internal/pixy/config.go:280`.
+- Exit boundaries: `main.go:595-601` (`LogError` + `os.Exit(errorfamily.ExitCode(err))` for both `NewDaemon` and `Run` failures) and `exitWithDaemonError` (`main.go:503-510`, stderr one-liner + `ExitCode`). The client-side path `runClientCommand` (`cli_exit.go:15`) parses the family exit code from the daemon's `[family:code]` output line (pinned by `cli_exit_test.go`).
+- HTTP boundary: `errorfamily.HTTPStatus` x8 across non-test files, for example `handlers.go:466,492` (`http.Error(w, err.Error(), errorfamily.HTTPStatus(err))`), `api_errors.go:201,210` and `api.go:1071` (the JSON API's Problem documents carry the family's status). Input-validation responses in `handlers.go` (`:382`, `:435`, `:442`, `:449`, `:572`, `:620`) use literal `http.StatusBadRequest`.
+- `Code(err)`/`ExitCode` on library values: exercised in `errorfamily_test.go` and `internal/pixy/config_test.go:289-291`.
+- Tests: `errorfamilytest` is adopted (gap 2 implemented): `AssertFamily`/`AssertCode`/`AssertExitCode` in `errorfamily_test.go` and `internal/pixy/config_test.go`. `IsRetryable` remains unused in production; no production use of `HandleError*`, `HTTPHandler`, `WrapOnce`, `RegisterTemplate`/`TemplateForCode`, `Family.RetryPolicy`, `NewRegistry`/`Registry.Clone`, `RegisterClassifier`, or the `bridge`/`diagnose`/`agent` sub-modules.
 
 ## Gaps and opportunities
 
