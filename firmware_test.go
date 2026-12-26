@@ -204,7 +204,10 @@ func TestFirmwareVerdictFor(t *testing.T) {
 	t.Run("equal versions are not available", func(t *testing.T) {
 		t.Parallel()
 
-		equalManifest := decodeFirmwareManifestFixture(t, strings.Replace(firmwareManifestFixtureJSON, `"2.0.5"`, `"2.0.4"`, 1))
+		equalManifest := decodeFirmwareManifestFixture(
+			t,
+			strings.Replace(firmwareManifestFixtureJSON, `"2.0.5"`, `"2.0.4"`, 1),
+		)
 
 		verdict, ok := firmwareVerdictFor(true, current, pixy.ProductID2K, &equalManifest)
 		if !ok {
@@ -642,8 +645,9 @@ func assertFirmwareCheckStateAbsent(t *testing.T, d *Daemon) {
 	}
 }
 
-//nolint:paralleltest // mutates nothing global, but the loop test pair shares the cadence helper names
 func TestRunFirmwareChecker_MissingWordOrUnsupportedModelSkipsFetch(t *testing.T) {
+	t.Parallel()
+
 	t.Run("no firmware word", func(t *testing.T) {
 		t.Parallel()
 

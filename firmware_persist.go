@@ -91,7 +91,12 @@ func (d *Daemon) readFirmwareCheckState() (persistedFirmwareCheck, error) { //no
 func (d *Daemon) writeFirmwareCheckState(record persistedFirmwareCheck) error { //nolint:erraudit // Classify-wrapped
 	data, err := json.Marshal(record)
 	if err != nil {
-		return errorfamily.Wrap(err, errorfamily.Classify(err), "firmware.persist_marshal", "marshal firmware-check state")
+		return errorfamily.Wrap(
+			err,
+			errorfamily.Classify(err),
+			"firmware.persist_marshal",
+			"marshal firmware-check state",
+		)
 	}
 
 	if err := d.ensureStateDir(); err != nil {
