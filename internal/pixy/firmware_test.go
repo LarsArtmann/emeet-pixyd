@@ -50,12 +50,18 @@ var _ = Describe("FirmwareVersion", func() {
 	})
 
 	Describe("Compare", func() {
+		It("ranks a version equal to itself as equal", func() {
+			version := pixy.FirmwareVersion{Major: 2, Minor: 0, Patch: 4}
+			same := pixy.FirmwareVersion{Major: 2, Minor: 0, Patch: 4}
+
+			Expect(version.Compare(same)).To(Equal(0))
+		})
+
 		DescribeTable(
 			"orders numerically, not lexicographically",
 			func(lesser, greater pixy.FirmwareVersion) {
 				Expect(lesser.Compare(greater)).To(Equal(-1))
 				Expect(greater.Compare(lesser)).To(Equal(1))
-				Expect(lesser.Compare(lesser)).To(Equal(0))
 			},
 			Entry("a patch apart",
 				pixy.FirmwareVersion{Major: 2, Minor: 0, Patch: 4},
