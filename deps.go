@@ -21,11 +21,15 @@ type Dependencies struct {
 	notify         func(ctx context.Context, title, body string)
 	latestRelease  func(ctx context.Context) (githubRelease, error)
 	compareRelease func(ctx context.Context, tag, sha string) (githubCompare, error)
-	setTracking    func(ctx context.Context, state pixy.CameraState) error
-	setAudio       func(ctx context.Context, mode pixy.AudioMode) error
-	setGesture     func(ctx context.Context, enabled bool) error
-	centerCamera   func(ctx context.Context) error
-	v4l2Set        func(ctx context.Context, dev, ctrl, val string) error
+	// firmwareManifest fetches the vendor firmware manifest for a model.
+	// Models without a public manifest answer a rejection without any
+	// network use (see firmware.go).
+	firmwareManifest func(ctx context.Context, model pixy.Model) (pixy.FirmwareManifest, error)
+	setTracking      func(ctx context.Context, state pixy.CameraState) error
+	setAudio         func(ctx context.Context, mode pixy.AudioMode) error
+	setGesture       func(ctx context.Context, enabled bool) error
+	centerCamera     func(ctx context.Context) error
+	v4l2Set          func(ctx context.Context, dev, ctrl, val string) error
 	// parsePTZ reads the camera position. A nil error guarantees every axis
 	// is inside its hardware range; an error means the position is unknown
 	// and callers must not act on the zero value.
