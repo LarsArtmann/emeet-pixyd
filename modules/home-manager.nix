@@ -130,71 +130,65 @@ in
     };
   };
 
-  config =
-    lib.mkIf cfg.enable (
-      {
-        home.packages = [ cfg.package ];
+  config = lib.mkIf cfg.enable ({
+    home.packages = [ cfg.package ];
 
-        systemd.user.services.emeet-pixyd = {
-          Unit = {
-            Description = "EMEET PIXY Webcam Auto-Activation Daemon";
-            After = [
-              "pipewire.service"
-              "graphical-session.target"
-            ];
-            Wants = [ "pipewire.service" ];
+    systemd.user.services.emeet-pixyd = {
+      Unit = {
+        Description = "EMEET PIXY Webcam Auto-Activation Daemon";
+        After = [
+          "pipewire.service"
+          "graphical-session.target"
+        ];
+        Wants = [ "pipewire.service" ];
+      };
+
+      Service =
+        let
+          envVars = {
+            EMEET_PIXYD_STATE_DIR = "%t/emeet-pixyd";
+            EMEET_PIXYD_AUTO = cfg.auto;
+            EMEET_PIXYD_DEFAULT_AUDIO = cfg.defaultAudio;
+            EMEET_PIXYD_WEB_ADDR = "127.0.0.1:${toString cfg.port}";
+          }
+          // lib.optionalAttrs cfg.debug {
+            EMEET_PIXYD_DEBUG = "true";
+          }
+          // lib.optionalAttrs (!cfg.updateCheck) {
+            EMEET_PIXYD_UPDATE_CHECK = "off";
           };
+        in
+        {
+          Type = "notify";
+          ExecStart = lib.getExe cfg.package;
+          Restart = "on-failure";
+          RestartSec = 3;
+          # The daemon pets the watchdog once per poll cycle (main.go
+          # eventLoop ticker -> sdNotify("WATCHDOG=1"); POLL_INTERVAL
+          # defaults to 2s). Invariant: WatchdogSec must stay well above
+          # the configured poll interval (>= 10x the 2s default) or an
+          # operator who raises EMEET_PIXYD_POLL_INTERVAL via an override
+          # would get watchdog kills between pings. Keep this in lockstep
+          # with the sdNotify site when changing either side.
+          WatchdogSec = "30";
 
-          Service =
-            let
-              envVars = {
-                EMEET_PIXYD_STATE_DIR = "%t/emeet-pixyd";
-                EMEET_PIXYD_AUTO = cfg.auto;
-                EMEET_PIXYD_DEFAULT_AUDIO = cfg.defaultAudio;
-                EMEET_PIXYD_WEB_ADDR = "127.0.0.1:${toString cfg.port}";
-              }
-              // lib.optionalAttrs cfg.debug {
-                EMEET_PIXYD_DEBUG = "true";
-              }
-              // lib.optionalAttrs (!cfg.updateCheck) {
-                EMEET_PIXYD_UPDATE_CHECK = "off";
-              };
-            in
-            {
-              Type = "notify";
-              ExecStart = lib.getExe cfg.package;
-              Restart = "on-failure";
-              RestartSec = 3;
-              # The daemon pets the watchdog once per poll cycle (main.go
-              # eventLoop ticker -> sdNotify("WATCHDOG=1"); POLL_INTERVAL
-              # defaults to 2s). Invariant: WatchdogSec must stay well above
-              # the configured poll interval (>= 10x the 2s default) or an
-              # operator who raises EMEET_PIXYD_POLL_INTERVAL via an override
-              # would get watchdog kills between pings. Keep this in lockstep
-              # with the sdNotify site when changing either side.
-              WatchdogSec = "30";
+          NoNewPrivileges = true;
+          PrivateTmp = true;
+          ProtectSystem = "strict";
+          ReadWritePaths = [ "%t/emeet-pixyd" ];
+          RestrictAddressFamilies = [
+            "AF_UNIX"
+            "AF_NETLINK"
+            "AF_INET"
+          ];
+          MemoryMax = "256M";
 
-              NoNewPrivileges = true;
-              PrivateTmp = true;
-              ProtectSystem = "strict";
-              ReadWritePaths = [ "%t/emeet-pixyd" ];
-              RestrictAddressFamilies = [
-                "AF_UNIX"
-                "AF_NETLINK"
-                "AF_INET"
-              ];
-              MemoryMax = "256M";
-
-              Environment = lib.mapAttrsToList (name: value: "${name}=${value}") envVars;
-            };
-
-          Install = {
-            WantedBy = [ "default.target" ];
-          };
+          Environment = lib.mapAttrsToList (name: value: "${name}=${value}") envVars;
         };
-      }
-      // lib.optionalAttrs (config.services ? udev) {
-        services.udev.packages = [ cfg.package ];
-      }
-    );
+
+      Install = {
+        WantedBy = [ "default.target" ];
+      };
+    };
+  });
 }
