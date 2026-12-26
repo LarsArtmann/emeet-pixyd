@@ -108,14 +108,16 @@ func (w *failAfterWriter) Write(chunk []byte) (int, error) {
 }
 
 // Healthy-snapshot values for the populated status: named so the builder
-// reads like a real device report and no bare numerals enter it.
+// reads like a real device report and no bare numerals enter it. healthyDevice
+// is a derived sibling fake path: a subdirectory under /dev/video can never be
+// a kernel device node, so the render golden never names a real one.
 const (
 	healthyPanDegree      = -24
 	healthyTiltDegree     = 12
 	healthyPanSpeed       = float32(45.5)
 	healthyTiltSpeed      = float32(30.5)
 	healthyZoomSpeed      = float32(10.5)
-	healthyDevice         = "/dev/video4"
+	healthyDevice         = testVideoDev + "4"
 	healthySyncedStamp    = "2026-12-10 09:41:07"
 	healthyBatteryText    = "87% (charging)"
 	healthyBatteryPercent = 87

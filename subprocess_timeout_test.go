@@ -172,5 +172,5 @@ func TestStream_SilentFFmpegBoundedAndHealthyStarts(t *testing.T) {
 			healthy.Code, healthy.Body.String())
 	}
 
-	cleanupFFmpeg(okResult.cmd)
+	okResult.cleanup()
 }
