@@ -488,6 +488,54 @@ func TestConfigFromEnv_UpdateCheckInvalidKeepsDefault(t *testing.T) {
 	}
 }
 
+func TestConfigFromEnv_FirmwareCheckDefaultOff(t *testing.T) {
+	t.Parallel()
+
+	if DefaultConfig().FirmwareCheck {
+		t.Error("DefaultConfig().FirmwareCheck = true, want the default off")
+	}
+
+	if ConfigFromEnv().FirmwareCheck {
+		t.Error("FirmwareCheck = true when env unset, want the default off")
+	}
+}
+
+func TestConfigFromEnv_FirmwareCheckOptIn(t *testing.T) {
+	t.Setenv("EMEET_PIXYD_FIRMWARE_CHECK", "on")
+
+	if !ConfigFromEnv().FirmwareCheck {
+		t.Error("FirmwareCheck = false for 'on', want true")
+	}
+
+	t.Setenv("EMEET_PIXYD_FIRMWARE_CHECK", "TRUE")
+
+	if !ConfigFromEnv().FirmwareCheck {
+		t.Error("FirmwareCheck = false for 'TRUE', want true")
+	}
+}
+
+func TestConfigFromEnv_FirmwareCheckOptOut(t *testing.T) {
+	t.Setenv("EMEET_PIXYD_FIRMWARE_CHECK", "off")
+
+	if ConfigFromEnv().FirmwareCheck {
+		t.Error("FirmwareCheck = true for 'off', want false")
+	}
+
+	t.Setenv("EMEET_PIXYD_FIRMWARE_CHECK", "0")
+
+	if ConfigFromEnv().FirmwareCheck {
+		t.Error("FirmwareCheck = true for '0', want false")
+	}
+}
+
+func TestConfigFromEnv_FirmwareCheckInvalidKeepsDefault(t *testing.T) {
+	t.Setenv("EMEET_PIXYD_FIRMWARE_CHECK", "maybe")
+
+	if ConfigFromEnv().FirmwareCheck {
+		t.Error("FirmwareCheck = true for invalid 'maybe', want default false")
+	}
+}
+
 func TestParseBool(t *testing.T) {
 	t.Parallel()
 
