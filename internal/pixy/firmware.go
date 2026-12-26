@@ -18,12 +18,28 @@ type FirmwareVersion struct {
 	Patch int
 }
 
+const (
+	// firmwareVersionComponents is the widest dotted form the parser accepts
+	// (major.minor.patch); shorter forms zero-pad.
+	firmwareVersionComponents = 3
+
+	// firmwareWordMajorShift and firmwareWordMinorShift plus the two masks
+	// are the assumed nibble split of the 16-bit version word decoded by
+	// FirmwareWordToVersion (top nibble major, second nibble minor, low byte
+	// patch); the decode itself is hardware-verified for the single word
+	// 0x2004 only.
+	firmwareWordMajorShift = 12
+	firmwareWordMinorShift = 8
+	firmwareWordMinorMask  = 0xF
+	firmwareWordPatchMask  = 0xFF
+)
+
 // ParseFirmwareVersion parses a dotted version ("2.0.4"). Short forms pad
 // with zeros ("2" is 2.0.0); anything non-numeric, negative, or wider than
 // three components is a rejection.
 func ParseFirmwareVersion(version string) (FirmwareVersion, error) {
 	parts := strings.Split(version, ".")
-	if len(parts) > 3 {
+	if len(parts) > firmwareVersionComponents {
 		return FirmwareVersion{}, errorfamily.NewRejection(
 			"firmware.version_parse",
 			fmt.Sprintf("cannot parse %q as a firmware version (major.minor.patch)", version),
@@ -88,9 +104,9 @@ func (v FirmwareVersion) IsZero() bool {
 // must be re-checked against the vendor version string before trusting it.
 func FirmwareWordToVersion(word uint16) FirmwareVersion {
 	return FirmwareVersion{
-		Major: int(word >> 12),
-		Minor: int((word >> 8) & 0xF),
-		Patch: int(word & 0xFF),
+		Major: int(word >> firmwareWordMajorShift),
+		Minor: int((word >> firmwareWordMinorShift) & firmwareWordMinorMask),
+		Patch: int(word & firmwareWordPatchMask),
 	}
 }
 
