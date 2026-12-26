@@ -1,6 +1,11 @@
 // E2E tests run against the production build in dist/ served by `astro preview`, never the dev
 // server, so they exercise what ships. CI forces retries and a fresh preview; on NixOS set
 // PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH to a system Chromium, since Playwright's own cannot run.
+//
+// Three projects: `pnpm exec playwright test` runs all of them (CI's proof for the other
+// engines); select a subset locally without editing this file via --project, e.g.
+//   pnpm exec playwright test --project=chromium
+// (repeat the flag to combine: --project=chromium --project=firefox).
 
 import { defineConfig } from "@playwright/test";
 
@@ -21,17 +26,35 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
-    launchOptions: {
-      executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-    },
   },
 
-  // One browser on purpose: responsive specs set their own viewport.
+  // The executable-path override is Chromium-only and lives in the chromium project on purpose:
+  // Playwright does not read PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH itself (verified in
+  // playwright-core 1.66.1), and a global launchOptions override would point firefox/webkit at
+  // the Chromium binary wherever the variable is set (NixOS). CI leaves the variable unset, so
+  // all three engines use their downloaded builds. Responsive specs set their own viewport.
   projects: [
     {
       name: "chromium",
       use: {
         browserName: "chromium",
+        viewport: { width: 1280, height: 720 },
+        launchOptions: {
+          executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+        },
+      },
+    },
+    {
+      name: "firefox",
+      use: {
+        browserName: "firefox",
+        viewport: { width: 1280, height: 720 },
+      },
+    },
+    {
+      name: "webkit",
+      use: {
+        browserName: "webkit",
         viewport: { width: 1280, height: 720 },
       },
     },
