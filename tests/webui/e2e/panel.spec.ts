@@ -104,6 +104,35 @@ function trackProblems(page: Page): () => string[] {
   return () => problems;
 }
 
+/*
+ * Stream-online specs. The runner keeps the stream DOWN by construction (the
+ * production ffmpeg path finds no frames behind the fake video node);
+ * POST /__test/stream is the runner-only hook that flips the daemon's test
+ * stream source online with real JPEG frames. These specs run LAST in this
+ * file, after every spec that pins the down-stream behaviour (and after the
+ * whole offline-reconnect file, which Playwright runs first), and the final
+ * one flips the source back off.
+ */
+
+async function setStreamSource(page: Page, online: boolean): Promise<void> {
+  const response = await page.request.post("/__test/stream", { data: { online } });
+  expect(
+    response.ok(),
+    `POST /__test/stream {"online":${online}} is accepted by the runner-only hook`,
+  ).toBe(true);
+}
+
+async function expectPreviewRendered(page: Page): Promise<void> {
+  const preview = page.locator("#preview-img");
+  await expect(preview).toHaveCount(1);
+  await expect
+    .poll(
+      async () => preview.evaluate((img) => (img as HTMLImageElement).naturalWidth),
+      { timeout: LIVE_UPDATE_TIMEOUT },
+    )
+    .toBeGreaterThan(0);
+}
+
 test.describe("Web control panel", () => {
   test("loads with the EMEET PIXY title, an Online badge and no horizontal overflow", async ({ page }) => {
     await page.goto("/");
@@ -289,5 +318,42 @@ test.describe("Web control panel", () => {
 
     await expect(banner).toBeVisible();
     await expect(page.getByRole("status")).toHaveClass(/\bdisconnected\b/u);
+  });
+
+  test("renders a loaded live preview image while the test stream source is online", async ({ page }) => {
+    await setStreamSource(page, true);
+    await page.goto("/");
+    await expectLiveUpdates(page);
+
+    await expectPreviewRendered(page);
+  });
+
+  test("saves a snapshot from the online stream with the Snapshot button", async ({ page }) => {
+    await setStreamSource(page, true);
+    await page.goto("/");
+    await expectLiveUpdates(page);
+
+    // /api/snapshot answers from the last pumped frame, so the preview must
+    // have rendered a decoded frame before the button is pressed.
+    await expectPreviewRendered(page);
+
+    const snapshot = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/snapshot",
+    );
+    await page.getByRole("button", { name: "Take snapshot" }).click();
+
+    const response = await snapshot;
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/jpeg");
+    const frame = await response.body();
+    expect(frame.length).toBeGreaterThan(2);
+    expect(frame[0]).toBe(0xff);
+    expect(frame[1]).toBe(0xd8);
+
+    const toast = page.locator("#toast-container .toast", { hasText: "Snapshot saved" });
+    await expect(toast).toHaveText(["Snapshot saved"]);
+    await expect(toast).toHaveClass(/\btoast-success\b/u);
+
+    await setStreamSource(page, false);
   });
 });
