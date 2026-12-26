@@ -85,7 +85,12 @@ var firmwareHTTPClient = &http.Client{Timeout: firmwareFetchTimeout}
 func fetchFirmwareManifest(ctx context.Context, url string) (pixy.FirmwareManifest, error) {
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if reqErr != nil {
-		return pixy.FirmwareManifest{}, errorfamily.WrapTransientf(reqErr, "firmware.build_request", "build request for %s", url)
+		return pixy.FirmwareManifest{}, errorfamily.WrapTransientf(
+			reqErr,
+			"firmware.build_request",
+			"build request for %s",
+			url,
+		)
 	}
 
 	resp, getErr := firmwareHTTPClient.Do(req)
@@ -158,6 +163,12 @@ type firmwareVerdict struct {
 	UpdateURL       string
 }
 
+// noFirmwareVerdict is the "not computable" return value for the ok=false
+// paths (a var, not a composite literal, so it stays exhaustruct-clean).
+//
+//nolint:gochecknoglobals // named zero of a small verdict value type
+var noFirmwareVerdict firmwareVerdict
+
 // firmwareVerdictFor computes the verdict from the device word and a
 // manifest. ok is false unless BOTH inputs are known AND the manifest
 // applies to the device's PID — a manifest for another model never yields a
@@ -170,16 +181,16 @@ func firmwareVerdictFor(
 	manifest *pixy.FirmwareManifest,
 ) (firmwareVerdict, bool) {
 	if manifest == nil || !wordKnown {
-		return firmwareVerdict{}, false
+		return noFirmwareVerdict, false
 	}
 
 	if !manifest.AppliesTo(pid) {
-		return firmwareVerdict{}, false
+		return noFirmwareVerdict, false
 	}
 
 	latest, ok := manifest.LatestFirmware()
 	if !ok {
-		return firmwareVerdict{}, false
+		return noFirmwareVerdict, false
 	}
 
 	return firmwareVerdict{
@@ -311,7 +322,7 @@ func (d *Daemon) firmwareVerdict() (firmwareVerdict, bool) {
 
 	pid, pidOK := firmwareDevicePID(model)
 	if !pidOK {
-		return firmwareVerdict{}, false
+		return noFirmwareVerdict, false
 	}
 
 	return firmwareVerdictFor(wordKnown, current, pid, d.firmwares.get())
