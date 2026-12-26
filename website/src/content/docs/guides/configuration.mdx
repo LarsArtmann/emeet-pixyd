@@ -18,6 +18,7 @@ All configuration is via environment variables. The daemon does not use CLI flag
 | `EMEET_PIXYD_DEFAULT_AUDIO`  | `nc`               | Default audio mode: nc, live, org                 |
 | `EMEET_PIXYD_EXTRA_PRODUCT_IDS` | *(empty)*       | Comma-separated hex USB product IDs treated as PIXY-family variants (see [Supported Devices](/getting-started/supported-devices/)) |
 | `EMEET_PIXYD_UPDATE_CHECK`    | `on`               | Daily GitHub release check with an update notice (see below) |
+| `EMEET_PIXYD_FIRMWARE_CHECK`  | `off`              | Daily vendor firmware-manifest check, notice only (one body-less `GET` per day, PIXY 2K only; the daemon never flashes) |
 
 ### Duration Format
 
