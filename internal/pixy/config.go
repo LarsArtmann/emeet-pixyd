@@ -141,15 +141,29 @@ func configFromEnv(getenv func(string) string, systemProvisioned func() bool) Co
 	}
 
 	if v := getenv("EMEET_PIXYD_FIRMWARE_CHECK"); v != "" {
-		enabled, parseErr := ParseBool(v)
-		if parseErr == nil {
-			cfg.FirmwareCheck = enabled
-		} else {
-			slog.Warn("invalid EMEET_PIXYD_FIRMWARE_CHECK, using default", "value", v, "default", cfg.FirmwareCheck)
-		}
+		cfg.FirmwareCheck = parseFlagEnv(getenv, "EMEET_PIXYD_FIRMWARE_CHECK", cfg.FirmwareCheck)
 	}
 
 	return cfg
+}
+
+// parseFlagEnv parses one flag-like boolean variable (the on/off, true/false,
+// 1/0 spellings of ParseBool). An unparsable value warns and keeps current,
+// so one bad spelling can never silently flip a privacy-relevant switch.
+func parseFlagEnv(getenv func(string) string, name string, current bool) bool {
+	v := getenv(name)
+	if v == "" {
+		return current
+	}
+
+	enabled, parseErr := ParseBool(v)
+	if parseErr == nil {
+		return enabled
+	}
+
+	slog.Warn("invalid "+name+", using default", "value", v, "default", current)
+
+	return current
 }
 
 // resolveStateDir picks the directory that holds the control socket and the
