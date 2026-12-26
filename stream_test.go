@@ -3,9 +3,12 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,26 +68,17 @@ func TestHandleStream_NoDevice(t *testing.T) {
 	assertStatusCode(t, resp, http.StatusServiceUnavailable)
 }
 
-// fakeFFmpegScript prints one minimal JPEG frame, then idles until killed.
-const fakeFFmpegScript = `#!/bin/sh
-printf '\377\330\377\340\003\030\120\057\377\331'
-while :; do sleep 1; done
-`
+// withLoopingStreamSource injects the in-process MJPEG source behind the
+// openStream seam, so the real handler code pumps frames without an ffmpeg
+// process, a PATH stand-in, or a device path.
+func withLoopingStreamSource() testDaemonOption {
+	return func(d *Daemon) {
+		d.deps.openStream = func(ctx context.Context, _ string) (*bufio.Reader, func(), error) {
+			reader, stop := newLoopingMJPEGSource(ctx, [][]byte{testJPEGFrame})
 
-// withFakeFFmpeg puts a scripted ffmpeg first on PATH, so the stream tests
-// never depend on a real ffmpeg or a real video node being present.
-func withFakeFFmpeg(t *testing.T) {
-	t.Helper()
-
-	binDir := t.TempDir()
-	scriptPath := filepath.Join(binDir, ffmpegBin)
-
-	writeErr := os.WriteFile(scriptPath, []byte(fakeFFmpegScript), 0o700)
-	if writeErr != nil {
-		t.Fatalf("write fake ffmpeg: %v", writeErr)
+			return reader, stop, nil
+		}
 	}
-
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func withNoFFmpeg(t *testing.T) {
@@ -104,12 +98,34 @@ func TestHandleStream_NoFFmpeg(t *testing.T) { //nolint:paralleltest // t.Setenv
 	assertStatusCode(t, resp, http.StatusServiceUnavailable)
 }
 
-func TestHandleStream_FramesFromFFmpeg(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
-	withFakeFFmpeg(t)
+// TestHandleStream_FramesFromStreamSource pins the happy path of the stream
+// seam end to end: the injected source's frames flow through the real handler
+// onto the wire, the pump caches the latest frame, and the snapshot endpoint
+// serves it — with no ffmpeg process at all. The production exec path stays
+// covered against fake ffmpeg binaries by the privacy-abort test, the spawn
+// cooldown test, and the silent-ffmpeg bound test.
+func TestHandleStream_FramesFromStreamSource(t *testing.T) {
+	t.Parallel()
 
-	_, server := newStreamDaemon(t)
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withLoopingStreamSource())
+	server := newTestWebServer(t, d)
 
-	resp := getStream(t, server.URL+"/api/stream")
+	// The stream body is read past the response headers, so this request
+	// carries its own context: getStream cancels when it returns, which
+	// would kill the body read at once.
+	streamCtx, streamCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer streamCancel()
+
+	request, reqErr := http.NewRequestWithContext(streamCtx, http.MethodGet, server.URL+"/api/stream", http.NoBody)
+	if reqErr != nil {
+		t.Fatalf("new stream request: %v", reqErr)
+	}
+
+	resp, doErr := server.Client().Do(request)
+	if doErr != nil {
+		t.Fatalf("GET /api/stream: %v", doErr)
+	}
+
 	defer resp.Body.Close()
 
 	assertStatusCode(t, resp, http.StatusOK)
@@ -122,6 +138,29 @@ func TestHandleStream_FramesFromFFmpeg(t *testing.T) { //nolint:paralleltest // 
 	cc := resp.Header.Get("Cache-Control")
 	if cc != "no-store" {
 		t.Errorf("Cache-Control = %q, want no-store", cc)
+	}
+
+	received := make([]byte, 1024)
+	if _, readErr := io.ReadFull(resp.Body, received); readErr != nil {
+		t.Fatalf("read streamed bytes: %v", readErr)
+	}
+
+	if !bytes.Contains(received, testJPEGFrame) {
+		t.Error("streamed body did not carry the fixture frame")
+	}
+
+	snapshot := getStream(t, server.URL+"/api/snapshot")
+	defer snapshot.Body.Close()
+
+	assertStatusCode(t, snapshot, http.StatusOK)
+
+	frame, bodyErr := io.ReadAll(snapshot.Body)
+	if bodyErr != nil {
+		t.Fatalf("read snapshot body: %v", bodyErr)
+	}
+
+	if string(frame) != string(testJPEGFrame) {
+		t.Errorf("snapshot body = %x, want the latest pumped frame %x", frame, testJPEGFrame)
 	}
 }
 
