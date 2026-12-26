@@ -150,16 +150,18 @@ jobs:
           # --skip=sign: cosign is only installed in the release job
           args: release --clean --snapshot --skip=publish --skip=sign
 
-      # dist/ exists only inside this job, so the amd64 rpm and Arch package
-      # travel to the validate-rpm / validate-arch container jobs as a run
-      # artifact. Only those two files are uploaded (the container jobs prove
-      # amd64 only) to keep the artifact small.
+      # dist/ exists only inside this job, so the amd64 deb, rpm and Arch
+      # package travel to the validate-deb-trixie / validate-rpm /
+      # validate-arch container jobs as a run artifact. Only those three
+      # files are uploaded (the container jobs prove amd64 only) to keep
+      # the artifact small.
       - name: Upload the amd64 packages for the container install jobs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist-native-packages-amd64
           if-no-files-found: error
           path: |
+            dist/emeet-pixyd_linux_amd64.deb
             dist/emeet-pixyd_linux_amd64.rpm
             dist/emeet-pixyd_linux_amd64.pkg.tar.zst
 
@@ -194,8 +196,54 @@ jobs:
           manpage="$(man --local-file /usr/share/man/man1/emeet-pixyd.1.gz | sed 's/.\x08//g')"
           grep -q 'emeet-pixyd track' <<<"${manpage}"
           lintian --no-cfg --fail-on warning --display-info dist/emeet-pixyd_linux_amd64.deb
+          # Pedantic pass, report-only (TODO #380): pedantic and informational
+          # tags are recorded, not gated, until a human triages the first
+          # report (the overrides file documents no pedantic policy yet).
+          # --fail-on error cannot add a failure the gate above did not
+          # already produce: same .deb, same shipped overrides, same lintian.
+          lintian --pedantic --no-cfg --info --fail-on error dist/emeet-pixyd_linux_amd64.deb > lintian-pedantic.txt
           sudo apt-get remove -y emeet-pixyd
           test ! -e /usr/bin/emeet-pixyd
+
+      # The pedantic report is data, not a gate: the artifact keeps the full
+      # text around for the human triage (TODO #380).
+      - name: Upload the pedantic lintian report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lintian-pedantic-report
+          if-no-files-found: error
+          path: lintian-pedantic.txt
+
+      - name: Summarize the pedantic lintian report
+        run: |
+          set -euo pipefail
+          # lintian --info prints every finding as a column-0
+          # "X: package: tag" line (X in E/W/I/P) followed by description
+          # lines starting with "N:", so counting column-0 severity lines
+          # counts tags. Report-only: this step never fails the job.
+          counts="$(awk '$1 ~ /^[EWIOP]:$/ { c[$1]++ } END { for (s in c) print s, c[s] }' lintian-pedantic.txt | sort)"
+          tags="$(awk '/^[EWIOP]: / { print $1, $3 }' lintian-pedantic.txt | sort -u)"
+          {
+            echo "## Lintian pedantic report (Ubuntu lintian, report-only, TODO #380)"
+            echo ""
+            if [ -n "${counts}" ]; then
+              echo "Severity letters: E=error, W=warning, I=info, P=pedantic."
+              echo ""
+              echo "### Tags per severity"
+              echo ""
+              while read -r severity count; do
+                echo "- ${severity}: ${count}"
+              done <<<"${counts}"
+              echo ""
+              echo "### Tag names"
+              echo ""
+              while read -r line; do
+                echo "- ${line}"
+              done <<<"${tags}"
+            else
+              echo "No tags at pedantic or info level."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Inspect the rpm and Arch packages
         run: |
@@ -382,4 +430,67 @@ jobs:
             echo "- Payload asserted: /usr/bin/emeet-pixyd, /usr/bin/emeet-pixy -> emeet-pixyd, /usr/lib/udev/rules.d/70-emeet-pixy.rules, /usr/lib/systemd/user/emeet-pixyd.service"
             echo "- pacman -Qi emeet-pixyd reports the package"
             echo "- Removed: pacman -R --noconfirm emeet-pixyd, both binaries gone"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # TODO #380: the same .deb through Debian trixie's own, newer lintian. That
+  # needs a container (Ubuntu's lintian is a different release), so it runs as
+  # a sibling job on the proven validate-rpm / validate-arch pattern: the
+  # job-level container keyword executes every step inside Debian, so the
+  # runner's own system is never touched, and the run artifact carries the
+  # .deb from the validate job's snapshot.
+  validate-deb-trixie:
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 10
+    container:
+      # Tag-pinned like fedora:latest and archlinux:latest above. The repo
+      # records no image digest and fetching one needs a network call, so the
+      # digest pin is a follow-up. First-run policy: fail on error only,
+      # because trixie's newer lintian may know tags the Ubuntu lintian does
+      # not; its first report decides any later tightening.
+      image: debian:trixie-slim
+    steps:
+      - name: Download the snapshot packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-native-packages-amd64
+          path: dist
+
+      - name: Install the .deb like a trixie user would, lintian it, remove it
+        run: |
+          set -euo pipefail
+          # The slim image ships no apt lists; refresh them before anything
+          # can install. lintian is the only package this job adds.
+          apt-get update
+          apt-get install -y --no-install-recommends lintian
+          # The workspace reaches the container through GitHub's managed
+          # mount and is only ever read: the .deb is copied into the
+          # container's own filesystem and given mode 0444.
+          cp dist/emeet-pixyd_linux_amd64.deb /tmp/emeet-pixyd.deb
+          chmod 0444 /tmp/emeet-pixyd.deb
+          # --no-install-recommends mirrors the Ubuntu install above: the
+          # four recommended helpers are optional runtime tools, every
+          # feature degrades by omission without them.
+          apt-get install -y --no-install-recommends /tmp/emeet-pixyd.deb
+          test -x /usr/bin/emeet-pixyd
+          test "$(readlink /usr/bin/emeet-pixy)" = emeet-pixyd
+          # Trixie's lintian reads the overrides the .deb itself ships
+          # (/usr/share/lintian/overrides/emeet-pixyd); a tag unknown to the
+          # Ubuntu lintian can only surface here, and only error level
+          # fails. The full --info report goes to this log; it is the
+          # first report a human triages to set the later policy.
+          lintian --no-cfg --fail-on error --info /tmp/emeet-pixyd.deb
+          dpkg -r emeet-pixyd
+          test ! -e /usr/bin/emeet-pixyd
+          test ! -e /usr/bin/emeet-pixy
+
+      - name: job-summary
+        run: |
+          {
+            echo "## Debian trixie lintian proof (debian:trixie-slim, amd64)"
+            echo ""
+            echo "- Installed: the snapshot .deb via apt --no-install-recommends"
+            echo "- lintian --fail-on error --info passed: trixie's lintian raised no error-level tag"
+            echo "- Removed: dpkg -r emeet-pixyd, both binaries gone"
+            echo "- Policy: first run gates on error only; the full report in the job log decides the later policy"
           } >> "$GITHUB_STEP_SUMMARY"
