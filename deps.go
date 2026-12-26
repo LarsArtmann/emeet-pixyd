@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -29,4 +30,13 @@ type Dependencies struct {
 	// is inside its hardware range; an error means the position is unknown
 	// and callers must not act on the zero value.
 	parsePTZ func(ctx context.Context, dev string) (pixy.PTZValues, error)
+	// openStream starts the MJPEG byte source for a video device: it returns
+	// a buffered reader positioned right after the source's first frame plus
+	// a cleanup func that owns whatever the implementation started. The
+	// production default is the ffmpeg exec path (startFFmpegStreamSource),
+	// whose cleanup reaps the encoder through cleanupFFmpeg — that reaper
+	// stays the only cmd.Wait caller; an injected test source has no process
+	// to reap. An error means no stream and is answered as the endpoint's
+	// Problem body.
+	openStream func(ctx context.Context, device string) (*bufio.Reader, func(), error)
 }
