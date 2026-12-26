@@ -10,3 +10,4 @@ emeet-pixyd: initial-upload-closes-no-bugs
 # call. Without the hint naming systemctl the override is unused, so the two
 # change together.
 emeet-pixyd: maintainer-script-calls-systemctl
+# Pedantic findings are recorded, not gated (TODO #380): the reports live in the CI validate job's lintian-pedantic-report artifact and in the validate-deb-trixie job log; a human triages them before any pedantic tag becomes a gate.
