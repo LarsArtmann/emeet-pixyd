@@ -28,3 +28,6 @@ result
 playwright-report/
 test-results/
 blob-report/
+
+# Tailwind CLI output
+src/styles/*.out.css
