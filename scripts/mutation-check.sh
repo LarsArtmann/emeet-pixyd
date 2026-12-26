@@ -278,7 +278,7 @@ guard_clean_targets() {
 baseline_build() {
 	local out
 	echo "baseline build: GOWORK=off go build ./..."
-	if ! out="$(go build ./... 2>&1)"; then
+	if ! out="$(go build ./... 2>&1 | tr -d '\000')"; then
 		printf '%s\n' "${out}"
 		die "the tree does not build on the clean baseline; a mutation run would prove nothing"
 	fi
@@ -299,7 +299,7 @@ control_run() {
 		esac
 	done
 	echo "clean control run: go test -count=1 -run '^(${parts})$' ."
-	if ! out="$(go test -count=1 -run "^(${parts})$" . 2>&1)"; then
+	if ! out="$(go test -count=1 -run "^(${parts})$" . 2>&1 | tr -d '\000')"; then
 		printf '%s\n' "${out}"
 		die "the killer tests fail on the clean tree; they cannot prove a mutant killed"
 	fi
@@ -354,7 +354,9 @@ run_mutant() {
 	fi
 
 	start="$(date +%s%N)"
-	if out="$(go test -count=1 -timeout=60s -run "${regex}" "${pkg}" 2>&1)"; then
+	# tr drops NULs: go test output may carry raw bytes, and command
+	# substitution cannot hold them (bash would warn per occurrence).
+	if out="$(go test -count=1 -timeout=60s -run "${regex}" "${pkg}" 2>&1 | tr -d '\000')"; then
 		rc=0
 	else
 		rc=$?
