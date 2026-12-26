@@ -11,6 +11,10 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -19,6 +23,7 @@
       nixpkgs,
       flake-parts,
       treefmt-nix,
+      home-manager,
     }:
     let
       version = self.rev or self.dirtyRev or "dev";
@@ -314,6 +319,71 @@
                 machine.shutdown()
               '';
             };
+
+            # Boots a VM that runs Home Manager for a test user with
+            # hardware.emeet-pixy.enable and asserts the module's user service
+            # actually STARTS in that user session (the module test above only
+            # renders files), serves /api/status on the configured loopback
+            # port, and runs a unit carrying the configured environment.
+            vmTestHomeManager = pkgs.testers.nixosTest {
+              name = "emeet-pixy-home-manager";
+
+              nodes.machine =
+                { pkgs, ... }:
+                {
+                  imports = [ inputs.home-manager.nixosModules.home-manager ];
+
+                  users.users.pixy = {
+                    isNormalUser = true;
+                    extraGroups = [ "video" ];
+                    # The user manager (and with it the user service) only
+                    # runs at boot when linger is enabled; the VM never logs
+                    # in interactively.
+                    linger = true;
+                  };
+
+                  environment.systemPackages = [ pkgs.curl ];
+
+                  home-manager.users.pixy = {
+                    imports = [ self.homeManagerModules.default ];
+
+                    home.stateVersion = "25.05";
+
+                    hardware.emeet-pixy = {
+                      enable = true;
+                      package = self.packages.${pkgs.stdenv.hostPlatform.system}.emeet-pixyd;
+                      user = "pixy";
+                      auto = "off";
+                      port = 8091;
+                    };
+                  };
+                };
+
+              testScript = ''
+                machine.start()
+
+                with subtest("the user manager runs for the linger user"):
+                    machine.wait_for_unit("default.target", "pixy")
+
+                with subtest("the user service is active for that user"):
+                    machine.wait_for_unit("emeet-pixyd.service", "pixy")
+
+                with subtest("the daemon serves the API on the configured loopback port"):
+                    machine.wait_until_succeeds("curl -fsS http://127.0.0.1:8091/api/status")
+
+                with subtest("the unit the user session runs carries the configured environment"):
+                    status, unit = machine.systemctl("cat emeet-pixyd.service", "pixy")
+                    assert status == 0, "systemctl --user cat emeet-pixyd.service failed"
+                    assert "EMEET_PIXYD_WEB_ADDR=127.0.0.1:8091" in unit, \\
+                        "the configured port option must flow into the user unit as a loopback WEB_ADDR"
+                    assert "EMEET_PIXYD_AUTO=off" in unit
+                    assert "EMEET_PIXYD_STATE_DIR=%t/emeet-pixyd" in unit
+                    assert "ProtectSystem=strict" in unit
+                    assert "WantedBy=default.target" in unit
+
+                machine.shutdown()
+              '';
+            };
           };
 
           devShells.default = pkgs.mkShellNoCC {
@@ -345,6 +415,15 @@
         };
 
         nixosModules.default = import ./modules/nixos.nix;
+
+        # The Home Manager module (modules/home-manager.nix): the same
+        # hardware.emeet-pixy option path as the NixOS module, installing the
+        # package and the hardened systemd user unit into a user session.
+        # Both names are the same module (import caches by path).
+        homeManagerModules = {
+          default = import ./modules/home-manager.nix;
+          emeet-pixyd = import ./modules/home-manager.nix;
+        };
       };
     };
 }
