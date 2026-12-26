@@ -178,6 +178,11 @@ Comma-separated hex USB product IDs to treat as PIXY family cameras.
 .TP
 .B EMEET_PIXYD_UPDATE_CHECK
 Daily check for a new release: on or off. Default: on.
+.TP
+.B EMEET_PIXYD_FIRMWARE_CHECK
+Daily check of the vendor's firmware manifest for a newer camera firmware
+(notice only, the daemon never flashes): on or off. Default: off. Only the
+PIXY 2K has a public manifest.
 .PP
 The web UI shows the settings that were persisted, which win over these
 variables.
