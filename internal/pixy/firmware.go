@@ -31,6 +31,7 @@ func ParseFirmwareVersion(version string) (FirmwareVersion, error) {
 	}
 
 	numbers := [3]int{}
+
 	for index, part := range parts {
 		parsed, parseErr := strconv.Atoi(part)
 		if parseErr != nil || parsed < 0 {
