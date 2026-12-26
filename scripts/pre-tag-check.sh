@@ -22,7 +22,9 @@ GOWORK=off
 export GOWORK
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-GATES=(templ build vet lint race fuzz nix-check nix-build goreleaser snapshot notes)
+# goreleaser-version runs first: a wrong GoReleaser would also invalidate the
+# goreleaser and snapshot gates further down the list.
+GATES=(goreleaser-version templ build vet lint race fuzz nix-check nix-build goreleaser snapshot notes)
 FAST_SKIPPABLE="race nix-check nix-build"
 
 ONLY=()
@@ -41,6 +43,8 @@ MIN_COVERAGE=""
 MIN_COVERAGE_SOURCE=""
 RACE_DETAIL=""
 NOTES_DETAIL=""
+GV_PASS=""
+GV_FAIL=""
 
 die() {
   echo "pre-tag-check: $1" >&2
@@ -154,6 +158,7 @@ newest_changelog_version() {
 
 gate_required_tool() {
   case "$1" in
+    goreleaser-version) echo "goreleaser" ;;
     templ) echo "templ" ;;
     build | vet | race | fuzz) echo "go" ;;
     lint) echo "golangci-lint" ;;
@@ -165,6 +170,7 @@ gate_required_tool() {
 
 gate_pass_detail() {
   case "$1" in
+    goreleaser-version) echo "${GV_PASS:-goreleaser matches CI's release.yml version input}" ;;
     templ) echo "generated files unchanged" ;;
     build) echo "go build ./..." ;;
     vet) echo "go vet ./..." ;;
@@ -180,8 +186,19 @@ gate_pass_detail() {
   esac
 }
 
+# FAIL rows are generic ("command failed, output below") unless the gate
+# sets a more specific reason; only goreleaser-version distinguishes exit
+# codes (1 mismatch vs 2 the check itself could not run).
+gate_fail_detail() {
+  case "$1" in
+    goreleaser-version) echo "${GV_FAIL}" ;;
+    *) echo "" ;;
+  esac
+}
+
 run_gate_body() {
   case "$1" in
+    goreleaser-version) gate_goreleaser_version ;;
     templ) gate_templ ;;
     build) gate_build ;;
     vet) gate_vet ;;
@@ -200,6 +217,28 @@ run_gate_body() {
 # Exact commands follow CI (go-test.yml, nix.yml, release.yml) and
 # RELEASING.md section 2. Keep each gate a single command unless the runbook
 # names a sequence (only the snapshot gate does: notes file first).
+
+gate_goreleaser_version() {
+  # TODO #309: one GoReleaser for local, pre-tag and CI; runs first because
+  # a wrong binary also invalidates the goreleaser and snapshot gates below.
+  local rc=0 out ci_version local_version
+  out="$(${ROOT}/scripts/check-goreleaser-version.sh 2>&1)" || rc=$?
+  printf '%s\n' "${out}"
+  ci_version="$(printf '%s\n' "${out}" | sed -n 's/^CI GoReleaser.*: //p' | sed -n '1p')"
+  local_version="$(printf '%s\n' "${out}" | sed -n 's/^goreleaser on PATH.*: //p' | sed -n '1p')"
+  case "${rc}" in
+    0)
+      GV_PASS="goreleaser ${local_version:-?} satisfies CI's version input '${ci_version:-?}'"
+      ;;
+    1)
+      GV_FAIL="goreleaser ${local_version:-?} does not satisfy CI's version input '${ci_version:-?}' (install hint above)"
+      ;;
+    *)
+      GV_FAIL="version check could not run: CI input or local version unparseable, or goreleaser missing"
+      ;;
+  esac
+  return "${rc}"
+}
 
 gate_templ() {
   templ generate || return 1
@@ -329,7 +368,8 @@ run_one() {
     PASS_COUNT=$((PASS_COUNT + 1))
     return 0
   fi
-  add_row "${gate}" FAIL "command failed, output below"
+  detail="$(gate_fail_detail "${gate}")"
+  add_row "${gate}" FAIL "${detail:-command failed, output below}"
   FAIL_COUNT=$((FAIL_COUNT + 1))
   LAST_FAIL="${gate}"
   echo "---- ${gate}: output (last 30 lines) ----"
@@ -342,6 +382,7 @@ print_gate_list() {
   echo "Go and goreleaser commands run with GOWORK=off. --fast skips: ${FAST_SKIPPABLE}."
   echo
   printf '%-10s %-66s %s\n' GATE COMMAND "COST (rough)"
+  printf '%-10s %-66s %s\n' goreleaser-version "check-goreleaser-version.sh: the goreleaser on PATH satisfies release.yml's version: input" "instant"
   printf '%-10s %-66s %s\n' templ "templ generate; FAIL if a *_templ.go file changed" "seconds"
   printf '%-10s %-66s %s\n' build "go build ./..." "seconds (warm cache)"
   printf '%-10s %-66s %s\n' vet "go vet ./..." "seconds (warm cache)"
