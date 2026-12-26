@@ -108,16 +108,6 @@ func registerMetrics() {
 				"emeet_pixyd_update_last_check_timestamp_seconds",
 				"Unix seconds of the last completed update check (0=never checked)",
 			),
-			firmwareAvailable: mustFloat64Gauge(
-				meter,
-				"emeet_pixyd_firmware_available",
-				"Whether a newer camera firmware is known (1=available, 0=none)",
-			),
-			firmwareLastCheck: mustFloat64Gauge(
-				meter,
-				"emeet_pixyd_firmware_last_check_timestamp_seconds",
-				"Unix seconds of the last completed firmware check (0=never checked)",
-			),
 			commands: mustInt64Counter(meter, "emeet_pixyd_commands_total", "Total number of commands processed"),
 			uevents: mustInt64Counter(
 				meter,

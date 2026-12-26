@@ -298,7 +298,7 @@ func (loop *ueventLoop) settled() {
 	GinkgoHelper()
 
 	Eventually(loop.source.reads.Load, ueventSpecTimeout).Should(
-		Equal(loop.written + 1),
+		Equal(loop.written+1),
 		"the loop must attempt one read per written frame, so every signal decision for them has happened",
 	)
 }
