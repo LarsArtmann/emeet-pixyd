@@ -23,6 +23,8 @@ type daemonMetrics struct {
 	cameraReassertPending metric.Float64Gauge
 	updateAvailable       metric.Float64Gauge
 	updateLastCheck       metric.Float64Gauge
+	firmwareAvailable     metric.Float64Gauge
+	firmwareLastCheck     metric.Float64Gauge
 	commands              metric.Int64Counter
 	uevents               metric.Int64Counter
 	probes                metric.Int64Counter
@@ -35,6 +37,10 @@ type daemonMetrics struct {
 	updateMu               sync.Mutex
 	lastUpdateAvailable    float64
 	lastUpdateCheckSeconds float64
+
+	firmwareMu               sync.Mutex
+	lastFirmwareAvailable    float64
+	lastFirmwareCheckSeconds float64
 }
 
 var (
@@ -102,6 +108,16 @@ func registerMetrics() {
 				"emeet_pixyd_update_last_check_timestamp_seconds",
 				"Unix seconds of the last completed update check (0=never checked)",
 			),
+			firmwareAvailable: mustFloat64Gauge(
+				meter,
+				"emeet_pixyd_firmware_available",
+				"Whether a newer camera firmware is known (1=available, 0=none)",
+			),
+			firmwareLastCheck: mustFloat64Gauge(
+				meter,
+				"emeet_pixyd_firmware_last_check_timestamp_seconds",
+				"Unix seconds of the last completed firmware check (0=never checked)",
+			),
 			commands: mustInt64Counter(meter, "emeet_pixyd_commands_total", "Total number of commands processed"),
 			uevents: mustInt64Counter(
 				meter,
@@ -136,9 +152,12 @@ func registerMetrics() {
 				"Total number of JPEG frames served via MJPEG stream",
 			),
 
-			updateMu:               sync.Mutex{},
-			lastUpdateAvailable:    0,
-			lastUpdateCheckSeconds: 0,
+			updateMu:                 sync.Mutex{},
+			lastUpdateAvailable:      0,
+			lastUpdateCheckSeconds:   0,
+			firmwareMu:               sync.Mutex{},
+			lastFirmwareAvailable:    0,
+			lastFirmwareCheckSeconds: 0,
 		}
 	})
 }
@@ -231,6 +250,41 @@ func recordUpdateMetrics(ctx context.Context, available bool, lastCheckSeconds f
 
 	metricsInstance.updateAvailable.Record(ctx, value)
 	metricsInstance.updateLastCheck.Record(ctx, lastCheckSeconds)
+}
+
+// recordFirmwareMetrics mirrors the firmware checker's verdict onto its
+// gauges (same contract as recordUpdateMetrics: recorded at every completed
+// check, re-recorded per metrics tick).
+func recordFirmwareMetrics(ctx context.Context, available bool, lastCheckSeconds float64) {
+	if metricsInstance == nil {
+		return
+	}
+
+	value := 0.0
+	if available {
+		value = 1
+	}
+
+	metricsInstance.firmwareMu.Lock()
+	metricsInstance.lastFirmwareAvailable = value
+	metricsInstance.lastFirmwareCheckSeconds = lastCheckSeconds
+	metricsInstance.firmwareMu.Unlock()
+
+	metricsInstance.firmwareAvailable.Record(ctx, value)
+	metricsInstance.firmwareLastCheck.Record(ctx, lastCheckSeconds)
+}
+
+func tickFirmwareMetrics() {
+	if metricsInstance == nil {
+		return
+	}
+
+	metricsInstance.firmwareMu.Lock()
+	available := metricsInstance.lastFirmwareAvailable != 0
+	lastCheck := metricsInstance.lastFirmwareCheckSeconds
+	metricsInstance.firmwareMu.Unlock()
+
+	recordFirmwareMetrics(context.Background(), available, lastCheck)
 }
 
 func tickUpdateMetrics() {
@@ -350,6 +404,7 @@ func updateMetrics(state pixy.State, online bool, breakerTripped bool) {
 	}
 
 	tickUpdateMetrics()
+	tickFirmwareMetrics()
 }
 
 func recordCommandMetric(ctx context.Context, cmd string, result CommandResult) {
