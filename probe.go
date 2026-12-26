@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -134,10 +135,50 @@ func unsupportedEMEETFromUevent(
 	return ""
 }
 
-func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (string, pixy.Model, string) {
+// bcdDeviceMaxParentLevels bounds how far above the node whose uevent
+// matched the walk may look for the USB device's bcdDevice file: one level
+// above a video4linux interface node, two above a hidraw node. The cap also
+// keeps the walk from reaching an ancestor hub's own bcdDevice, which would
+// mislabel the version.
+const bcdDeviceMaxParentLevels = 2
+
+// readBCDDevice reads the USB bcdDevice of the device whose sysfs node is
+// deviceDir (the directory the matched uevent file lives in), walking up at
+// most bcdDeviceMaxParentLevels parent steps. The file's text is four hex
+// digits, e.g. "2004" = version word 0x2004 — hardware-verified 2026-12-22
+// as equal to the HID version answer (map doc §3.5a). ok is false when no
+// parseable file sits within the cap: the word stays unknown (zero) and
+// callers skip anything version-dependent.
+func readBCDDevice(deviceDir string) (uint16, bool) {
+	dir := deviceDir
+
+	for level := 0; level <= bcdDeviceMaxParentLevels; level++ {
+		data, err := os.ReadFile(filepath.Join(dir, "bcdDevice"))
+		if err != nil {
+			if !os.IsNotExist(err) {
+				return 0, false
+			}
+
+			dir = filepath.Join(dir, "..")
+
+			continue
+		}
+
+		word, parseErr := strconv.ParseUint(strings.TrimSpace(string(data)), 16, 16)
+		if parseErr != nil {
+			return 0, false
+		}
+
+		return uint16(word), true
+	}
+
+	return 0, false
+}
+
+func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (string, pixy.Model, string, uint16) {
 	entries, err := os.ReadDir(sysfsPath)
 	if err != nil {
-		return "", "", ""
+		return "", "", "", 0
 	}
 
 	unsupported := ""
@@ -166,7 +207,10 @@ func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (st
 		}
 
 		if model, isPixy := pixyModelFromUevent(ueventData, "PRODUCT=", "/", 0, 1, extraProductIDs); isPixy {
-			return videoPath, model, ""
+			deviceDir := fmt.Sprintf("%s/%s/device", sysfsPath, name)
+			firmwareWord, _ := readBCDDevice(deviceDir)
+
+			return videoPath, model, "", firmwareWord
 		}
 
 		if unsupported == "" {
@@ -174,13 +218,13 @@ func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (st
 		}
 	}
 
-	return "", "", unsupported
+	return "", "", unsupported, 0
 }
 
-func probeHidraw(sysfsPath string, extraProductIDs []pixy.USBProductID) (string, pixy.Model) {
+func probeHidraw(sysfsPath string, extraProductIDs []pixy.USBProductID) (string, pixy.Model, uint16) {
 	entries, err := os.ReadDir(sysfsPath)
 	if err != nil {
-		return "", ""
+		return "", "", 0
 	}
 
 	for _, entry := range entries {
@@ -199,13 +243,16 @@ func probeHidraw(sysfsPath string, extraProductIDs []pixy.USBProductID) (string,
 			if hidName, ok := strings.CutPrefix(line, "HID_NAME="); ok {
 				if model, isPixy := pixyModelFromUevent(ueventData, "HID_ID=", ":", 1, 2, extraProductIDs); isPixy &&
 					isPixyName(hidName) {
-					return hidrawPath, model
+					deviceDir := fmt.Sprintf("%s/%s/device", sysfsPath, name)
+					firmwareWord, _ := readBCDDevice(deviceDir)
+
+					return hidrawPath, model, firmwareWord
 				}
 			}
 		}
 	}
 
-	return "", ""
+	return "", "", 0
 }
 
 type probeResult struct {
@@ -217,6 +264,11 @@ type probeResult struct {
 	// cannot control. It is only set when no PIXY-family video device was
 	// found, so a real PIXY always wins over the hint.
 	UnsupportedHint string
+
+	// FirmwareWord is the found device's USB bcdDevice, the 16-bit
+	// main-firmware version word (0 = unknown; see readBCDDevice and
+	// pixy.FirmwareWordToVersion). Observed, never written to the camera.
+	FirmwareWord uint16
 }
 
 // unsupportedWarnInterval bounds how often the recognized-but-uncontrolled
@@ -232,14 +284,20 @@ var unsupportedWarnLimiter = newWarnLimiter(unsupportedWarnInterval)
 func probeDevices(extraProductIDs []pixy.USBProductID) probeResult {
 	recordProbe()
 
-	videoDev, videoModel, unsupported := probeVideo4linux("/sys/class/video4linux", extraProductIDs)
-	hidrawDev, hidrawModel := probeHidraw("/sys/class/hidraw", extraProductIDs)
+	videoDev, videoModel, unsupported, videoWord := probeVideo4linux("/sys/class/video4linux", extraProductIDs)
+	hidrawDev, hidrawModel, hidrawWord := probeHidraw("/sys/class/hidraw", extraProductIDs)
+
+	firmwareWord := hidrawWord
+	if firmwareWord == 0 {
+		firmwareWord = videoWord
+	}
 
 	result := probeResult{
 		VideoDev:        videoDev,
 		HidrawDev:       hidrawDev,
 		Model:           hidrawModel,
 		UnsupportedHint: unsupported,
+		FirmwareWord:    firmwareWord,
 	}
 	if result.Model == "" {
 		result.Model = videoModel
@@ -345,6 +403,7 @@ func (d *Daemon) applyProbeResultLocked(r probeResult) bool {
 	d.hidrawDev = r.HidrawDev
 	d.model = r.Model
 	d.unsupportedHint = r.UnsupportedHint
+	d.firmwareWord = r.FirmwareWord
 
 	if r.HidrawDev != "" {
 		d.hidDev = newHIDRawDevice(r.HidrawDev)
