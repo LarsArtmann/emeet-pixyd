@@ -176,6 +176,7 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	d.deps.centerCamera = d.centerCamera
 	d.deps.v4l2Set = d.v4l2Set
 	d.deps.parsePTZ = d.parsePTZValues
+	d.deps.openStream = startFFmpegStreamSource
 
 	// Build the HTTP middleware stack at construction: a broken chain is a
 	// programming error, so it must fail startup via this error path, before
