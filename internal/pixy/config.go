@@ -30,6 +30,13 @@ type Config struct {
 	// from reaching out to api.github.com at all.
 	UpdateCheck bool
 
+	// FirmwareCheck enables the daily vendor firmware-manifest check (default
+	// off). A newer camera firmware is only ever a notice; the daemon never
+	// flashes. Opt-in with EMEET_PIXYD_FIRMWARE_CHECK=on: one body-less GET
+	// of the vendor manifest per day leaves the machine, and only for the
+	// PIXY 2K, the one model with a public manifest.
+	FirmwareCheck bool
+
 	// ExtraProductIDs are additional USB product IDs (hex, from	// EMEET_PIXYD_EXTRA_PRODUCT_IDS) treated as PIXY-family devices. They
 	// let users onboard PIXY variants the registry does not know yet.
 	ExtraProductIDs []USBProductID
@@ -58,7 +65,8 @@ func DefaultConfig() Config {
 // EMEET_PIXYD_DEBUG (bool), EMEET_PIXYD_AUTO (off/full/tracking-only/privacy-only, or legacy true/1/false/0),
 // EMEET_PIXYD_DEFAULT_AUDIO (nc/live/org),
 // EMEET_PIXYD_EXTRA_PRODUCT_IDS (comma-separated hex USB product IDs),
-// EMEET_PIXYD_UPDATE_CHECK (on/true/1 or off/false/0; default on).
+// EMEET_PIXYD_UPDATE_CHECK (on/true/1 or off/false/0; default on),
+// EMEET_PIXYD_FIRMWARE_CHECK (on/true/1 or off/false/0; default off).
 // The state directory additionally falls back to XDG_RUNTIME_DIR, see
 // resolveStateDir.
 func ConfigFromEnv() Config {
@@ -129,6 +137,15 @@ func configFromEnv(getenv func(string) string, systemProvisioned func() bool) Co
 			cfg.UpdateCheck = enabled
 		} else {
 			slog.Warn("invalid EMEET_PIXYD_UPDATE_CHECK, using default", "value", v, "default", cfg.UpdateCheck)
+		}
+	}
+
+	if v := getenv("EMEET_PIXYD_FIRMWARE_CHECK"); v != "" {
+		enabled, parseErr := ParseBool(v)
+		if parseErr == nil {
+			cfg.FirmwareCheck = enabled
+		} else {
+			slog.Warn("invalid EMEET_PIXYD_FIRMWARE_CHECK, using default", "value", v, "default", cfg.FirmwareCheck)
 		}
 	}
 
