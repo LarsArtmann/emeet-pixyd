@@ -3,8 +3,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
+	"image"
+	"image/jpeg"
 	"io"
 	"log/slog"
 	"net/http"
@@ -34,8 +37,30 @@ const (
 // this test binary; the production daemon has no such route.
 const webuiE2EPresencePath = "POST /__test/presence"
 
+// webuiE2EStreamPath is the test-only route the stream-online panel specs post
+// to flip the daemon's openStream seam between the production ffmpeg path (the
+// default, down by construction against the fake video node) and an in-process
+// looping MJPEG source. It exists only in this test binary.
+const webuiE2EStreamPath = "POST /__test/stream"
+
 const webuiE2EReproduceCmd = "cd tests/webui && WEBUI_BASE_URL=... " +
 	"pnpm exec playwright test --config=playwright.config.ts"
+
+// webuiE2EPreviewJPEG encodes a small solid-colour JPEG at test start: the
+// preview <img> must decode real frame bytes, which the repo's marker-pair
+// test JPEG fixture cannot provide (a browser rejects it as truncated).
+func webuiE2EPreviewJPEG(t *testing.T) []byte {
+	t.Helper()
+
+	picture := image.NewRGBA(image.Rect(0, 0, 16, 16))
+
+	var encoded bytes.Buffer
+	if encodeErr := jpeg.Encode(&encoded, picture, nil); encodeErr != nil {
+		t.Fatalf("encode preview jpeg: %v", encodeErr)
+	}
+
+	return encoded.Bytes()
+}
 
 func skipOrFatal(t *testing.T, reason string) {
 	t.Helper()
@@ -53,8 +78,12 @@ func skipOrFatal(t *testing.T, reason string) {
 //
 // Isolation contract: HID is the pixy simulator, V4L2 and PTZ readback are
 // stubbed, and the probe dependency is pinned to a non-existent video node, so
-// the MJPEG stream can only ever answer 503 and no physical camera is opened,
-// probed, or driven.
+// the MJPEG stream answers 503 by construction (the production ffmpeg exec
+// path finds no frames behind the fake node) and no physical camera is
+// opened, probed, or driven. The POST /__test/stream hook below is the one
+// door out of that state: it swaps the openStream seam to an in-process JPEG
+// source so the stream-online specs can see a live preview and a working
+// snapshot endpoint.
 //
 // PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH may point at a system Chromium, because
 // NixOS cannot run Playwright's downloaded browsers.
@@ -86,6 +115,28 @@ func TestWebUIE2E(t *testing.T) {
 		withNoopParsePTZ(),
 	)
 
+	// Item #258: test-only stream-source hook. The daemon's openStream seam
+	// defaults to the production ffmpeg path — down by construction here, since
+	// the fake video node yields no frames — which is exactly what the specs
+	// that pin the down-stream behaviour must see. The stream-online specs
+	// flip this atomic through POST /__test/stream below, and the seam then
+	// serves a looping MJPEG stream built from a really encoded JPEG, so the
+	// browser can decode the preview image and the snapshot endpoint answers
+	// with valid frame bytes.
+	streamOnline := &atomic.Bool{}
+
+	previewJPEG := webuiE2EPreviewJPEG(t)
+
+	d.deps.openStream = func(requestCtx context.Context, videoDev string) (*bufio.Reader, func(), error) {
+		if !streamOnline.Load() {
+			return startFFmpegStreamSource(requestCtx, videoDev)
+		}
+
+		reader, stop := newLoopingMJPEGSource(requestCtx, [][]byte{previewJPEG})
+
+		return reader, stop, nil
+	}
+
 	// Item #262: test-only presence hook. The probe stub reads this flag, and
 	// the /__test/presence route below flips it and then runs the same
 	// re-probe-and-reconcile path the netlink uevent branch of eventLoop runs,
@@ -114,6 +165,30 @@ func TestWebUIE2E(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
+	mux.HandleFunc(webuiE2EStreamPath, func(responseWriter http.ResponseWriter, request *http.Request) {
+		var payload struct {
+			Online bool `json:"online"`
+		}
+
+		body, readErr := io.ReadAll(request.Body)
+		if readErr != nil {
+			http.Error(responseWriter, "stream hook: cannot read body", http.StatusBadRequest)
+
+			return
+		}
+
+		if unmarshalErr := json.Unmarshal(body, &payload); unmarshalErr != nil {
+			http.Error(responseWriter, `stream hook: body must be {"online": true|false}`, http.StatusBadRequest)
+
+			return
+		}
+
+		streamOnline.Store(payload.Online)
+
+		if writeErr := writeJSON(responseWriter, http.StatusOK, "application/json", payload); writeErr != nil {
+			slog.Debug("stream hook response write failed", "err", writeErr)
+		}
+	})
 	mux.HandleFunc(webuiE2EPresencePath, func(responseWriter http.ResponseWriter, request *http.Request) {
 		var payload struct {
 			Online bool `json:"online"`
