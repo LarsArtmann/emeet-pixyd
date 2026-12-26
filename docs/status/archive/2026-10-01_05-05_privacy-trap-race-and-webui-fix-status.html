@@ -826,6 +826,69 @@
     </style>
   </head>
   <body>
+    <style>
+      .superseded-banner {
+        border: 1px solid var(--border-strong);
+        border-left: 4px solid var(--warning);
+        background: var(--surface-raised);
+        color: var(--text);
+        margin: 1.5rem;
+        padding: 1rem 1.25rem;
+        border-radius: 4px;
+        font-family: inherit;
+        font-size: 0.95rem;
+        line-height: 1.6;
+      }
+      .superseded-banner h2 {
+        color: var(--warning);
+        font-size: 1rem;
+        margin: 0 0 0.5rem 0;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .superseded-banner ul {
+        margin: 0.5rem 0 0 0;
+        padding-left: 1.25rem;
+      }
+      .superseded-banner a {
+        color: var(--solution);
+      }
+      .superseded-banner code {
+        background: var(--surface-sunken);
+        color: var(--text);
+      }
+    </style>
+    <div class="superseded-banner" role="note">
+      <h2>Historical snapshot (2026-10-01), partially superseded</h2>
+      <p>
+        This report is a point-in-time snapshot of 2026-10-01 and is preserved as
+        written. Some protocol findings below were corrected by later,
+        hardware-verified work. The privacy-trap behavior itself (tilt into the
+        zone drops and poisons mode writes, an idle write clears the poison) still
+        stands; what changed is how the bytes are understood:
+      </p>
+      <ul>
+        <li>
+          The report reads the <code>09 01 01 01</code> word as the camera's
+          three-way mode (tracking/idle/privacy) that writes set and re-assert.
+          Hardware decode 2026-12-22: it is a <strong>privacy flag</strong>
+          (<code>02</code> in privacy, <code>03</code> in idle and tracking
+          alike), never a three-way mode, and the mode query was removed.
+          Sources:
+          <a href="../../hid-protocol-official-map.md">HID protocol map, section 3.5a</a>
+          and
+          <a href="../../reviews/2026-12-22_pixy-firmware-teardown.html#protocol">firmware teardown 2026-12-22</a>.
+        </li>
+        <li>
+          The report lists the V2 motor/preset/battery hardware verdicts as still
+          pending. Response framing has since been hardware-verified
+          (2026-12-22); <code>MotorType</code>, speed unit and preset slot count
+          remain assumed.
+          Source:
+          <a href="../../hid-protocol-official-map.md">HID protocol map, section 3.5a</a>.
+        </li>
+      </ul>
+    </div>
     <div class="top-bar">
       <span>STATUS REPORT</span>
       <span>2026-10-01 · 05:05 CEST</span>
