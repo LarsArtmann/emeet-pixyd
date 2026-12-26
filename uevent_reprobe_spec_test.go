@@ -209,6 +209,7 @@ func newUeventHIDSeam() *ueventHIDSeam {
 		// daemon launched later), so closing the test end cannot race a
 		// writer: it only unblocks the collector's pending read.
 		_ = testEnd.Close()
+
 		Eventually(seam.collectorDone, lifecycleTimeout).Should(
 			BeClosed(),
 			"the frame collector goroutine must exit with the seam",
@@ -256,6 +257,7 @@ func (s *ueventHIDSeam) pushFrame(report []byte) {
 	Expect(writeErr).NotTo(HaveOccurred(), "pushing a device frame into the seam")
 	Expect(written).To(Equal(len(report)), "the seam must take the whole pushed frame")
 }
+
 // ueventBranchDaemon builds an absent-camera daemon driven through run()'s
 // signal seam: the uevent listener and the probe are scripted, the polling
 // ticker is parked, and applyProbeResultLocked binds the probed node's

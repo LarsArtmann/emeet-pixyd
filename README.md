@@ -328,6 +328,7 @@ All config is via environment variables (no CLI flags — `os.Args` is reserved 
 | `EMEET_PIXYD_DEFAULT_AUDIO`  | `nc`               | Default audio mode: nc, live, org                                                                         |
 | `EMEET_PIXYD_EXTRA_PRODUCT_IDS` | *(empty)*       | Comma-separated hex USB product IDs treated as PIXY-family variants (e.g. `0x0119,01ab`)                  |
 | `EMEET_PIXYD_UPDATE_CHECK`    | `on`               | Daily GitHub release check; shows a small update notice in the web panel footer, `/api/status`, CLI `version`, and the Waybar tooltip. Set `off` to keep the daemon fully offline |
+| `EMEET_PIXYD_FIRMWARE_CHECK`  | `off`              | Daily vendor firmware-manifest check, notice only (one body-less `GET` per day, PIXY 2K only; the daemon never flashes) |
 
 The API has no authentication, which is why the daemon binds loopback only; see the [Security](https://emeet-pixyd.lars.software/reference/security/) page before exposing it beyond localhost.
 

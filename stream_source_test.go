@@ -52,6 +52,7 @@ func newLoopingMJPEGSource(ctx context.Context, frames [][]byte) (*bufio.Reader,
 
 	stop := func() {
 		_ = pipeWriter.Close()
+
 		<-replayDone
 	}
 
