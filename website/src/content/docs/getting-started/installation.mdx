@@ -15,7 +15,7 @@ emeet-pixyd runs on Linux (x86_64, aarch64, and 32-bit armv7) and requires an EM
 
 ## Install
 
-Pick one of three paths. A **native package** is the shortest one on Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, and their derivatives: one install brings the daemon, the udev rules, and the systemd user service. On **NixOS** the module does the same declaratively. The **manual tarball** works everywhere else, or when you want to place every file yourself.
+Pick one of four paths. A **native package** is the shortest one on Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, and their derivatives: one install brings the daemon, the udev rules, and the systemd user service. On **NixOS** the module does the same declaratively. **Home Manager** users get the same module for their user session (NixOS or standalone). The **manual tarball** works everywhere else, or when you want to place every file yourself.
 
 <Tabs>
 <TabItem label="Native package (.deb, .rpm, pacman)">
@@ -136,6 +136,54 @@ That's it. The module installs:
 
 - **Upgrade:** Update the flake input and rebuild your system
 - **Uninstall:** Set `hardware.emeet-pixy.enable = false` (or remove the module) and rebuild
+
+</TabItem>
+<TabItem label="Home Manager">
+
+### Home Manager (non-NixOS or standalone)
+
+Users who manage their session with [Home Manager](https://nix-community.github.io/home-manager/) — on a non-NixOS distribution, or standalone on NixOS — enable the flake's Home Manager module:
+
+```nix
+# flake.nix
+inputs = {
+  emeet-pixyd.url = "github:LarsArtmann/emeet-pixyd";
+  home-manager.url = "github:nix-community/home-manager";
+};
+
+# In your homeConfigurations.<user> (standalone), or inside
+# home-manager.users.<user> when Home Manager runs on NixOS:
+imports = [ inputs.emeet-pixyd.homeManagerModules.default ];
+
+hardware.emeet-pixy = {
+  enable = true;
+  user = "your-username";     # your login user; the module defines no default
+  package = inputs.emeet-pixyd.packages.${system}.emeet-pixyd;
+  auto = "full";             # off | full | tracking-only | privacy-only
+  defaultAudio = "nc";       # nc | live | org
+};
+```
+
+On NixOS the [NixOS module](#nixos-module) remains the recommendation: it also owns the udev rules, the tmpfiles entry, and the system-wide PATH. The Home Manager module installs:
+
+- The daemon binary and the `emeet-pixy` CLI symlink into your user profile
+- A hardened systemd **user** service (`systemd.user.services.emeet-pixyd`) carrying the same sandbox as the NixOS module (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`, `RestrictAddressFamilies`, `MemoryMax`, the watchdog), `Restart=on-failure`, the configured environment, and `WantedBy=default.target`
+- The udev package registration, but only when the module is evaluated inside a module system that defines `services.udev`
+
+The user unit does not set a PATH: install the optional helper tools (`v4l-utils`, `wireplumber`, `libnotify`, `ffmpeg`) with Home Manager or your distribution — a missing one only disables its feature and is reported at startup.
+
+One-time administrator step: a user session cannot install udev rules, so on non-NixOS copy the rule file the package ships (`lib/udev/rules.d/70-emeet-pixy.rules`) to `/etc/udev/rules.d/` once and reload udev:
+
+```bash
+store=$(nix build --print-out-paths --no-link github:LarsArtmann/emeet-pixyd#emeet-pixyd)
+sudo cp "$store/lib/udev/rules.d/70-emeet-pixy.rules" /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+#### Upgrade and uninstall
+
+- **Upgrade:** Update the flake inputs and switch your Home Manager configuration
+- **Uninstall:** Set `hardware.emeet-pixy.enable = false` (or remove the module) and switch; the copied udev rule is removed by the administrator (`sudo rm /etc/udev/rules.d/70-emeet-pixy.rules`)
 
 </TabItem>
 <TabItem label="Other distributions (manual tarball)">
@@ -260,7 +308,7 @@ Logs follow with `journalctl --user -u emeet-pixyd -f`; the other environment va
 
 `nix profile install github:LarsArtmann/emeet-pixyd` puts `emeet-pixyd` and `emeet-pixy` on your PATH without a service or udev rules. Follow steps 2 to 4 above and point the unit's `ExecStart` at `%h/.nix-profile/bin/emeet-pixyd`.
 
-The flake exports `nixosModules.default` and `overlays.default` only; there is no Home Manager module. Home Manager users install the package from the overlay and bring their own user unit (the one above works as-is), or enable the NixOS module through NixOS.
+The flake exports `nixosModules.default`, `homeManagerModules.default`, and `overlays.default`. Home Manager users enable the [Home Manager](#home-manager-non-nixos-or-standalone) module instead of a hand-written unit; this manual unit remains the reference for what that module renders.
 
 </TabItem>
 </Tabs>
