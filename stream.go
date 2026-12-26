@@ -223,7 +223,7 @@ func (s *webServer) handleStream(
 		return
 	}
 
-	defer cleanupFFmpeg(result.cmd)
+	defer result.cleanup()
 
 	streamStart := time.Now()
 
@@ -236,7 +236,7 @@ func (s *webServer) handleStream(
 
 type streamResult struct {
 	reader  *bufio.Reader
-	cmd     *exec.Cmd
+	cleanup func()
 	flusher http.Flusher
 	ok      bool
 }
@@ -258,44 +258,24 @@ func (s *webServer) checkDevice(ctx context.Context, responseWriter http.Respons
 	return status, true
 }
 
-func (s *webServer) setupStream(
-	responseWriter http.ResponseWriter,
-	ctx context.Context,
-) streamResult {
-	status, ok := s.checkDevice(ctx, responseWriter)
-	if !ok {
-		return streamResult{}
+// startFFmpegStreamSource is the production openStream implementation: it
+// spawns the ffmpeg encoder for device (the command line is pinned by
+// ffmpegStreamCmd) and hands back its stdout as the MJPEG byte source. The
+// wait for the first frame is bounded at ffmpegFirstFrameTimeout (#190): the
+// probe consumes that frame, and a wedged encoder is killed so the read ends
+// instead of holding the stream semaphore until the client hangs up. The
+// returned cleanup owns the process — cleanupFFmpeg stays the only cmd.Wait
+// caller. An error means no stream; the handler answers it as a Problem.
+func startFFmpegStreamSource(ctx context.Context, device string) (*bufio.Reader, func(), error) {
+	if _, lookErr := exec.LookPath(ffmpegBin); lookErr != nil {
+		return nil, nil, errStreamFFmpeg
 	}
 
-	_, lookErr := exec.LookPath(ffmpegBin)
-	if lookErr != nil {
-		writeStreamError(responseWriter, errStreamFFmpeg)
-
-		return streamResult{}
-	}
-
-	flusher, flushOk := responseWriter.(http.Flusher)
-	if !flushOk {
-		writeStreamError(responseWriter, errStreamNotSupported)
-
-		return streamResult{}
-	}
-
-	if !s.daemon.allowStreamSpawn() {
-		writeStreamError(responseWriter, errStreamCooldown)
-
-		return streamResult{}
-	}
-
-	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so the stream needs no per-handler deadline reset.
-
-	cmd := ffmpegStreamCmd(ctx, status.Device)
+	cmd := ffmpegStreamCmd(ctx, device)
 
 	stdOut, pipeErr := cmd.StdoutPipe()
 	if pipeErr != nil {
-		writeStreamError(responseWriter, errStreamPipe)
-
-		return streamResult{}
+		return nil, nil, errStreamPipe
 	}
 
 	stdErr, stdErrErr := cmd.StderrPipe()
@@ -316,17 +296,12 @@ func (s *webServer) setupStream(
 
 	startErr := cmd.Start()
 	if startErr != nil {
-		writeStreamError(responseWriter, errStreamStart)
-
-		return streamResult{}
+		return nil, nil, errStreamStart
 	}
 
-	reader := bufio.NewReaderSize(stdOut, streamBufSize)
+	cleanup := func() { cleanupFFmpeg(cmd) }
 
-	// Bound the wait for the first frame (#190): a wedged ffmpeg that never
-	// writes a byte would otherwise block writeFrames — and hold the stream
-	// semaphore — until the client hangs up. Killing the process on expiry
-	// unblocks the read with EOF.
+	// Killing the encoder on expiry unblocks the probe read with EOF.
 	firstFrameKiller := time.AfterFunc(ffmpegFirstFrameTimeout, func() {
 		if killErr := cmd.Process.Kill(); killErr != nil {
 			slog.Debug("ffmpeg first-frame timeout kill failed", "pid", cmd.Process.Pid, "err", killErr)
@@ -335,14 +310,55 @@ func (s *webServer) setupStream(
 
 	var probeBuf bytes.Buffer
 
+	reader := bufio.NewReaderSize(stdOut, streamBufSize)
+
 	_, probeErr := extractJPEGFrame(reader, &probeBuf)
 
 	firstFrameKiller.Stop()
 
 	if probeErr != nil {
-		cleanupFFmpeg(cmd)
-		slog.Warn("ffmpeg produced no frame within the first-frame timeout", "device", status.Device, "error", probeErr)
-		writeStreamError(responseWriter, errStreamSilent)
+		cleanup()
+		slog.Warn("ffmpeg produced no frame within the first-frame timeout", "device", device, "error", probeErr)
+
+		return nil, nil, errStreamSilent
+	}
+
+	return reader, cleanup, nil
+}
+
+func (s *webServer) setupStream(
+	responseWriter http.ResponseWriter,
+	ctx context.Context,
+) streamResult {
+	status, ok := s.checkDevice(ctx, responseWriter)
+	if !ok {
+		return streamResult{}
+	}
+
+	flusher, flushOk := responseWriter.(http.Flusher)
+	if !flushOk {
+		writeStreamError(responseWriter, errStreamNotSupported)
+
+		return streamResult{}
+	}
+
+	if !s.daemon.allowStreamSpawn() {
+		writeStreamError(responseWriter, errStreamCooldown)
+
+		return streamResult{}
+	}
+
+	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so the stream needs no per-handler deadline reset.
+
+	openStream := s.daemon.deps.openStream
+	if openStream == nil {
+		// Test daemons may leave the seam unset; production wiring is explicit.
+		openStream = startFFmpegStreamSource
+	}
+
+	reader, cleanup, openErr := openStream(ctx, status.Device)
+	if openErr != nil {
+		writeStreamError(responseWriter, openErr)
 
 		return streamResult{}
 	}
@@ -354,7 +370,7 @@ func (s *webServer) setupStream(
 
 	return streamResult{
 		reader:  reader,
-		cmd:     cmd,
+		cleanup: cleanup,
 		flusher: flusher,
 		ok:      true,
 	}
