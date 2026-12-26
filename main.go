@@ -43,6 +43,13 @@ type Daemon struct {
 	// was found. Set only under d.mu via applyProbeResultLocked.
 	unsupportedHint string
 
+	// firmwareWord is the found device's USB bcdDevice, the 16-bit
+	// main-firmware version word (0 = unknown; see probe.go readBCDDevice
+	// and pixy.FirmwareWordToVersion). Guarded by d.mu like the other
+	// presence fields; an observed hardware fact — never persisted as
+	// intent, never written to the camera.
+	firmwareWord uint16
+
 	// degradedReasons tracks daemon-level degradations (dead web listener,
 	// accept-loop failure ceiling) surfaced by /api/health, /api/status and
 	// the web panel. Guarded by d.mu; initialized lazily by markDegraded.
@@ -95,6 +102,12 @@ type Daemon struct {
 	// updates holds the update checker's observation (a newer upstream
 	// release or none), guarded by its own lock — see update.go.
 	updates updateState
+
+	// firmwares holds the firmware checker's last observation (the fetched
+	// vendor manifest or none), guarded by its own leaf lock — see
+	// firmware.go. Opt-in via EMEET_PIXYD_FIRMWARE_CHECK; the daemon never
+	// flashes firmware.
+	firmwares firmwareState
 
 	// powerCache holds the last battery/charge reading (TODO #139) with a
 	// TTL, so status/waybar surfaces cost at most one HID query per window.
@@ -160,15 +173,16 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 		broadcaster: NewBroadcaster(),
 	}
 	d.deps = Dependencies{
-		commander:      realCommandRunner{},
-		ueventListener: netlinkUeventListener{},
-		probeDevices:   probeDevices,
-		isCameraInUse:  isCameraInUse,
-		findSource:     d.findPixySource,
-		setSource:      d.setDefaultSource,
-		notify:         d.notifyCmd,
-		latestRelease:  fetchLatestReleaseFeed,
-		compareRelease: fetchReleaseCompare,
+		commander:        realCommandRunner{},
+		ueventListener:   netlinkUeventListener{},
+		probeDevices:     probeDevices,
+		isCameraInUse:    isCameraInUse,
+		findSource:       d.findPixySource,
+		setSource:        d.setDefaultSource,
+		notify:           d.notifyCmd,
+		latestRelease:    fetchLatestReleaseFeed,
+		compareRelease:   fetchReleaseCompare,
+		firmwareManifest: fetchLatestFirmwareManifest,
 	}
 	d.deps.setTracking = d.setTracking
 	d.deps.setAudio = d.setAudio
@@ -366,6 +380,7 @@ func (d *Daemon) run(sigs <-chan os.Signal) error {
 	}
 
 	go d.runUpdateChecker(ctx)
+	go d.runFirmwareChecker(ctx)
 
 	d.eventLoop(ctx, cancel, sigs, httpSrv)
 
