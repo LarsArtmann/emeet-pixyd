@@ -430,7 +430,7 @@ func testV4L2ProbesPIXY(t *testing.T, devices []fakeVideoDev) {
 	root := t.TempDir()
 	createFakeVideo4linux(t, root, devices)
 
-	result, _, _ := probeVideo4linux(root, nil)
+	result, _, _, _ := probeVideo4linux(root, nil)
 	if want := "/dev/" + testVideoDev0; result != want {
 		t.Errorf("expected %s, got %s", want, result)
 	}

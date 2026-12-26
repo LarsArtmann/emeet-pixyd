@@ -203,7 +203,7 @@ func TestProbeVideo4linux_PixyWinsOverUnsupportedHint(t *testing.T) {
 			writeVideoNode(t, root, tc.fixedUVCDev, "003f") // EMEET C960
 			writeVideoNode(t, root, pixyDev, "00c0")        // PIXY
 
-			dev, model, unsupported := probeVideo4linux(root, nil)
+			dev, model, unsupported, _ := probeVideo4linux(root, nil)
 
 			if dev != "/dev/"+pixyDev {
 				t.Errorf("expected the PIXY at /dev/%s, got %q", pixyDev, dev)
