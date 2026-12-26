@@ -146,17 +146,17 @@ const bcdDeviceMaxParentLevels = 2
 // deviceDir (the directory the matched uevent file lives in), walking up at
 // most bcdDeviceMaxParentLevels parent steps. The file's text is four hex
 // digits, e.g. "2004" = version word 0x2004 — hardware-verified 2026-12-22
-// as equal to the HID version answer (map doc §3.5a). ok is false when no
-// parseable file sits within the cap: the word stays unknown (zero) and
-// callers skip anything version-dependent.
-func readBCDDevice(deviceDir string) (uint16, bool) {
+// as equal to the HID version answer (map doc §3.5a). The result is 0
+// (unknown) when no parseable file sits within the cap; callers skip
+// anything version-dependent on 0.
+func readBCDDevice(deviceDir string) uint16 {
 	dir := deviceDir
 
 	for level := 0; level <= bcdDeviceMaxParentLevels; level++ {
 		data, err := os.ReadFile(filepath.Join(dir, "bcdDevice"))
 		if err != nil {
 			if !os.IsNotExist(err) {
-				return 0, false
+				return 0
 			}
 
 			dir = filepath.Join(dir, "..")
@@ -166,13 +166,13 @@ func readBCDDevice(deviceDir string) (uint16, bool) {
 
 		word, parseErr := strconv.ParseUint(strings.TrimSpace(string(data)), 16, 16)
 		if parseErr != nil {
-			return 0, false
+			return 0
 		}
 
-		return uint16(word), true
+		return uint16(word)
 	}
 
-	return 0, false
+	return 0
 }
 
 func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (string, pixy.Model, string, uint16) {
@@ -208,7 +208,7 @@ func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (st
 
 		if model, isPixy := pixyModelFromUevent(ueventData, "PRODUCT=", "/", 0, 1, extraProductIDs); isPixy {
 			deviceDir := fmt.Sprintf("%s/%s/device", sysfsPath, name)
-			firmwareWord, _ := readBCDDevice(deviceDir)
+			firmwareWord := readBCDDevice(deviceDir)
 
 			return videoPath, model, "", firmwareWord
 		}
@@ -244,7 +244,7 @@ func probeHidraw(sysfsPath string, extraProductIDs []pixy.USBProductID) (string,
 				if model, isPixy := pixyModelFromUevent(ueventData, "HID_ID=", ":", 1, 2, extraProductIDs); isPixy &&
 					isPixyName(hidName) {
 					deviceDir := fmt.Sprintf("%s/%s/device", sysfsPath, name)
-					firmwareWord, _ := readBCDDevice(deviceDir)
+					firmwareWord := readBCDDevice(deviceDir)
 
 					return hidrawPath, model, firmwareWord
 				}
