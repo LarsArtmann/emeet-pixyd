@@ -9,6 +9,7 @@ run:
     - goexperiment.runtimesecret
     - goexperiment.simd
     - e2e
+    - slow
   allow-parallel-runners: true
   allow-serial-runners: true
   issues-exit-code: 1
