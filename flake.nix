@@ -118,6 +118,25 @@
               "-extldflags -static"
             ];
           };
+
+          # GoReleaser version fact (TODO #309) — the ONE local GoReleaser fact.
+          # CI does NOT pin GoReleaser: both goreleaser-action steps (release.yml
+          # "Run GoReleaser", go-test.yml "validate") float `version: "~> v2"` on
+          # purpose (RELEASING.md §8 — the validate job continuously proves the
+          # config against the latest v2, and dependabot does not cover the
+          # action's version: input). The devShell therefore ships plain
+          # pkgs.goreleaser — no override (a buildGoModule pin would need two
+          # fresh digests only `nix build` can compute) — and this line records
+          # the version the LOCKED flake.lock nixpkgs revision provides:
+          # 2.20.6, measured 2026-12-26 (nixpkgs build, `GitVersion: 2.20.6`;
+          # also the version the current .goreleaser.yaml was proven against,
+          # nfpm v2.49.1). CONFIRM inside the devShell when this lands, and
+          # re-measure WITH every flake.lock nixpkgs bump (never alone):
+          #   nix develop --command goreleaser --version
+          # and update this line to exactly what it reports. The drift guard is
+          # scripts/check-goreleaser-version.sh, which compares the goreleaser
+          # on PATH against release.yml's version: input.
+          goreleaserVersion = "v2.20.6";
         in
         {
           treefmt = {
@@ -391,6 +410,13 @@
               pkgs.go_1_27
               pkgs.golangci-lint
               templPinned
+              # GoReleaser from the locked nixpkgs (version fact:
+              # goreleaserVersion above) — CI floats `~> v2` and
+              # scripts/pre-tag-check.sh runs goreleaser from PATH, so the
+              # devShell carries it; before this entry the pre-tag script's
+              # goreleaser/snapshot gates SKIPped under `nix develop`
+              # (tool not found).
+              pkgs.goreleaser
               pkgs.dprint
               pkgs.git
               pkgs.v4l-utils
