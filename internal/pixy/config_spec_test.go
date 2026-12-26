@@ -20,6 +20,7 @@ const (
 	envDefaultAudio  = "EMEET_PIXYD_DEFAULT_AUDIO"
 	envExtraIDs      = "EMEET_PIXYD_EXTRA_PRODUCT_IDS"
 	envUpdateCheck   = "EMEET_PIXYD_UPDATE_CHECK"
+	envFirmwareCheck = "EMEET_PIXYD_FIRMWARE_CHECK"
 )
 
 // envSessionRuntimeDir is not a daemon setting, but the state directory
@@ -48,6 +49,7 @@ var envNames = []string{
 	envDefaultAudio,
 	envExtraIDs,
 	envUpdateCheck,
+	envFirmwareCheck,
 	envSessionRuntimeDir,
 }
 
@@ -119,6 +121,9 @@ var _ = Describe("Configuration from the environment", func() {
 			Entry("the update check switch turns the update check off", envUpdateCheck, "off",
 				func(cfg *pixy.Config) { cfg.UpdateCheck = false },
 			),
+			Entry("the firmware check switch turns the firmware check on", envFirmwareCheck, "on",
+				func(cfg *pixy.Config) { cfg.FirmwareCheck = true },
+			),
 		)
 	})
 
@@ -135,6 +140,7 @@ var _ = Describe("Configuration from the environment", func() {
 			Entry("an unknown auto strategy", envAuto, "sideways"),
 			Entry("an unknown audio mode", envDefaultAudio, "kazoo"),
 			Entry("an unknown update-check spelling", envUpdateCheck, "maybe"),
+			Entry("an unknown firmware-check spelling", envFirmwareCheck, "maybe"),
 			Entry("a list with no valid ids", envExtraIDs, "###"),
 		)
 
