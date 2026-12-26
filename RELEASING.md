@@ -349,6 +349,13 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   github-actions ecosystem does NOT cover the `version:` input — an exact pin
   would rot silently until a tag-time failure. Re-decide only if the validate
   job ever proves insufficient.
+- **Local GoReleaser: the devShell's.** `nix develop` ships `pkgs.goreleaser` (the
+  `goreleaserVersion` fact in `flake.nix` records what the locked nixpkgs
+  provides, 2.20.6 at the 2026-12-26 lock), and `scripts/pre-tag-check.sh`
+  starts with the `goreleaser-version` gate, which runs
+  `scripts/check-goreleaser-version.sh`: it reads `release.yml`'s `version:`
+  input and proves the GoReleaser on PATH satisfies it before any other
+  GoReleaser gate runs.
 - SBOM: deliberately deferred (trigger + rationale in ROADMAP).
 
 ## 9. After the release
