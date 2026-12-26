@@ -213,8 +213,7 @@ for pkg in "${PACKAGES[@]}"; do
       pkg_failed=1
       FAIL_PACKAGE_SEEDS+=("$pkg seed=$seed")
     fi
-    rmlogfile="$(printf '%s' "$logfile")"
-    trash "$rmlogfile" 2>/dev/null || true
+    trash "$logfile" 2>/dev/null || true
   done
   if [ "$pkg_failed" -eq 0 ]; then
     PKG_PASS=$((PKG_PASS + 1))
