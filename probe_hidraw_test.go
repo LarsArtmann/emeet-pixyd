@@ -28,7 +28,7 @@ func TestProbeHidraw_PIXYFound(t *testing.T) {
 	})
 
 	// When probing
-	result, model := probeHidraw(root, nil)
+	result, model, _ := probeHidraw(root, nil)
 
 	// Then the PIXY hidraw is found
 	if want := "/dev/" + hidrawName; result != want {
@@ -72,7 +72,7 @@ func TestProbeHidraw_PIXYFamilyVariants(t *testing.T) {
 			root := t.TempDir()
 			createFakeHidraw(t, root, []fakeHidrawDev{{name: hidrawName, hidID: tc.hidID, hidName: tc.hidName}})
 
-			result, model := probeHidraw(root, nil)
+			result, model, _ := probeHidraw(root, nil)
 
 			if want := "/dev/" + hidrawName; result != want {
 				t.Errorf("expected %s, got %s", want, result)
@@ -104,7 +104,7 @@ func TestProbeHidraw_NoPIXY(t *testing.T) {
 	})
 
 	// When probing
-	result, _ := probeHidraw(root, nil)
+	result, _, _ := probeHidraw(root, nil)
 
 	// Then nothing is found
 	if result != "" {
@@ -119,7 +119,7 @@ func TestProbeHidraw_EmptyDir(t *testing.T) {
 	root := t.TempDir()
 
 	// When probing
-	result, _ := probeHidraw(root, nil)
+	result, _, _ := probeHidraw(root, nil)
 
 	// Then nothing is found
 	if result != "" {
@@ -131,7 +131,7 @@ func TestProbeHidraw_NonexistentDir(t *testing.T) {
 	t.Parallel()
 
 	// Given a nonexistent sysfs path
-	result, _ := probeHidraw("/nonexistent/path/hidraw", nil)
+	result, _, _ := probeHidraw("/nonexistent/path/hidraw", nil)
 
 	// Then nothing is found
 	if result != "" {
@@ -169,7 +169,7 @@ func TestProbeHidraw_MixedDevices(t *testing.T) {
 	})
 
 	// When probing
-	result, _ := probeHidraw(root, nil)
+	result, _, _ := probeHidraw(root, nil)
 
 	// Then the PIXY is found
 	if want := "/dev/" + pixyHidrawName; result != want {
@@ -189,7 +189,7 @@ func TestProbeHidraw_NoUeventFile(t *testing.T) {
 	}
 
 	// When probing
-	result, _ := probeHidraw(root, nil)
+	result, _, _ := probeHidraw(root, nil)
 
 	// Then nothing is found (graceful skip)
 	if result != "" {
