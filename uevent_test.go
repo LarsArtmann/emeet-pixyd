@@ -101,8 +101,8 @@ func TestParseUevent(t *testing.T) {
 		},
 		{
 			name:  "change action ignored",
-			input: "ACTION=change\nSUBSYSTEM=video4linux\nDEVPATH=/dev/video0",
-			want:  ueventOf("change", "video4linux", "/dev/video0"),
+			input: "ACTION=change\nSUBSYSTEM=video4linux\nDEVPATH=/dev/" + testVideoDev0,
+			want:  ueventOf("change", "video4linux", "/dev/"+testVideoDev0),
 		},
 	}
 

@@ -121,7 +121,7 @@ func TestPowerReading_Format(t *testing.T) {
 func TestAppendPowerLine(t *testing.T) {
 	t.Parallel()
 
-	base := "camera=idle audio=nc device=/dev/video0"
+	base := "camera=idle audio=nc device=" + testVideoDev
 
 	if got := appendPowerLine(base, powerReading{}, false); got != base {
 		t.Errorf("absent reading changed the line: %q", got)

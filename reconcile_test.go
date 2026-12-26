@@ -135,7 +135,7 @@ func TestReconcile_RetriesFailedCameraWriteOnAutoManage(t *testing.T) {
 	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredPrivacy, "/dev/video0", "/dev/hidraw0", withSim, withAutoOff())
+	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, withSim, withAutoOff())
 	d.persistedIntent.Store(true)
 
 	sim.commitErr = errors.New("simulated transient commit failure")

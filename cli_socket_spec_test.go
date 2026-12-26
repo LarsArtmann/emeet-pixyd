@@ -237,7 +237,7 @@ var _ = Describe("Command line over the control socket", func() {
 			cfg := specSocketDaemon()
 
 			reply := runCLI(cfg, cmdDevice)
-			Expect(reply).To(HavePrefix("/dev/video0 /dev/hidraw7"))
+			Expect(reply).To(HavePrefix(testVideoDev + " " + testHIDDev))
 			Expect(reply).To(ContainSubstring("sn=PIXY-SIM-0001"))
 		})
 

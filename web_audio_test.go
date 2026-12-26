@@ -131,7 +131,7 @@ func TestWeb_WebStatusOnlineWithDevice(t *testing.T) {
 
 		Online: new(true),
 
-		Device: new("/dev/video0"),
+		Device: new(testVideoDev),
 
 		Zoom: new(100),
 	})
@@ -154,7 +154,7 @@ func TestWeb_WebStatusAllCameraStates(t *testing.T) {
 			t.Parallel()
 			daemon := newIntegrationDaemon(t)
 
-			daemon.videoDev = "/dev/video0"
+			daemon.videoDev = testVideoDev
 
 			daemon.state.Camera = tc.camera
 
