@@ -38,7 +38,7 @@ LIST=0
 PACKAGES=()
 
 usage() {
-  cat <<'EOF'
+	cat <<'EOF'
 shuffle-battery.sh - prove a test change is order-safe (TODO #338)
 
 Purpose:
@@ -69,72 +69,81 @@ EOF
 }
 
 while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --help|-h)
-      usage
-      exit 0
-      ;;
-    --list)
-      LIST=1
-      ;;
-    --race)
-      RACE=1
-      ;;
-    --quick)
-      QUICK=1
-      ;;
-    --seeds)
-      [ "$#" -ge 2 ] || { echo "--seeds needs a number" >&2; exit 2; }
-      SEEDS="$2"
-      shift
-      ;;
-    --seed-set)
-      [ "$#" -ge 2 ] || { echo "--seed-set needs fixed|random" >&2; exit 2; }
-      SEED_SET="$2"
-      shift
-      ;;
-    --packages)
-      shift
-      while [ "$#" -gt 0 ] && [[ "$1" != --* ]]; do
-        PACKAGES+=("$1")
-        shift
-      done
-      continue
-      ;;
-    --run)
-      [ "$#" -ge 2 ] || { echo "--run needs a regex" >&2; exit 2; }
-      RUN_REGEX="$2"
-      shift
-      ;;
-    *)
-      echo "unknown option: $1 (see --help)" >&2
-      exit 2
-      ;;
-  esac
-  shift
+	case "$1" in
+	--help | -h)
+		usage
+		exit 0
+		;;
+	--list)
+		LIST=1
+		;;
+	--race)
+		RACE=1
+		;;
+	--quick)
+		QUICK=1
+		;;
+	--seeds)
+		[ "$#" -ge 2 ] || {
+			echo "--seeds needs a number" >&2
+			exit 2
+		}
+		SEEDS="$2"
+		shift
+		;;
+	--seed-set)
+		[ "$#" -ge 2 ] || {
+			echo "--seed-set needs fixed|random" >&2
+			exit 2
+		}
+		SEED_SET="$2"
+		shift
+		;;
+	--packages)
+		shift
+		while [ "$#" -gt 0 ] && [[ "$1" != --* ]]; do
+			PACKAGES+=("$1")
+			shift
+		done
+		continue
+		;;
+	--run)
+		[ "$#" -ge 2 ] || {
+			echo "--run needs a regex" >&2
+			exit 2
+		}
+		RUN_REGEX="$2"
+		shift
+		;;
+	*)
+		echo "unknown option: $1 (see --help)" >&2
+		exit 2
+		;;
+	esac
+	shift
 done
 
 [ "$SEED_SET" = fixed ] || [ "$SEED_SET" = random ] || {
-  echo "--seed-set must be fixed or random" >&2
-  exit 2
+	echo "--seed-set must be fixed or random" >&2
+	exit 2
 }
 
 if [ "$SEED_SET" = random ]; then
-  # Print the seeds so the run is reproducible by copying them.
-  declare -a SEED_LIST=()
-  for _ in $(seq 1 "$SEEDS"); do
-    SEED_LIST+=("$RANDOM$RANDOM")
-  done
+	# Print the seeds so the run is reproducible by copying them.
+	declare -a SEED_LIST=()
+	for _ in $(seq 1 "$SEEDS"); do
+		SEED_LIST+=("$RANDOM$RANDOM")
+	done
 else
-  if [ "$SEEDS" -gt "${#FIXED_SEEDS[@]}" ]; then
-    echo "--seeds $SEEDS exceeds fixed list size ${#FIXED_SEEDS[@]}; use --seed-set random" >&2
-    exit 2
-  fi
-  declare -a SEED_LIST=("${FIXED_SEEDS[@]:0:SEEDS}")
+	if [ "$SEEDS" -gt "${#FIXED_SEEDS[@]}" ]; then
+		echo "--seeds $SEEDS exceeds fixed list size ${#FIXED_SEEDS[@]}; use --seed-set random" >&2
+		exit 2
+	fi
+	declare -a SEED_LIST=("${FIXED_SEEDS[@]:0:SEEDS}")
 fi
 
 if [ "${#PACKAGES[@]}" -eq 0 ]; then
-  PACKAGES=("./...")
+	PACKAGES=("./...")
 fi
 
 # --quick skips the two slowest packages (the root package, whose Ginkgo
@@ -142,45 +151,45 @@ fi
 # slow packages named on the command line are dropped; ./... is expanded to
 # the module's package list so the skip is visible in the plan.
 if [ "$QUICK" -eq 1 ]; then
-  FILTERED=()
-  for pkg in "${PACKAGES[@]}"; do
-    case "$pkg" in
-      ./internal/pixy | ./internal/pixy/)
-        continue
-        ;;
-      . | ./)
-        continue
-        ;;
-      ./...)
-        while IFS= read -r p; do
-          case "$p" in
-            . | ./internal/pixy) continue ;;
-          esac
-          FILTERED+=("$p")
-        done < <(go list ./...)
-        ;;
-      *)
-        FILTERED+=("$pkg")
-        ;;
-    esac
-  done
-  PACKAGES=("${FILTERED[@]}")
+	FILTERED=()
+	for pkg in "${PACKAGES[@]}"; do
+		case "$pkg" in
+		./internal/pixy | ./internal/pixy/)
+			continue
+			;;
+		. | ./)
+			continue
+			;;
+		./...)
+			while IFS= read -r p; do
+				case "$p" in
+				. | ./internal/pixy) continue ;;
+				esac
+				FILTERED+=("$p")
+			done < <(go list ./...)
+			;;
+		*)
+			FILTERED+=("$pkg")
+			;;
+		esac
+	done
+	PACKAGES=("${FILTERED[@]}")
 fi
 
 TESTFLAGS=(-count=1)
 [ "$RACE" -eq 1 ] && TESTFLAGS+=(-race)
 if [ -n "$RUN_REGEX" ]; then
-  TESTFLAGS+=(-run "$RUN_REGEX")
+	TESTFLAGS+=(-run "$RUN_REGEX")
 fi
 
 if [ "$LIST" -eq 1 ]; then
-  echo "shuffle battery plan:"
-  echo "  seeds:      ${SEED_LIST[*]}"
-  echo "  seed set:   $SEED_SET"
-  echo "  packages:   ${PACKAGES[*]}"
-  echo "  run regex:  ${RUN_REGEX:-<none>}"
-  echo "  race:       $([ "$RACE" -eq 1 ] && echo yes || echo no)"
-  exit 0
+	echo "shuffle battery plan:"
+	echo "  seeds:      ${SEED_LIST[*]}"
+	echo "  seed set:   $SEED_SET"
+	echo "  packages:   ${PACKAGES[*]}"
+	echo "  run regex:  ${RUN_REGEX:-<none>}"
+	echo "  race:       $([ "$RACE" -eq 1 ] && echo yes || echo no)"
+	exit 0
 fi
 
 declare -a FAIL_PACKAGE_SEEDS=()
@@ -189,48 +198,48 @@ PKG_PASS=0
 PKG_FAIL=0
 
 for pkg in "${PACKAGES[@]}"; do
-  PKG_TOTAL=$((PKG_TOTAL + 1))
-  pkg_failed=0
-  echo "=== package $pkg ==="
-  for seed in "${SEED_LIST[@]}"; do
-    logfile="$(mktemp)"
-    if GOFLAGS="" go test "${TESTFLAGS[@]}" -shuffle="$seed" "$pkg" 2>&1 | tee "$logfile"; then
-      echo "  seed $seed: PASS"
-    else
-      echo "  seed $seed: FAIL"
-      echo "    seed: $seed"
-      echo "    failing tests:"
-      grep -E '^--- FAIL|^=== RUN.*FAIL|^\s+--- FAIL' "$logfile" | sed 's/^/      /' || true
-      grep -E '^FAIL' "$logfile" | sed 's/^/      /' || true
-      go_test_names="$(grep -oE -- '--- FAIL: [^ ]+' "$logfile" | awk '{print $3}' | sort -u | tr '\n' '|' | sed 's/|$//')"
-      if [ -n "$go_test_names" ]; then
-        echo "    reproduce:"
-        echo "      GOWORK=off go test -count=1 -shuffle=$seed -run '($go_test_names)' $pkg"
-      else
-        echo "    reproduce:"
-        echo "      GOWORK=off go test -count=1 -shuffle=$seed $pkg"
-      fi
-      pkg_failed=1
-      FAIL_PACKAGE_SEEDS+=("$pkg seed=$seed")
-    fi
-    trash "$logfile" 2>/dev/null || true
-  done
-  if [ "$pkg_failed" -eq 0 ]; then
-    PKG_PASS=$((PKG_PASS + 1))
-    echo "  package $pkg: PASS (seeds ${SEED_LIST[*]})"
-  else
-    PKG_FAIL=$((PKG_FAIL + 1))
-    echo "  package $pkg: FAIL"
-  fi
+	PKG_TOTAL=$((PKG_TOTAL + 1))
+	pkg_failed=0
+	echo "=== package $pkg ==="
+	for seed in "${SEED_LIST[@]}"; do
+		logfile="$(mktemp)"
+		if GOFLAGS="" go test "${TESTFLAGS[@]}" -shuffle="$seed" "$pkg" 2>&1 | tee "$logfile"; then
+			echo "  seed $seed: PASS"
+		else
+			echo "  seed $seed: FAIL"
+			echo "    seed: $seed"
+			echo "    failing tests:"
+			grep -E '^--- FAIL|^=== RUN.*FAIL|^\s+--- FAIL' "$logfile" | sed 's/^/      /' || true
+			grep -E '^FAIL' "$logfile" | sed 's/^/      /' || true
+			go_test_names="$(grep -oE -- '--- FAIL: [^ ]+' "$logfile" | awk '{print $3}' | sort -u | tr '\n' '|' | sed 's/|$//')"
+			if [ -n "$go_test_names" ]; then
+				echo "    reproduce:"
+				echo "      GOWORK=off go test -count=1 -shuffle=$seed -run '($go_test_names)' $pkg"
+			else
+				echo "    reproduce:"
+				echo "      GOWORK=off go test -count=1 -shuffle=$seed $pkg"
+			fi
+			pkg_failed=1
+			FAIL_PACKAGE_SEEDS+=("$pkg seed=$seed")
+		fi
+		trash "$logfile" 2>/dev/null || true
+	done
+	if [ "$pkg_failed" -eq 0 ]; then
+		PKG_PASS=$((PKG_PASS + 1))
+		echo "  package $pkg: PASS (seeds ${SEED_LIST[*]})"
+	else
+		PKG_FAIL=$((PKG_FAIL + 1))
+		echo "  package $pkg: FAIL"
+	fi
 done
 
 echo
 echo "summary: $PKG_PASS/$PKG_TOTAL packages passed the battery ($SEEDS seeds each)"
 if [ "$PKG_FAIL" -gt 0 ]; then
-  echo "failed seeds:"
-  for entry in "${FAIL_PACKAGE_SEEDS[@]}"; do
-    echo "  $entry"
-  done
-  exit 1
+	echo "failed seeds:"
+	for entry in "${FAIL_PACKAGE_SEEDS[@]}"; do
+		echo "  $entry"
+	done
+	exit 1
 fi
 exit 0
