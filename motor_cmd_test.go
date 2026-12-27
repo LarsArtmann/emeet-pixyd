@@ -177,22 +177,7 @@ func TestWebSpeedEndpoint(t *testing.T) {
 	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 	server := newTestWebServer(t, d)
 
-	request, err := http.NewRequestWithContext(
-		t.Context(),
-		http.MethodPost,
-		server.URL+"/ui/speed/pan",
-		strings.NewReader(`{"speedPan": 33.5}`),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	request.Header.Set("Content-Type", "application/json")
-
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
+	response := post(t, server.URL+"/ui/speed/pan", "application/json", strings.NewReader(`{"speedPan": 33.5}`))
 
 	defer func() { _ = response.Body.Close() }()
 

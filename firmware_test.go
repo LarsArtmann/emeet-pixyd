@@ -322,7 +322,11 @@ func TestFetchFirmwareManifest_UnknownKeysTolerated(t *testing.T) {
 
 //nolint:paralleltest // overrides the package-level firmwareHTTPClient
 func TestFetchFirmwareManifest_MissingVersionRejected(t *testing.T) {
-	server := newJSONServer(t, http.StatusOK, `{"ap_url": "https://www.emeet.ai/yuntai_ap.bin", "device_pid": "0x0118"}`)
+	server := newJSONServer(
+		t,
+		http.StatusOK,
+		`{"ap_url": "https://www.emeet.ai/yuntai_ap.bin", "device_pid": "0x0118"}`,
+	)
 	overrideFirmwareHTTPClient(t, server)
 
 	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
