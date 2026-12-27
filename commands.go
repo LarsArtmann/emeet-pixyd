@@ -67,7 +67,7 @@ func (d *Daemon) handleCommand(ctx context.Context, cmd string) CommandResult {
 
 	switch parts[0] {
 	case cmdStatus:
-		result = okResult(d.appendDegradedLines(d.getStatus(ctx)))
+		result = okResult(d.appendDegradedLines(d.appendFirmwareNoticeLine(d.getStatus(ctx))))
 
 	case cmdBattery:
 		result = d.handleBatteryCommand(ctx)
@@ -193,11 +193,21 @@ func (d *Daemon) handleQueryCommand(ctx context.Context, parts []string) Command
 		return okResult(d.waybarOutput(ctx))
 
 	case cmdVersion:
-		if u := d.snapshot().Update; u != nil {
-			return okResult(fmt.Sprintf("emeet-pixyd %s (update available: %s, %s)", buildVersion, u.Version, u.URL))
+		snap := d.snapshot()
+
+		line := "emeet-pixyd " + buildVersion
+		if u := snap.Update; u != nil {
+			line = fmt.Sprintf("emeet-pixyd %s (update available: %s, %s)", buildVersion, u.Version, u.URL)
 		}
 
-		return okResult("emeet-pixyd " + buildVersion)
+		// The camera-firmware hint rides the same rule as the daemon-update
+		// hint (TODO #383): present only while an update is available, never
+		// while the check is off or the verdict is unknown.
+		if notice := firmwareNoticeLine(snap.Firmware); notice != "" {
+			line += " (" + notice + ")"
+		}
+
+		return okResult(line)
 
 	case cmdSync:
 		return d.syncState(ctx)
