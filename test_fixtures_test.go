@@ -103,6 +103,48 @@ func setModel(d *Daemon, model pixy.Model) {
 	d.model = model
 }
 
+func setCameraMode(d *Daemon, mode pixy.DesiredCameraMode) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.state.Camera = mode
+}
+
+func setAudioMode(d *Daemon, mode pixy.AudioMode) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.state.Audio = mode
+}
+
+func setGestureEnabled(d *Daemon, enabled bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.state.Gesture = enabled
+}
+
+func setHIDFailCount(d *Daemon, n int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.hidFailCount = n
+}
+
+func setHIDDev(d *Daemon, dev HIDDevice) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.hidDev = dev
+}
+
+func setTrapArmedUntil(d *Daemon, until time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.trapArmedUntil = until
+}
+
 func newHangingDaemon(t *testing.T) *Daemon {
 	t.Helper()
 

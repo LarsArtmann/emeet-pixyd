@@ -220,10 +220,6 @@ func withConfig(dir string) testDaemonOption {
 	}
 }
 
-func withCameraState(state pixy.DesiredCameraMode) testDaemonOption {
-	return func(d *Daemon) { d.state.Camera = state }
-}
-
 func withAudioState(mode pixy.AudioMode) testDaemonOption {
 	return func(d *Daemon) { d.state.Audio = mode }
 }
