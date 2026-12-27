@@ -40,6 +40,11 @@ type Status struct {
 	// Update is additive and absent while the daemon runs the newest release
 	// or before the first check.
 	Update *UpdateInfo `json:"update,omitempty" doc:"Newer release found by the daily update check; absent while this is the newest release or before the first check."`
+	// Firmware is additive (TODO #383) and absent while no verdict exists:
+	// the check is off (EMEET_PIXYD_FIRMWARE_CHECK, default off), the model
+	// has no public vendor manifest, or the camera's firmware word is
+	// unknown.
+	Firmware *FirmwareInfo `json:"firmware,omitempty" doc:"Camera-firmware verdict from the daily vendor manifest check; absent while the check is off or no verdict exists. The daemon never flashes; updates are applied with the EMEET STUDIO app."`
 	// TrackMode, Speeds and Presets are additive (2026-12-19): the fields the
 	// web panel already showed, now part of the machine contract.
 	TrackMode pixy.TrackModePref `json:"trackMode"         doc:"Tracking target in effect: which subject the camera follows while tracking (face until it was set once)." enum:"none,face,halfbody,fullbody"`

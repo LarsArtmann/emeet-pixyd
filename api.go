@@ -1023,6 +1023,7 @@ func (s *webServer) status(ctx context.Context) Status {
 		Reasons:         web.DegradedReasons,
 		UnsupportedHint: web.UnsupportedHint,
 		Update:          web.Update,
+		Firmware:        web.Firmware,
 		TrackMode:       pixy.TrackModePref(pixy.TrackModePref(web.TrackMode).Effective().String()),
 		Presets:         web.PresetNames,
 		Speeds:          nil,
