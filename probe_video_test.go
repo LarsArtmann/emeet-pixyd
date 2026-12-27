@@ -107,9 +107,13 @@ func TestProbeVideo4linux_NonPIXYSources(t *testing.T) {
 func TestProbeVideo4linux_NonexistentDir(t *testing.T) {
 	t.Parallel()
 
-	result, _, _, _ := probeVideo4linux("/nonexistent/path/video4linux", nil)
+	result, _, _, gotWord := probeVideo4linux("/nonexistent/path/video4linux", nil)
 	if result != "" {
 		t.Errorf("expected empty, got %s", result)
+	}
+
+	if gotWord != 0 {
+		t.Errorf("firmware word = 0x%04x, want 0 for a nonexistent dir", gotWord)
 	}
 }
 
@@ -152,7 +156,12 @@ func TestProbeVideo4linux_UnknownEMEETVendorHint(t *testing.T) {
 	})
 
 	// When probing
-	_, _, unsupported, _ := probeVideo4linux(root, nil)
+	_, _, unsupported, gotWord := probeVideo4linux(root, nil)
+
+	// An unknown-variant device yields no firmware word.
+	if gotWord != 0 {
+		t.Errorf("firmware word = 0x%04x, want 0 for an unknown EMEET device", gotWord)
+	}
 
 	// Then the hint names the vendor, the PID, and the opt-in env var
 	for _, want := range []string{"unknown EMEET device", "0x0abc", "EMEET_PIXYD_EXTRA_PRODUCT_IDS"} {
@@ -269,11 +278,16 @@ func TestProbeVideo4linux_MultipleCamerasPIXYSecond(t *testing.T) {
 	})
 
 	// When probing
-	result, _, _, _ := probeVideo4linux(root, nil)
+	result, _, _, gotWord := probeVideo4linux(root, nil)
 
 	// Then the PIXY is found even though it's not the first device
 	if result != "/dev/"+testVideoDev2 {
 		t.Errorf("expected /dev/%s, got %s", testVideoDev2, result)
+	}
+
+	// The fixture carries no bcdDevice file, so the word stays unknown.
+	if gotWord != 0 {
+		t.Errorf("firmware word = 0x%04x, want 0 without a bcdDevice file", gotWord)
 	}
 }
 

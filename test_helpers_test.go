@@ -98,9 +98,14 @@ func testV4L2ProbesNothing(t *testing.T, devices []fakeVideoDev) {
 		createFakeVideo4linux(t, root, devices)
 	}
 
-	result, _, _, _ := probeVideo4linux(root, nil)
+	result, _, _, gotWord := probeVideo4linux(root, nil)
 	if result != "" {
 		t.Errorf("expected empty, got %s", result)
+	}
+
+	// Nothing found means no firmware word either.
+	if gotWord != 0 {
+		t.Errorf("firmware word = 0x%04x, want 0 when nothing is found", gotWord)
 	}
 }
 
