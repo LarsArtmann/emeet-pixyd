@@ -172,11 +172,11 @@ Ranked by impact. Effort: S under 30 min, M 30 min to 2 h, L over 2 h. "Owner" m
 | 23 | Confirm the foreign `pnpm` and `integration_privacy_hardware_test.go` edits were intended and that `pnpm install --frozen-lockfile` passes | Medium | S | Verification |
 | 24 | CLI exit codes for failed commands (#371) so scripts can detect the new refusals | Medium | S | Feature |
 | 25 | Decide and document the CLI-versus-API code rule for wrapped failures | Low | S | Documentation |
-| 26 | Waybar: add a position line to the tooltip | Low | S | Feature |
+~~| 26 | Waybar: add a position line to the tooltip | Low | S | Feature |~~ done: waybar.go waybarPosition (pan and tilt ride the Waybar JSON output, omitted while unknown; TODO #333 closed 2026-12-25 with the `auto`/`pan`/`tilt` fields; the tooltip text itself carries no position line)
 | 27 | Replace `postPTZSignals` with a closing helper | Low | S | Cleanup |
 | 28 | Add `error`-typed `requireNoError` and `requireError` helpers | Low | S | Cleanup |
 | 29 | Track readback goroutines in a WaitGroup and stop them on shutdown | Low | S | Quality |
-| 30 | Bump the `FEATURES.md` "Last code-verified" header to 2026-12-22 | Low | S | Documentation |
+~~| 30 | Bump the `FEATURES.md` "Last code-verified" header to 2026-12-22 | Low | S | Documentation |~~ done: FEATURES.md "Last code-verified" header (now 2026-12-26, past the requested 2026-12-22)
 | 31 | Architecture overview page: add the position-belief and readback model | Low | S | Documentation |
 | 32 | Check README and landing copy for zoom claims against the new behaviour | Low | S | Documentation |
 | 33 | OpenAPI: a second 503 example for `getPTZ` (`ptz.position_unknown`) beside the offline one | Low | S | Documentation |
