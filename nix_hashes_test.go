@@ -11,7 +11,7 @@ import (
 const (
 	flakePath            = "flake.nix"
 	packagePath          = "package.nix"
-	vendorHashSourcePath = "nix/vendor-hash"
+	vendorHashSourcePath = "nix/vendor-hash.nix"
 	hashPattern          = `^sha256-[A-Za-z0-9+/=]+$`
 	placeholderPrefix    = "sha256-AAAA" // lib.fakeSha256 and its padded forms
 	fakeHashValue        = "sha256-Te42V01rQu0r7WUzR3e9M/kucDAHdYlOGYaNJNeNw38="
@@ -46,7 +46,7 @@ func TestNixFiles_CarryNoPlaceholderHash(t *testing.T) {
 }
 
 // TestNixDaemonVendorHash_IsShared pins that the daemon vendorHash lives in
-// exactly one place, nix/vendor-hash: both nix files read that single source,
+// exactly one place, nix/vendor-hash.nix: both nix files read that single source,
 // so a dependency bump cannot land in only one of them and break the nix build
 // with a hash mismatch (that was possible while flake.nix and package.nix each
 // carried their own literal).
@@ -142,7 +142,7 @@ func assertFlakeHasOnlyTemplHashLiterals(t *testing.T) {
 	}
 }
 
-// assertSourceFileIsListedInSourceFiles pins that nix/vendor-hash is inside the
+// assertSourceFileIsListedInSourceFiles pins that nix/vendor-hash.nix is inside the
 // flake's sourceFiles filter: package.nix is evaluated from the store source,
 // and a file the derivation reads but the filter drops makes `nix build` fail
 // with "cannot stat" (the 2026-12-24 lesson).

@@ -12,8 +12,8 @@ buildGoModule {
   inherit src;
 
   # Read from the repo's single source (flake.nix's sourceFiles copies it into
-  # the store source): the daemon vendorHash lives only in nix/vendor-hash.
-  vendorHash = lib.fileContents ./nix/vendor-hash;
+  # the store source): the daemon vendorHash lives only in nix/vendor-hash.nix.
+  vendorHash = lib.fileContents ./nix/vendor-hash.nix;
   proxyVendor = true;
 
   doCheck = false;

@@ -52,7 +52,7 @@
         # The daemon vendorHash single source: package.nix evaluates inside the
         # store source, so the file it reads must be copied there (2026-12-24
         # "cannot stat" lesson).
-        ./nix/vendor-hash
+        ./nix/vendor-hash.nix
       ];
 
       src = lib.fileset.toSource {
@@ -225,7 +225,7 @@
               src = checkSrc;
               # Same single source as the package call and package.nix: no
               # second daemon hash literal to keep in sync.
-              vendorHash = lib.fileContents ./nix/vendor-hash;
+              vendorHash = lib.fileContents ./nix/vendor-hash.nix;
               proxyVendor = true;
               doCheck = false;
 
