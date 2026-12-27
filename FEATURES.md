@@ -208,6 +208,7 @@
 | Pre-Tag Gates | 🟢 `FULLY_FUNCTIONAL` | `scripts/pre-tag-check.sh` runs the `RELEASING.md` section 2 gates in order, starting with `goreleaser-version`: the devShell ships GoReleaser (2.20.6 at the 2026-12-26 lock) and `scripts/check-goreleaser-version.sh` proves it satisfies CI's `version:` input. Verified 2026-12-26. |
 | Mutation and Order Checks | 🟢 `FULLY_FUNCTIONAL` | `scripts/mutation-check.sh` applies 13 declared parser mutants one at a time, proves a test kills each and restores every file byte-identical (13 of 13, 2026-12-26); `scripts/shuffle-battery.sh` runs `go test -shuffle` over ten fixed seeds per package and prints the exact reproduce command on a failure. |
 | Lintian Reports and Debian Trixie Install | 🟡 `PARTIALLY_FUNCTIONAL` | The `validate` job records a pedantic lintian report as an artifact and a per-severity job summary; `validate-deb-trixie` installs the `.deb` in a `debian:trixie-slim` container, runs trixie's lintian with `--fail-on error` and removes the package. Written 2026-12-26; the first CI run is pending (lintian is not available locally). |
+| DevShell Tooling | 🟢 `FULLY_FUNCTIONAL` | `nix develop` carries GoReleaser, the go.mod-pinned templ CLI, `lychee` (link checker) and `vulnix` (nix vulnerability scanner), so the pre-tag gates and BuildFlow's link and vulnerability steps find their tools. Verified 2026-12-26 (`nix develop --command`: GoReleaser 2.20.6, templ v0.3.1100, lychee 0.24.2, vulnix 1.12.5). |
 
 ## Website & Docs
 
@@ -243,11 +244,12 @@
 | Impossible Test Device Paths | 🟢 `FULLY_FUNCTIONAL` | The shared test constants name paths no kernel can provide (`/dev/video/testonly0`, `/dev/hidraw/testonly0`), so every test that runs the real HID opener or the real `v4l2-ctl` fails with ENOENT instead of reaching an attached camera; `TestTestFilesNeverNameRealDeviceNodes` fails the build when a device literal returns to a test or fixture. Verified 2026-12-26. |
 | Stream Source Seam | 🟢 `FULLY_FUNCTIONAL` | The `openStream` dependency (`deps.go`) feeds MJPEG frames without ffmpeg; the browser runner's test-only `POST /__test/stream` hook lets the panel suite prove a decoded live preview and a `200` snapshot; the ffmpeg exec path keeps its own specs. Verified 2026-12-26 (18 browser tests passed, 1 skipped). |
 | Uevent Re-Probe Specs | 🟢 `FULLY_FUNCTIONAL` | Seven Ginkgo specs drive the real `eventLoop` through add and remove events: one re-assert of the believed mode on appear for each intent, zero writes on removal, the pending re-assert after a failed appear write, and the v4l2 to HID lock order under concurrent sync, center and status. Verified 2026-12-26. |
+| Generated-File Contract Pin | 🟢 `FULLY_FUNCTIONAL` | `generated_files_contract_test.go` pins the two treefmt globs that keep gofumpt off `*_templ.go` (a crossing `**/*_templ.go` is rejected), every generated file's `.templ` sibling and DO-NOT-EDIT header, and that golangci carries no hand-maintained templ path exclusion. Verified 2026-12-26. |
 
 ## Summary
 
-- **Total features:** 128
-- 🟢 Fully functional: 122
+- **Total features:** 130
+- 🟢 Fully functional: 124
 - 🟡 Partially functional: 5 (Container Install Jobs: CI jobs written, first run pending; Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed; Lintian Reports and Debian Trixie Install: written, first CI run pending)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
