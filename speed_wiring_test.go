@@ -318,7 +318,7 @@ func TestWebPresetChip_RendersConfirmedPush(t *testing.T) {
 func TestLockOrder_V4L2MoveWithHIDCommands(t *testing.T) {
 	t.Parallel()
 
-	d, sim, _ := newSpeedCaptureDaemon(t)
+	d, sim := newSpeedDaemon(t)
 
 	// A persisted speed makes every move path nest hidMu under v4l2Mu.
 	if result := d.handleCommand(t.Context(), "speed pan 40"); result.IsError() {
