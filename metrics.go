@@ -142,14 +142,32 @@ func registerMetrics() {
 				"Total number of JPEG frames served via MJPEG stream",
 			),
 
-			updateMu:                 sync.Mutex{},
-			lastUpdateAvailable:      0,
-			lastUpdateCheckSeconds:   0,
-			firmwareMu:               sync.Mutex{},
-			lastFirmwareAvailable:    0,
-			lastFirmwareCheckSeconds: 0,
+			updateMu:               sync.Mutex{},
+			lastUpdateAvailable:    0,
+			lastUpdateCheckSeconds: 0,
 		}
+		registerFirmwareGauges(meter, metricsInstance)
 	})
+}
+
+// registerFirmwareGauges registers the firmware checker's gauge pair and
+// zeroes its tick cache, split out of registerMetrics to keep that function
+// under the length gate. Mirrors the update gauge pair.
+func registerFirmwareGauges(meter metric.Meter, into *daemonMetrics) {
+	into.firmwareAvailable = mustFloat64Gauge(
+		meter,
+		"emeet_pixyd_firmware_available",
+		"Whether a newer camera firmware is known (1=available, 0=none)",
+	)
+	into.firmwareLastCheck = mustFloat64Gauge(
+		meter,
+		"emeet_pixyd_firmware_last_check_timestamp_seconds",
+		"Unix seconds of the last completed firmware check (0=never checked)",
+	)
+
+	into.firmwareMu = sync.Mutex{}
+	into.lastFirmwareAvailable = 0
+	into.lastFirmwareCheckSeconds = 0
 }
 
 //nolint:ireturn

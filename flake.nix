@@ -49,6 +49,10 @@
         ./packaging/man/emeet-pixyd.1
         ./packaging/man/emeet-pixy.1
         ./README.md
+        # The daemon vendorHash single source: package.nix evaluates inside the
+        # store source, so the file it reads must be copied there (2026-12-24
+        # "cannot stat" lesson).
+        ./nix/vendor-hash
       ];
 
       src = lib.fileset.toSource {
@@ -219,7 +223,9 @@
               pname = "emeet-pixyd-lint";
               inherit version;
               src = checkSrc;
-              vendorHash = "sha256-9hSbqAGLEr5K+uyP+Qe3V7mc0UVZe05JZ0OSahVBH0M=";
+              # Same single source as the package call and package.nix: no
+              # second daemon hash literal to keep in sync.
+              vendorHash = lib.fileContents ./nix/vendor-hash;
               proxyVendor = true;
               doCheck = false;
 
