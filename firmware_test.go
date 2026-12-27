@@ -23,7 +23,8 @@ import (
 // firmware2KManifestTestURL is the vendor manifest URL the checker fetches
 // for the PIXY 2K (teardown 2026-12-22); the fetch tests retarget it to an
 // httptest server through the firmwareHTTPClient seam.
-const firmware2KManifestTestURL = "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json"
+const firmware2KManifestTestURL = "https://www.emeet.ai/device_software" +
+	"/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json"
 
 // firmwareManifestFixtureJSON is the vendor's flat manifest shape (PIXY 2K,
 // fetched 2026-12-22, digests made up: the real file carries uppercase hex
@@ -524,10 +525,25 @@ func TestFirmwareCheckStartupDelay(t *testing.T) {
 		lastCheck time.Time
 		want      time.Duration
 	}{
-		{name: "fresh check defers to the rest of the interval", cadence: production, lastCheck: now.Add(-freshCheckAge), want: firmwareCheckInterval - freshCheckAge},
-		{name: "stale check keeps the initial delay", cadence: production, lastCheck: now.Add(-25 * time.Hour), want: firmwareCheckInitialDelay},
+		{
+			name:      "fresh check defers to the rest of the interval",
+			cadence:   production,
+			lastCheck: now.Add(-freshCheckAge),
+			want:      firmwareCheckInterval - freshCheckAge,
+		},
+		{
+			name:      "stale check keeps the initial delay",
+			cadence:   production,
+			lastCheck: now.Add(-25 * time.Hour),
+			want:      firmwareCheckInitialDelay,
+		},
 		{name: "just completed waits the full interval", cadence: production, lastCheck: now, want: firmwareCheckInterval},
-		{name: "zero time keeps the initial delay", cadence: production, lastCheck: time.Time{}, want: firmwareCheckInitialDelay},
+		{
+			name:      "zero time keeps the initial delay",
+			cadence:   production,
+			lastCheck: time.Time{},
+			want:      firmwareCheckInitialDelay,
+		},
 	} {
 		if got := firmwareCheckStartupDelay(tc.lastCheck, now, tc.cadence); got != tc.want {
 			t.Errorf("%s: firmwareCheckStartupDelay = %v, want %v", tc.name, got, tc.want)
