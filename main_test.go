@@ -352,6 +352,13 @@ func newTestDaemon(
 		opt(d)
 	}
 
+	// A daemon that scheduled a privacy-trap re-assert leaves a goroutine
+	// that fires past the test's end and reads the package-level hidrawOpen
+	// seam right when the next test swaps it (TODO #387). Drain before the
+	// test ends; a goroutine still pending past delay+margin fails here by
+	// name instead of racing the next test's seam write.
+	tb.Cleanup(func() { waitForTrapReasserts(tb, d) })
+
 	return d
 }
 

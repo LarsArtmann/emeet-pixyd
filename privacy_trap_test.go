@@ -54,9 +54,18 @@ func waitForCondition(t *testing.T, condition func() bool, msg string) {
 	t.Fatal(msg)
 }
 
+// trapReassertDrainMargin is the drain ceiling on top of the re-assert delay.
+// Once its timer fires, a re-assert performs at most one idle write, the
+// 200ms inter-report sleep, and one mode write, so a goroutine still pending
+// past delay+margin has leaked into the next test rather than being slow.
+const trapReassertDrainMargin = 2 * time.Second
+
 // waitForTrapReasserts blocks until every scheduled privacy-trap re-assert
 // goroutine for this daemon has finished, so tests never race their daemon's
-// in-flight HID writes.
+// in-flight HID writes. A goroutine pending past delay+margin would read the
+// package-level hidrawOpen seam after the next test swapped it — the
+// order-dependent data race of TODO #387 — so the timeout fails the test by
+// name instead of leaving that cross-test interference silent.
 func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 	tb.Helper()
 
@@ -69,8 +78,9 @@ func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 
 	select {
 	case <-done:
-	case <-time.After(5 * time.Second):
-		tb.Fatal("timed out waiting for privacy-trap re-assert goroutines")
+	case <-time.After(privacyTrapReassertDelay + trapReassertDrainMargin):
+		tb.Errorf("privacy-trap re-assert goroutine still pending after %v: a leaked goroutine reads the hidrawOpen seam in the next test (TODO #387)",
+			privacyTrapReassertDelay+trapReassertDrainMargin)
 	}
 }
 
