@@ -96,7 +96,7 @@ func TestPTZMove_ReassertsConfiguredSpeed(t *testing.T) {
 func TestPTZMove_NoSpeedPreference_NoHIDReport(t *testing.T) {
 	t.Parallel()
 
-	d, sim, _ := newSpeedCaptureDaemon(t)
+	d, sim := newSpeedDaemon(t)
 
 	if result := d.handleCommand(t.Context(), "pan 30"); result.IsError() {
 		t.Fatalf("pan 30 failed: %s", result.String())
