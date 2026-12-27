@@ -189,22 +189,40 @@ test.describe("search", () => {
 });
 
 test.describe("code copy", () => {
-  test.use({ viewport: DESKTOP, permissions: ["clipboard-read", "clipboard-write"] });
+  test.use({ viewport: DESKTOP });
 
-  test("the copy button puts the shown code on the clipboard and reports the copied state", async ({ page }) => {
+  test("the copy button puts the shown code on the clipboard and reports the copied state", async ({ page, browserName }) => {
+    await stubClipboard(page, browserName === "chromium");
     await page.goto(INSTALLATION);
     await page.getByRole("tab", { name: "Other distributions" }).click();
 
-    const block = page.locator("figure").filter({ hasText: "sudo udevadm control" });
+    // Two tabs carry this command block today; scope to the visible one — the
+    // panel the reader is looking at after clicking the tab.
+    const block = page
+      .locator('[role="tabpanel"]:not([hidden]) figure')
+      .filter({ hasText: "sudo udevadm control" });
     await expect(block).toHaveCount(1);
     const copyButton = block.getByRole("button", { name: "Copy to clipboard" });
     const expected = ((await copyButton.getAttribute("data-code")) ?? "").replaceAll("\u007f", "\n");
 
     await copyButton.click();
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard, "the clipboard holds the code shown").toBe(expected);
+    // The same user-visible fact on every engine: the copy action recorded
+    // exactly the code shown. Firefox and WebKit reject Playwright's clipboard
+    // permissions (`Unknown permission: clipboard-read` / `clipboard-write`),
+    // so the shared assertion reads the stub's record, not a real clipboard.
+    const copied = await page.evaluate(
+      () => (window as WindowWithCopied).__copied[(window as WindowWithCopied).__copied.length - 1] ?? "",
+    );
+    expect(copied, "the clipboard holds the code shown").toBe(expected);
     await expect(block.locator("[aria-live]")).toContainText("Copied!");
     await expect(block.getByText("Copied!")).toBeVisible();
+    // Chromium additionally proves the write reached the real browser
+    // clipboard (the stub delegates to it there and its permissions are
+    // granted below).
+    if (browserName === "chromium") {
+      const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+      expect(clipboard, "the real clipboard holds the code shown").toBe(expected);
+    }
   });
 });
 
@@ -249,3 +267,36 @@ test.describe("not found page", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Start here" })).toBeVisible();
   });
 });
+
+type WindowWithCopied = Window & { __copied: string[] };
+
+// Firefox and WebKit reject Playwright's clipboard permissions
+// (`Unknown permission: clipboard-read` / `clipboard-write`), so the copy
+// specs cannot use grantPermissions cross-browser. This stub replaces
+// navigator.clipboard before any page script runs and records every write
+// in window.__copied, which every engine can assert on; on Chromium it also
+// delegates to the real clipboard (whose permissions Playwright grants) so
+// that engine additionally proves the write reached it.
+async function stubClipboard(page: import("@playwright/test").Page, delegateReal: boolean): Promise<void> {
+  if (delegateReal) {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
+  await page.addInitScript((delegate) => {
+    const copied: string[] = [];
+    const real = navigator.clipboard;
+    Object.defineProperty(window, "__copied", { value: copied, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          copied.push(text);
+          return delegate && real?.writeText ? real.writeText(text) : Promise.resolve();
+        },
+        readText: () =>
+          delegate && real?.readText
+            ? real.readText()
+            : Promise.resolve(copied[copied.length - 1] ?? ""),
+      },
+    });
+  }, delegateReal);
+}
