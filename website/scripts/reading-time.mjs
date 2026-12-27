@@ -14,12 +14,14 @@ const WORDS_PER_MINUTE = 220;
 const MIN_MINUTES = 1;
 
 // Starlight renders every docs page title with this id; pages without it
-// (landing, 404) get no reading-time line.
-const TITLE_RE = /<h1 id="_top">[\s\S]*?<\/h1>/;
+// (landing, 404) get no reading-time line. Astro may append a scoped-style
+// class after the id, so the match cannot end at the quote.
+const TITLE_RE = /<h1 id="_top"[^>]*>[\s\S]*?<\/h1>/;
 const CONTENT_START = '<div class="sl-markdown-content">';
-// The page-feedback div reuses the markdown-content class, so the region ends
+// The page-feedback div reuses the markdown-content class and carries an
+// extra scoped-style class, so only the prefix is stable; the region ends
 // where the "Report a problem" link begins (or at the docs footer).
-const FEEDBACK_START = '<div class="sl-markdown-content page-feedback">';
+const FEEDBACK_START = '<div class="sl-markdown-content page-feedback';
 const FOOTER_START = "<footer";
 
 const readingTimeLine = (minutes) => `<p class="reading-time">${minutes} min read</p>`;
