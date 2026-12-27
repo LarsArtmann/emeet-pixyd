@@ -21,7 +21,7 @@ test.describe("docs page meta lines", () => {
       await expect(readingTime).toHaveText(/^\d+ min read$/);
 
       const lastUpdated = page.locator("footer .meta p");
-      await expect(lastUpdated).toHaveText(/^Last updated:/);
+      await expect(lastUpdated).toHaveText(/Last updated:.*\d{4}/);
       const time = lastUpdated.locator("time");
       await expect(time).toHaveCount(1);
       await expect(time).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}T/);
