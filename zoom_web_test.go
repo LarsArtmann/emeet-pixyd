@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -21,28 +20,11 @@ import (
 func postZoomBody(t *testing.T, server *httptest.Server, body string) (int, string) {
 	t.Helper()
 
-	request, err := http.NewRequestWithContext(
-		t.Context(), http.MethodPost, server.URL+"/ui/ptz/zoom", strings.NewReader(body),
-	)
-	if err != nil {
-		t.Fatalf("create request: %v", err)
-	}
+	response := post(t, server.URL+"/ui/ptz/zoom", "application/json", strings.NewReader(body))
 
-	request.Header.Set("Content-Type", "application/json")
+	payload := getBody(t, response)
 
-	response, err := server.Client().Do(request)
-	if err != nil {
-		t.Fatalf("POST /ui/ptz/zoom: %v", err)
-	}
-
-	defer func() { _ = response.Body.Close() }()
-
-	payload, err := io.ReadAll(response.Body)
-	if err != nil {
-		t.Fatalf("read response: %v", err)
-	}
-
-	return response.StatusCode, string(payload)
+	return response.StatusCode, payload
 }
 
 // postZoomSignal posts value as the zoom signal, the way the panel's slider
