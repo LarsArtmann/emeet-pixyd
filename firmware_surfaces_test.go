@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -20,8 +21,8 @@ import (
 
 // giveFirmwareVerdict installs the shipped manifest fixture on a daemon that
 // believes it is a PIXY 2K running 2.0.4, so every surface has a verdict to
-// project. Returned is the manifest for further tweaking.
-func giveFirmwareVerdict(t *testing.T, d *Daemon) pixy.FirmwareManifest {
+// project.
+func giveFirmwareVerdict(t *testing.T, d *Daemon) {
 	t.Helper()
 
 	d.model = pixy.Model2K
@@ -29,8 +30,17 @@ func giveFirmwareVerdict(t *testing.T, d *Daemon) pixy.FirmwareManifest {
 
 	manifest := decodeFirmwareManifestFixture(t, firmwareManifestFixtureJSON)
 	d.firmwares.set(&manifest)
+}
 
-	return manifest
+// manifestWithAPVersion rebuilds the fixture manifest with a different
+// ap_version, so tests can vary the vendor's published newest version.
+func manifestWithAPVersion(t *testing.T, version string) pixy.FirmwareManifest {
+	t.Helper()
+
+	return decodeFirmwareManifestFixture(
+		t,
+		strings.Replace(firmwareManifestFixtureJSON, `"ap_version": "2.0.5"`, fmt.Sprintf(`"ap_version": %q`, version), 1),
+	)
 }
 
 func TestStatusAPI_FirmwareAbsentWithoutVerdict(t *testing.T) {

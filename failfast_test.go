@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-	"github.com/larsartmann/go-error-family"
+	errorfamily "github.com/larsartmann/go-error-family"
 	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
