@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -26,24 +25,9 @@ func postPTZSignals(
 	axis := parts[len(parts)-1]
 	body := fmt.Sprintf(`{"%s":%s}`, axis, value)
 
-	req, reqErr := http.NewRequestWithContext(
-		context.Background(), http.MethodPost, server.URL+path, strings.NewReader(body),
-	)
-	if reqErr != nil {
-		t.Fatalf("create request: %v", reqErr)
-	}
+	resp := post(t, server.URL+path, "application/json", strings.NewReader(body))
 
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, respErr := http.DefaultClient.Do(req)
-	if respErr != nil {
-		t.Fatalf("POST %s: %v", path, respErr)
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(resp.Body)
-
-	return resp, string(respBody)
+	return resp, getBody(t, resp)
 }
 
 func assertSingleV4L2Call(t *testing.T, calls []v4l2Call) v4l2Call {

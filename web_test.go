@@ -214,7 +214,7 @@ func TestWeb_PanelShowsPresetsWhenOnline(t *testing.T) {
 	}})
 }
 
-func TestWeb_PresetSaveRejectsInvalidName(t *testing.T) {
+func TestWeb_PresetRejectsInvalidName(t *testing.T) {
 	t.Parallel()
 
 	daemon := newDaemonWithDevice(t)
@@ -222,30 +222,33 @@ func TestWeb_PresetSaveRejectsInvalidName(t *testing.T) {
 
 	longName := strings.Repeat("a", pixy.MaxPresetNameLength+1)
 
-	resp := post(t, srv.URL+"/ui/preset/save/"+longName, "application/json", nil)
-	defer resp.Body.Close()
-
-	assertStatusCode(t, resp, http.StatusBadRequest)
-}
-
-func TestWeb_PresetActionRejectsInvalidName(t *testing.T) {
-	t.Parallel()
-
-	daemon := newDaemonWithDevice(t)
-	srv := newTestWebServer(t, daemon)
-
-	verbs := map[string]bool{"load": true, "delete": true, "push": true}
-	badNames := []string{
-		strings.Repeat("a", pixy.MaxPresetNameLength+1),
-		"bad%00name", // escaped NUL decodes to a control character inside {name}
+	tests := []struct {
+		name       string
+		verb       string
+		preset     string
+		wantStatus int
+	}{
+		{name: "save rejects over max length name", verb: "save", preset: longName, wantStatus: http.StatusBadRequest},
+		{name: "load rejects over max length name", verb: "load", preset: longName, wantStatus: http.StatusBadRequest},
+		{name: "delete rejects over max length name", verb: "delete", preset: longName, wantStatus: http.StatusBadRequest},
+		{name: "push rejects over max length name", verb: "push", preset: longName, wantStatus: http.StatusBadRequest},
+		{name: "load rejects escaped NUL name", verb: "load", preset: "bad%00name", wantStatus: http.StatusBadRequest},
+		{name: "delete rejects escaped NUL name", verb: "delete", preset: "bad%00name", wantStatus: http.StatusBadRequest},
+		{name: "push rejects escaped NUL name", verb: "push", preset: "bad%00name", wantStatus: http.StatusBadRequest},
+		// Added row: the empty name is an invalid class covered by
+		// TestValidatePresetName (internal/pixy) but missing from the web tests.
+		{name: "save rejects empty name", verb: "save", preset: "", wantStatus: http.StatusBadRequest},
 	}
 
-	for verb := range verbs {
-		for _, name := range badNames {
-			resp := post(t, srv.URL+"/ui/preset/"+verb+"/"+name, "application/json", nil)
-			assertStatusCode(t, resp, http.StatusBadRequest)
-			resp.Body.Close()
-		}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			resp := post(t, srv.URL+"/ui/preset/"+tc.verb+"/"+tc.preset, "application/json", nil)
+			defer resp.Body.Close()
+
+			assertStatusCode(t, resp, tc.wantStatus)
+		})
 	}
 }
 
