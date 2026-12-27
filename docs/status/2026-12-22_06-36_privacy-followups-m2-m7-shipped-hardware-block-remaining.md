@@ -140,10 +140,10 @@ The privacy split-brain follow-up set is implemented, tested, documented, pushed
 5. Retake online screenshots and panel crop for the website #129.
 6. Confirm PIXY 2K support with the reporter #154.
 7. Run the Piko Dual hardware checklist #206.
-8. Close or update #45/#46 hardware classification questions.
+8. Close or update #45/#46 hardware classification questions. **→ routed to TODO_LIST.md, the "Recognize the C960 Ultra" row**
 9. Add `.github/workflows/webui.yml` running webui vitest + browser runner #249.
 10. Add `e2e` build tags to lint or lint the browser runner in `webui.yml` #250.
-11. Move strict `erraudit` into CI #251.
+11. Move strict `erraudit` into CI #251. **→ routed to TODO_LIST.md, the "Move the strict `erraudit` gate into CI" row**
 12. Make `ffmpegShutdownTimeout` injectable and shrink the shutdown spec #252.
 13. Fix website components: `SectionHeader`, `FeatureGrid` icons, `Newsletter` label, `Icon` glyph #253.
 14. Fix `PresetMap.Set` trimming behavior and update its spec #254.
@@ -160,12 +160,12 @@ The privacy split-brain follow-up set is implemented, tested, documented, pushed
 25. Repeat Ginkgo suites in CI via separate runs or `ginkgo --repeat` #266.
 26. Formalize the parser mutation-check script #267.
 27. Add Firefox/WebKit Playwright projects #268.
-28. Surface degraded state on CLI `status`/`waybar`/`version` #270.
+28. Surface degraded state on CLI `status`/`waybar`/`version` #270. **→ routed to TODO_LIST.md, the "Surface the degraded dependency lines" row**
 29. Add `declare module "*.astro"` and drop the glob workaround #271.
 30. Fuzz-corpus hygiene: PIXY netlink fixtures, parse-all assert, seed arity review #273.
 31. Add `internal/pixy` errors spec and isolate the breaker metric test from global OTel gauges #275.
 32. Docs/process fleet cleanup #276.
-33. Review `uevent_spec_test.go` line by line #278.
+33. ~~Review `uevent_spec_test.go` line by line #278.~~ done at `89aaebd`
 34. Disposition `stash@{0}` #280.
 35. ~~Add the subagent git-safety block to AGENTS.md #281.~~ done at `9e382ec`
 36. Write the default-on update-check ADR #282.
@@ -179,10 +179,10 @@ The privacy split-brain follow-up set is implemented, tested, documented, pushed
 44. Add arm64 release smoke under qemu/binfmt #305.
 45. ~~Pin goreleaser in the devShell to the CI version #309.~~ done: flake.nix goreleaserVersion fact + scripts/check-goreleaser-version.sh (CI floats `~> v2` by design per RELEASING.md §8, so no pin; the devShell version is recorded and drift-guarded; TODO #309 closed 2026-12-27 with local nix proofs)
 46. Exercise the prerelease path and verify the dependabot actions PR #344/#345.
-47. Complete website UX/content follow-through #230/#234/#236/#238/#239/#241/#343.
+47. Complete website UX/content follow-through #230/#234/#236/#238/#239/#241/#343. **→ routed to TODO_LIST.md, the "Website M22: debug bundle and prefilled issue" row**
 48. Add website accessibility/browser/quality gates #200/#244/#257/#268/#334.
 49. Finish website media/docs cleanup and demo video #235/#245/#253/#263/#271/#353.
-50. Resolve owner/cross-repo decisions #156/#210/#280/#307/#337/#342/#355/#356/#357.
+50. Resolve owner/cross-repo decisions #156/#210/#280/#307/#337/#342/#355/#356/#357. **→ routed to TODO_LIST.md, the "CSRF protection on the unauthenticated" row**
 
 ## g) Questions I cannot answer myself
 

@@ -97,7 +97,7 @@
 | 21 | Dependabot order (#255): merge #51 and #30 before or after the tag — both mergeable, both validate-green **→ routed to TODO_LIST.md, the "Dependabot dispositions: go_modules minor-and-patch group" row** | Medium | S | Dependencies |
 | ~~22~~ | ~~Phantom 0.7.0 on the live site: resolved by item 2 plus a website deploy; verify the feed afterwards~~ | ~~High~~ | ~~S~~ | ~~Bug~~ done — the live feed lists 0.7.0 first, dated 2026-12-14, and its link resolves since the tag exists (checked 2026-12-14) |
 | 23 | Root `package.json` stub: delete it or fill it honestly (MIT); keep or drop the `/` dependabot entry (#307) **→ routed to TODO_LIST.md, the "Disposition the root `package.json`" row** | Low | S | Cleanup |
-| 24 | `scripts/pre-tag-check.sh` wrapping `RELEASING.md` §2 as one verdict matrix **→ routed to TODO_LIST.md, the "One-command pre-tag check: wrap `RELEASING.md` §2" row** | Medium | S | Process |
+~~| 24 | `scripts/pre-tag-check.sh` wrapping `RELEASING.md` §2 as one verdict matrix **→ routed to TODO_LIST.md, the "One-command pre-tag check: wrap `RELEASING.md` §2" row** | Medium | S | Process |~~ done at `de56256`
 | ~~25~~ | ~~Annotate the 2026-12-13_05-01 report (its push item is resolved by `origin/master` = `d9b1167`, CI green)~~ done — its items 1, 4 and 25 carry inline verdicts since 2026-12-13 | ~~Low~~ | ~~S~~ | ~~Documentation~~ |
 | 26 | Stash disposition (#280) **→ routed to TODO_LIST.md, the "Disposition stash@{0}" row** | Low | S | Cleanup |
 ~~| 27 | Ginkgo suites with `-count=3` in CI (#266) together with an injectable `ffmpegShutdownTimeout` (#252) **→ routed to TODO_LIST.md, the "Run the Ginkgo suites with `-count=3` in CI" row** | Medium | S | Quality |~~ done at `5184c8c`, `606c769`
@@ -107,7 +107,7 @@
 ~~| 31 | arm64 smoke under qemu (#305) **→ routed to TODO_LIST.md, the "Smoke-execute the arm64 tarball" row** | Low | M | Release |~~ done at `d8e5c45`
 | 32 | `nix develop` robustness: document the store-path fallback; consider a flake check that refuses `sha256-AAA…` values **→ routed to TODO_LIST.md, the "Extend the projects-management-automation build gate with a nix vendorHash placeholder check" row for the commit-time gate; the documentation and the test-time guard landed 2026-12-13 (`TestNixFiles_CarryNoPlaceholderHash`, the several-hashes gotcha in AGENTS.md)** | Medium | S | Process |
 ~~| 33 | `ROADMAP.md` sweep after the release: rows this release closes (SBOM deferral, notes mechanism) **→ routed to TODO_LIST.md, the "ROADMAP sweep after v0.7.0" row** | Low | S | Documentation |~~ done at `53733ab`
-| 34 | CSRF ruling (#210) — the highest-severity open security question **→ routed to TODO_LIST.md, the "CSRF protection on the 19 unauthenticated `POST /api/*` actions" row** | High | M | Decision |
+| 34 | CSRF ruling (#210) — the highest-severity open security question **→ routed to TODO_LIST.md, the "CSRF protection on the unauthenticated" row** | High | M | Decision |
 | 35 | Ruling on the 350-line file debt (#202) **→ routed to TODO_LIST.md, the "buildflow findings-gate debt" row** | Medium | M | Decision |
 | 36 | Confirm the accepted css-what advisories (3 moderate, build-time only) | Low | S | Decision |
 ~~| 37 | Add `-shuffle` to the local gate command in `AGENTS.md` (#291) **→ routed to TODO_LIST.md, the "Add `-shuffle` to the local go-test gate command in AGENTS.md" row** | Low | S | Documentation |~~ done at `9e382ec`

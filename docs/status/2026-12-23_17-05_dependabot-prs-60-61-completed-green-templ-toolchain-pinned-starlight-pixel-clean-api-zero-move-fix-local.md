@@ -135,17 +135,17 @@
 | 16 | Read Starlight 0.43.0's release notes for breaking changes beyond `scopedStyleStrategy` (rendering and tsc were covered, nothing else) | Medium | S | Quality |
 | 17 | Cross-project lessons into crush-config `references/lessons.md` | Medium | S | Documentation |
 | 18 | Scheduled non-blocking `pnpm audit` workflow | Medium | S | Quality |
-| 19 | Positive control in `TestAPI_ABodiedCommandNeedsItsExactProperty` | Low | S | Quality |
+| 19 | Positive control in `TestAPI_ABodiedCommandNeedsItsExactProperty` **→ routed to TODO_LIST.md, the "Port the exact-name fix from the unmerged local branch" row** | Low | S | Quality |
 | 20 | `tests/webui/pnpm-workspace.yaml`: prune the four dead entries with a frozen install as proof | Low | S | Cleanup |
 | 21 | `website/src/styles/global.out.css`: confirm it is unused, then delete | Low | S | Cleanup |
 | 22 | Check whether Starlight 0.43.3 still has the exempted axe finding; drop the exemption if fixed | Low | S | Quality |
-| 23 | Run the `tests/webui` battery locally once for #61 | Low | S | Verification |
+| ~~23~~ | ~~Run the `tests/webui` battery locally once for #61~~ done — CI ran the tests/webui battery green twice since #61 (webui.yml runs 5356058 and ad8ae35) | ~~Low~~ | ~~S~~ | ~~Verification~~ |
 | 24 | `nix flake check` with builds once the host load is normal | Low | S | Verification |
-| 25 | Turn the fake-hash probe into `scripts/nix-hash-probe.sh` | Low | M | Quality |
+| ~~25~~ | ~~Turn the fake-hash probe into `scripts/nix-hash-probe.sh`~~ **Superseded — the single hash source nix/vendor-hash.nix with its placeholder pin (TestNixFiles_CarryNoPlaceholderHash) and BuildFlow nix-hash-fix repair (TODO #311).** | ~~Low~~ | ~~M~~ | ~~Quality~~ |
 | 26 | `buildflow -s nix-hash-fix` dry run on merged master (no ambiguous two-copy state left) | Low | S | Verification |
 | 27 | After the next crush start: confirm `~/.cache/emeet-pixyd/templ-lsp/v0.3.1118/templ` exists and the templ LSP is quiet | Low | S | Verification |
 | 28 | AGENTS.md note (rides with the API fix): Huma requires plain fields by default, which is why no `required` tag was needed | Low | S | Documentation |
-| 29 | Re-read both PR heads right before merging (Dependabot rebases when a newer version ships) | High | S | Verification |
+| ~~29~~ | ~~Re-read both PR heads right before merging (Dependabot rebases when a newer version ships)~~ done — moot, PRs #60 and #61 are merged (green, this report subject), so there is no PR head left to re-read | ~~High~~ | ~~S~~ | ~~Verification~~ |
 | 30 | Dependabot config: decide whether templ gets its own PR outside the group | Low | S | Decision |
 | 31 | Curate the two new CHANGELOG bullets into the next release section | Low | S | Documentation |
 | 32 | Status reports: 14 live after this one, archive the oldest with banner and manifest at 15 | Low | S | Documentation |

@@ -70,7 +70,7 @@
 20. Multi-device registry: next product ID lands as ONE PR from a fresh branch (stacked-PR gotcha stands).
 21. `TestResolveProductID` maintainability ceiling: keep new PIDs out of named cases (registry-driven test owns them).
 22. Consider `buildflow diff` in the pre-push routine (findings introduced by the 33 commits vs baseline) — cheap extra assurance before the tag.
-23. ROADMAP sweep: the won't-do rows (kardianos, templ-components, CSRF-by-default…) deserve a re-read once #210 rules — half of them cite it.
+23. ~~ROADMAP sweep: the won't-do rows (kardianos, templ-components, CSRF-by-default…) deserve a re-read once #210 rules — half of them cite it.~~ done — at 53733ab, the ROADMAP sweep re-read the won't-do table and no row cites #210 any more
 24. Fleet census rerun trigger: this repo adopted BuildFlow baselines this session — if other repos hit the same 42-error findings-gate trip, the disposition taxonomy (§e) is the fleet answer; share it.
 25. ~~CHANGELOG `[Unreleased]` is getting release-shaped: when the tag cuts, the section header moves — no drift between it and RELEASING.md's pre-tag gates.~~ done at `815eaf4`
 26. `vulture` 3 findings (buildflow ⚠ line): never drilled, presumably Python-side (tools/) — 10-minute triage whenever someone is in there anyway.
