@@ -296,9 +296,14 @@ jobs:
       # stamped into the packages and the OpenAPI document are proven here and
       # not first at tag time. Runs LAST because its --clean discards the
       # dist/ the steps above already consumed; the container jobs read the
-      # artifact uploaded earlier, not this dist/.
-      - name: Prove the tag-time paths without a tag
-        timeout-minutes: 10
+      # artifact uploaded earlier, not this dist/. The release runs through
+      # the same pinned goreleaser-action as the snapshot step above because
+      # the action resolves the GoReleaser binary itself: it installs into the
+      # runner tool cache, which is NOT on PATH for run: steps, so the bare
+      # `goreleaser` call a single run: step would make fails with exit 127
+      # (CI run 51975746283).
+      - name: Derive the newest released version and its release notes
+        id: tag-time-version
         run: |
           set -euo pipefail
           heading="$(grep -m1 '^## \[[0-9]' CHANGELOG.md)"
@@ -308,7 +313,25 @@ jobs:
           # anything is built, exactly like the release job fails before
           # anything is published.
           scripts/release-notes.sh CHANGELOG.md "${version}" > "${RUNNER_TEMP}/release-notes.md"
-          GORELEASER_CURRENT_TAG="v${version}" goreleaser release --snapshot --clean --skip=publish --skip=sign --release-notes="${RUNNER_TEMP}/release-notes.md"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Prove the tag-time paths without a tag
+        timeout-minutes: 10
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean --skip=publish --skip=sign --release-notes="${{ runner.temp }}/release-notes.md"
+        env:
+          # The shallow checkout carries no tags, so without this variable the
+          # snapshot would render 0.0.0-SNAPSHOT-<sha> and nothing would prove
+          # a tag's templating; --skip=sign stays because cosign is only
+          # installed in the release job.
+          GORELEASER_CURRENT_TAG: v${{ steps.tag-time-version.outputs.version }}
+
+      - name: Assert the tag-time outputs
+        run: |
+          set -euo pipefail
+          version="${{ steps.tag-time-version.outputs.version }}"
           # Package file names are version-less by design (the documented
           # releases/latest/download/<name> URLs never change), so the stamped
           # version is asserted in each package's metadata.
