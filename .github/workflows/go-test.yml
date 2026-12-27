@@ -99,7 +99,7 @@ jobs:
         run: |
           # A target missing from this list is fuzzed nowhere — the exact
           # gap class that shipped with the model-aware probe parsing.
-          EXPECTED="FuzzExtractJPEGFrame FuzzParseHIDResponse FuzzParsePTZValue FuzzReadSignals FuzzHandleConfigAndCommit FuzzParseUevent"
+          EXPECTED="FuzzExtractJPEGFrame FuzzParseHIDResponse FuzzParsePTZOutput FuzzParsePTZValue FuzzReadSignals FuzzHandleConfigAndCommit FuzzParseUevent"
           echo "$EXPECTED" | tr ' ' '\n' | sort > /tmp/expected.txt
           go test -list '^Fuzz' . | grep '^Fuzz' | sort > /tmp/actual.txt
           if ! diff -u /tmp/expected.txt /tmp/actual.txt; then
@@ -111,7 +111,7 @@ jobs:
         run: |
           # -run '^$': go test runs the matched tests before fuzzing, and
           # without it every target re-ran the whole suite first.
-          for target in FuzzExtractJPEGFrame FuzzParseHIDResponse FuzzParsePTZValue FuzzReadSignals FuzzHandleConfigAndCommit FuzzParseUevent; do
+          for target in FuzzExtractJPEGFrame FuzzParseHIDResponse FuzzParsePTZOutput FuzzParsePTZValue FuzzReadSignals FuzzHandleConfigAndCommit FuzzParseUevent; do
             echo "Fuzzing $target for 60s ..."
             go test -run '^$' -fuzz=$target -fuzztime=60s .
           done
