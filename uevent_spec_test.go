@@ -320,7 +320,10 @@ func (loop *ueventLoop) stop() {
 
 	loop.cancel()
 
-	Eventually(loop.done, ueventSpecTimeout).Should(BeClosed(), "the read loop must return once its context is cancelled")
+	Eventually(loop.done, ueventSpecTimeout).Should(
+		BeClosed(),
+		"the read loop must return once its context is cancelled",
+	)
 }
 
 // untakenSignals counts the signals still waiting in the channel. The count
