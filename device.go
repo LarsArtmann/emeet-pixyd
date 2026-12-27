@@ -244,6 +244,11 @@ type statusSnapshot struct {
 	// (nil = none known; see update.go).
 	Update *UpdateInfo
 
+	// Firmware is the camera-firmware verdict observed by the firmware
+	// checker (nil = no verdict: check off, model without a public manifest,
+	// or unknown firmware word; see firmware.go).
+	Firmware *FirmwareInfo
+
 	DegradedReasons []string
 }
 
@@ -251,6 +256,11 @@ type statusSnapshot struct {
 func (d *Daemon) snapshot() statusSnapshot {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
+
+	var firmware *FirmwareInfo
+	if verdict, computed := d.firmwareVerdictLocked(); computed {
+		firmware = firmwareInfoFromVerdict(verdict)
+	}
 
 	return statusSnapshot{
 		Camera:          d.state.Camera,
@@ -269,6 +279,7 @@ func (d *Daemon) snapshot() statusSnapshot {
 		Speeds:          d.state.Speeds,
 		UnsupportedHint: d.unsupportedHint,
 		Update:          d.updates.get(),
+		Firmware:        firmware,
 
 		CameraReassertPending: d.cameraReassertPending,
 

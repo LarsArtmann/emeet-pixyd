@@ -533,8 +533,8 @@ var _ = Describe("Hotplug listener", func() {
 			buf := make([]byte, ueventBufSize)
 
 			_, readErr := loop.source.Read(buf)
-			Expect(readErr).NotTo(
-				BeNil(),
+			Expect(readErr).To(
+				HaveOccurred(),
 				"a read after shutdown must fail: the listener must close its connection",
 			)
 		})

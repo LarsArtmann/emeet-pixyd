@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,77 +11,56 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-func TestProbeHidraw_PIXYFound(t *testing.T) {
+// TestProbeHidraw_PIXYFamilyFound drives every registered PIXY-family
+// product ID through the hidraw probe so a new registry entry is covered
+// without a new test (mirrors TestResolveProductID_FixedUVCRegistry).
+func TestProbeHidraw_PIXYFamilyFound(t *testing.T) {
 	t.Parallel()
 
-	// Given a sysfs tree with a PIXY hidraw device
-	// probeHidraw composes "/dev/" + the sysfs entry name, so compose the
-	// expectation the same way: no test literal may name a kernel device node
-	// (testHIDDev itself is an impossible subdirectory path).
-	hidrawName := "hidraw7"
-	root := t.TempDir()
-	createFakeHidraw(t, root, []fakeHidrawDev{
-		{
-			name:    hidrawName,
-			hidID:   "0003:0000328F:000000C0",
-			hidName: "EMEET PIXY",
-		},
-	})
-
-	// When probing
-	result, model, _ := probeHidraw(root, nil)
-
-	// Then the PIXY hidraw is found
-	if want := "/dev/" + hidrawName; result != want {
-		t.Errorf("expected %s, got %s", want, result)
+	// HID names are hardware-reported strings the registry does not carry;
+	// models with a second EMEET prefix duplicate it in the HID_NAME literal.
+	hidNames := map[pixy.Model]string{
+		pixy.Model2K:       "EMEET EMEET PIXY 2K",   //nolint:dupword // literal hardware-reported HID_NAME
+		pixy.ModelPikoDual: "EMEET EMEET Piko Dual", //nolint:dupword // literal hardware-reported HID_NAME
 	}
 
-	if model != pixy.ModelOriginal {
-		t.Errorf("model = %q, want %q", model, pixy.ModelOriginal)
-	}
-}
+	for _, id := range pixy.ProductIDs(pixy.FamilyPIXY) {
+		profile, ok := pixy.ResolveProductID(id, nil)
+		if !ok || profile.Family != pixy.FamilyPIXY {
+			t.Fatalf("registry resolution for product ID 0x%04x failed", id)
+		}
 
-func TestProbeHidraw_PIXYFamilyVariants(t *testing.T) {
-	t.Parallel()
+		hidName, named := hidNames[profile.Model]
+		if !named {
+			hidName = "EMEET " + string(profile.Model)
+		}
 
-	tests := []struct {
-		name    string
-		hidID   string
-		hidName string
-		want    pixy.Model
-	}{
-		{
-			name: "PIXY 2K",
-			// Same HID layout as the original (issue #6); only the product ID differs.
-			hidID:   "0003:0000328F:00000118",
-			hidName: "EMEET EMEET PIXY 2K", //nolint:dupword // literal hardware-reported HID_NAME
-			want:    pixy.Model2K,
-		},
-		{
-			name:    "Piko Dual",
-			hidID:   "0003:0000328F:00000101",
-			hidName: "EMEET EMEET Piko Dual", //nolint:dupword // literal hardware-reported HID_NAME
-			want:    pixy.ModelPikoDual,
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(string(profile.Model), func(t *testing.T) {
 			t.Parallel()
 
-			const hidrawName = "hidraw8"
+			const hidrawName = "hidraw7"
 
+			// probeHidraw composes "/dev/" + the sysfs entry name, so compose
+			// the expectation the same way: no test literal may name a kernel
+			// device node (testHIDDev itself is an impossible subdirectory path).
 			root := t.TempDir()
-			createFakeHidraw(t, root, []fakeHidrawDev{{name: hidrawName, hidID: tc.hidID, hidName: tc.hidName}})
+			createFakeHidraw(t, root, []fakeHidrawDev{
+				{
+					name:    hidrawName,
+					hidID:   fmt.Sprintf("0003:0000328F:%08X", id),
+					hidName: hidName,
+				},
+			})
 
 			result, model, _ := probeHidraw(root, nil)
 
-			if want := "/dev/" + hidrawName; result != want {
-				t.Errorf("expected %s, got %s", want, result)
+			want := "/dev/" + hidrawName
+			if result != want {
+				t.Errorf("%s: probed device = %q, want %q", profile.Model, result, want)
 			}
 
-			if model != tc.want {
-				t.Errorf("model = %q, want %q", model, tc.want)
+			if model != profile.Model {
+				t.Errorf("%s: model = %q, want %q", profile.Model, model, profile.Model)
 			}
 		})
 	}

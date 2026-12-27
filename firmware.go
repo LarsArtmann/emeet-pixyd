@@ -169,6 +169,63 @@ type firmwareVerdict struct {
 //nolint:gochecknoglobals // named zero of a small verdict value type
 var noFirmwareVerdict firmwareVerdict
 
+// sameFirmwareVerdict reports whether two verdicts carry the same
+// observation for every surface: availability, both versions, and the URL.
+// SSE clients are notified only when this flips (never on an unchanged
+// check), mirroring the update checker's transition rule.
+func sameFirmwareVerdict(a, b firmwareVerdict) bool {
+	return a.UpdateAvailable == b.UpdateAvailable &&
+		a.Current == b.Current &&
+		a.Latest == b.Latest &&
+		a.UpdateURL == b.UpdateURL
+}
+
+// FirmwareInfo is the camera-firmware verdict as the API reports it: the
+// additive /api/status `firmware` object, omitted entirely while no verdict
+// exists (check off, model without a public manifest, or unknown firmware
+// word). It plays the role UpdateInfo plays for the daemon-update check.
+// The daemon never flashes; the URL points at the vendor's EMEET STUDIO
+// download.
+type FirmwareInfo struct {
+	Current         string `json:"current"         doc:"Firmware version the camera reports (for example 2.0.4)."`
+	Latest          string `json:"latest"          doc:"Newest camera firmware version the vendor manifest publishes (for example 2.0.5)."`
+	UpdateAvailable bool   `json:"updateAvailable" doc:"True while the vendor manifest publishes a newer camera firmware than the camera runs."`
+	UpdateURL       string `json:"updateUrl"       doc:"Firmware download URL from the vendor manifest; the update is applied with the EMEET STUDIO app, never by this daemon."`
+}
+
+// firmwareInfoFromVerdict projects a computed verdict into the API shape.
+func firmwareInfoFromVerdict(v firmwareVerdict) *FirmwareInfo {
+	return &FirmwareInfo{
+		Current:         v.Current.String(),
+		Latest:          v.Latest.String(),
+		UpdateAvailable: v.UpdateAvailable,
+		UpdateURL:       v.UpdateURL,
+	}
+}
+
+// firmwareNoticeLine renders the one human-facing notice line shared by the
+// web panel and the CLI; empty while no update is available (and while the
+// check is off or no verdict exists, where info is nil).
+func firmwareNoticeLine(info *FirmwareInfo) string {
+	if info == nil || !info.UpdateAvailable {
+		return ""
+	}
+
+	return fmt.Sprintf("Camera firmware %s; %s available, update with EMEET STUDIO", info.Current, info.Latest)
+}
+
+// appendFirmwareNoticeLine appends the firmware notice as a second CLI line
+// while an update is available; otherwise the status output stays
+// byte-identical (the same rule appendDegradedLines follows).
+func (d *Daemon) appendFirmwareNoticeLine(status string) string {
+	notice := firmwareNoticeLine(d.snapshot().Firmware)
+	if notice == "" {
+		return status
+	}
+
+	return status + "\n" + notice
+}
+
 // firmwareVerdictFor computes the verdict from the device word and a
 // manifest. ok is false unless BOTH inputs are known AND the manifest
 // applies to the device's PID — a manifest for another model never yields a
@@ -313,6 +370,20 @@ func (d *Daemon) firmwareObservation() (pixy.Model, bool, pixy.FirmwareVersion) 
 	return d.model, d.firmwareWord != 0, pixy.FirmwareWordToVersion(d.firmwareWord)
 }
 
+// firmwareVerdictLocked is firmwareVerdict for callers already holding d.mu
+// (the status snapshot): it reads the device observation and the known
+// manifest as leaf locks under d.mu, the same way snapshot reads d.updates.
+// Never the reverse: firmwareVerdict (no suffix) must not be called while
+// holding d.mu.
+func (d *Daemon) firmwareVerdictLocked() (firmwareVerdict, bool) {
+	pid, pidOK := firmwareDevicePID(d.model)
+	if !pidOK {
+		return noFirmwareVerdict, false
+	}
+
+	return firmwareVerdictFor(d.firmwareWord != 0, pixy.FirmwareWordToVersion(d.firmwareWord), pid, d.firmwares.get())
+}
+
 // firmwareVerdict computes the checker's verdict from the live device
 // observation and the known manifest. ok is false when either input is
 // missing or the manifest does not apply to the device. Callers must NOT
@@ -368,6 +439,20 @@ func (d *Daemon) checkFirmware(ctx context.Context) {
 	d.recordCompletedFirmwareCheck(ctx)
 
 	verdict, computed := d.firmwareVerdict()
+
+	// Broadcast only on a verdict transition, never on an unchanged check
+	// (the same rule the update checker follows): the SSE panel morphs the
+	// notice in and out live. A fetch that stores a manifest which does not
+	// apply to the device flips nothing (no verdict before, none after) and
+	// must not broadcast.
+	transition := false
+	if before, beforeOK := d.firmwareVerdict(); beforeOK != computed || (computed && !sameFirmwareVerdict(before, verdict)) {
+		transition = true
+	}
+
+	if transition {
+		d.broadcastStateChanged()
+	}
 	switch {
 	case !computed:
 		slog.Debug("firmware manifest does not apply to this device", "model", model)
