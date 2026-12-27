@@ -133,6 +133,14 @@ func newSpeedCaptureDaemon(t *testing.T) (*Daemon, *pixySimulator, *[]v4l2Call) 
 	return d, sim, &v4l2Calls
 }
 
+func newSpeedDaemon(t *testing.T) (*Daemon, *pixySimulator) {
+	t.Helper()
+
+	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
+
+	return d, sim
+}
+
 func seedTwoHardwareSlots(t *testing.T, sim *pixySimulator) {
 	t.Helper()
 
@@ -140,7 +148,15 @@ func seedTwoHardwareSlots(t *testing.T, sim *pixySimulator) {
 	seedHardwareSlot(t, sim, 3, 20, 10, 130)
 }
 
-func newFrozenWarnLimiter(interval time.Duration) (*warnLimiter, func(time.Duration)) {
+func newFrozenWarnLimiter(interval time.Duration) *warnLimiter {
+	current := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
+	limiter := newWarnLimiter(interval)
+	limiter.now = func() time.Time { return current }
+
+	return limiter
+}
+
+func newFrozenWarnLimiterWithAdvance(interval time.Duration) (*warnLimiter, func(time.Duration)) {
 	current := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	limiter := newWarnLimiter(interval)
 	limiter.now = func() time.Time { return current }

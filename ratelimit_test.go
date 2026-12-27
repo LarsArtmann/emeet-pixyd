@@ -8,7 +8,7 @@ import (
 func TestWarnLimiter_FirstCallAllowed(t *testing.T) {
 	t.Parallel()
 
-	limiter, _ := newFrozenWarnLimiter(time.Hour)
+	limiter := newFrozenWarnLimiter(time.Hour)
 
 	if !limiter.allow("/sys/class/video4linux/video0/device/uevent") {
 		t.Fatal("first call for a key must be allowed")
@@ -18,7 +18,7 @@ func TestWarnLimiter_FirstCallAllowed(t *testing.T) {
 func TestWarnLimiter_SecondCallWithinIntervalSuppressed(t *testing.T) {
 	t.Parallel()
 
-	limiter, advance := newFrozenWarnLimiter(2 * time.Hour)
+	limiter, advance := newFrozenWarnLimiterWithAdvance(2 * time.Hour)
 
 	limiter.allow("key")
 
@@ -32,7 +32,7 @@ func TestWarnLimiter_SecondCallWithinIntervalSuppressed(t *testing.T) {
 func TestWarnLimiter_AllowedAgainAfterInterval(t *testing.T) {
 	t.Parallel()
 
-	limiter, advance := newFrozenWarnLimiter(time.Hour)
+	limiter, advance := newFrozenWarnLimiterWithAdvance(time.Hour)
 
 	limiter.allow("key")
 
@@ -46,7 +46,7 @@ func TestWarnLimiter_AllowedAgainAfterInterval(t *testing.T) {
 func TestWarnLimiter_KeysAreIndependent(t *testing.T) {
 	t.Parallel()
 
-	limiter, _ := newFrozenWarnLimiter(time.Hour)
+	limiter := newFrozenWarnLimiter(time.Hour)
 
 	limiter.allow("video0")
 
