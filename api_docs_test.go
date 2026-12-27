@@ -364,10 +364,8 @@ func capturedExample(t *testing.T, method, path string, body any) []byte {
 	t.Helper()
 
 	d, _ := connectedDaemon(t)
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
-	d.state.Speeds = pixy.SpeedValues{Pan: 0.5}
-	d.mu.Unlock()
+	setPresets(d, pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}})
+	setSpeeds(d, pixy.SpeedValues{Pan: 0.5})
 
 	pretty, err := prettyJSON(callAPI(t, apiServer(t, d), method, path, body, "").body)
 	if err != nil {

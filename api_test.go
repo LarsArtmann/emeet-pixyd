@@ -200,11 +200,9 @@ func TestAPI_StatusAlwaysAnswers200(t *testing.T) {
 		d, _ := connectedDaemon(t)
 		server := apiServer(t, d)
 
-		d.mu.Lock()
-		d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
-		d.state.Speeds = pixy.SpeedValues{Pan: 0.5}
-		d.state.TrackMode = "halfbody"
-		d.mu.Unlock()
+		setPresets(d, pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}})
+		setSpeeds(d, pixy.SpeedValues{Pan: 0.5})
+		setTrackMode(d, "halfbody")
 
 		response := callAPI(t, server, http.MethodGet, "/api/status", nil, "")
 		requireStatus(t, response, http.StatusOK)
@@ -619,6 +617,18 @@ func TestAPI_RejectsInvalidRequests(t *testing.T) {
 			map[string]int{"tilt": -91},
 			"",
 			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.tilt",
+		},
+		{
+			"axis move with an empty object", http.MethodPost, "/api/ptz/pan", `{}`, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body",
+		},
+		{
+			"axis move with a case-variant property", http.MethodPost, "/api/ptz/pan", `{"Pan": 5}`, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body",
+		},
+		{
+			"axis move with a null position", http.MethodPost, "/api/ptz/pan", `{"pan": null}`, "",
+			http.StatusUnprocessableEntity, "api.validation_failed", "", "body.pan",
 		},
 		{
 			"axis move with the wrong property", http.MethodPost, "/api/ptz/pan",

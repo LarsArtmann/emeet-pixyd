@@ -479,14 +479,12 @@ func TestApplyProbeResultLocked_CarriesFirmwareWord(t *testing.T) {
 
 	d := newTestDaemon(t, "privacy", testVideoDev, testHIDDev)
 
-	d.mu.Lock()
-	d.applyProbeResultLocked(probeResult{
+	applyProbe(d, probeResult{
 		VideoDev:     testVideoDev,
 		HidrawDev:    testHIDDev,
 		Model:        pixy.Model2K,
 		FirmwareWord: 0x2004,
 	})
-	d.mu.Unlock()
 
 	d.mu.RLock()
 	word := d.firmwareWord
@@ -498,9 +496,7 @@ func TestApplyProbeResultLocked_CarriesFirmwareWord(t *testing.T) {
 
 	// A probe miss clears the observation with the rest of the presence
 	// fields: a vanished device has no word.
-	d.mu.Lock()
-	d.applyProbeResultLocked(probeResult{})
-	d.mu.Unlock()
+	applyProbe(d, probeResult{})
 
 	d.mu.RLock()
 	word = d.firmwareWord

@@ -117,9 +117,7 @@ func TestBreakerStateMetric_MirrorsAccounting(t *testing.T) {
 	// A probe that finds the device present resets the strikes; the gauge
 	// re-derives from the strike count on the next updateMetrics tick
 	// (the poll loop's shape — see autoManage).
-	d.mu.Lock()
-	d.applyProbeResultLocked(probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev})
-	d.mu.Unlock()
+	applyProbe(d, probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev})
 
 	tickBreakerGauge(d)
 

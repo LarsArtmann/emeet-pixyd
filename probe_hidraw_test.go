@@ -298,9 +298,7 @@ func TestProbeDevices_PreservesIntent(t *testing.T) {
 			// probe: applyProbeResultLocked re-opens the probed hidraw node,
 			// so the real probe would install a real-opener handle for
 			// whatever camera is attached on this host.
-			d.mu.Lock()
-			d.applyProbeResultLocked(probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev})
-			d.mu.Unlock()
+			applyProbe(d, probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev})
 
 			if d.state.Camera != tc.initialCamera {
 				t.Errorf("probe result changed intent: got %s, want %s", d.state.Camera, tc.initialCamera)
