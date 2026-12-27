@@ -138,11 +138,10 @@ func TestPreset_LoadSetsPTZCache(t *testing.T) {
 	)
 
 	// Pre-populate a preset
-	d.mu.Lock()
-	d.state.Presets = map[string]pixy.PTZValues{
+	setPresets(d, pixy.PresetMap{
 		"custom": {Pan: 42, Tilt: -20, Zoom: 130},
-	}
-	d.mu.Unlock()
+	})
+
 
 	result := d.handleCommand(t.Context(), "preset load custom")
 	if result.IsError() {
