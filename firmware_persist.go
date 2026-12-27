@@ -148,7 +148,11 @@ func (d *Daemon) firmwareCheckFirstFetchDelay(ctx context.Context, cadence firmw
 // and derives the first-fetch delay from its age. A corrupt or foreign file
 // is ignored (the shipped first delay stands); a missing file is the normal
 // first-run case.
-func (d *Daemon) adoptPersistedFirmwareCheck(ctx context.Context, now time.Time, cadence firmwareCadence) time.Duration {
+func (d *Daemon) adoptPersistedFirmwareCheck(
+	ctx context.Context,
+	now time.Time,
+	cadence firmwareCadence,
+) time.Duration {
 	record, err := d.readFirmwareCheckState()
 	if err != nil {
 		if !errors.Is(err, errFirmwareCheckStateAbsent) {
