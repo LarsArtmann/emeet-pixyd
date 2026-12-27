@@ -15,8 +15,11 @@
 #     the graphical session.
 #   - the root tmpfiles rule and ReadWritePaths=/run/emeet-pixyd: a user
 #     session cannot write the root-owned /run/emeet-pixyd, so the state
-#     directory moves to %t/emeet-pixyd (XDG_RUNTIME_DIR; the daemon creates
-#     the directory itself).
+#     directory moves to %t/emeet-pixyd (XDG_RUNTIME_DIR). The unit's
+#     RuntimeDirectory= creates it: ReadWritePaths= never creates a missing
+#     path, and without the directory the unit dies at NAMESPACE setup
+#     before the daemon could mkdir. RuntimeDirectoryPreserve= keeps
+#     state.json across restarts.
 #   - path=[v4l-utils wireplumber libnotify ffmpeg-headless]: Home Manager
 #     user services have no `path` option; the helpers must come from the
 #     user environment and a missing one only disables its feature (reported
