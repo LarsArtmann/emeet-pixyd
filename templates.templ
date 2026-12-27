@@ -193,6 +193,17 @@ templ statusPanel(s webStatus) {
 				<span>Camera mode pending — still being confirmed on hardware; the camera will retry automatically</span>
 			</div>
 		}
+		if s.Firmware != nil && s.Firmware.UpdateAvailable {
+			<div class="status-strip" role="status">
+				<a
+					class="update-available"
+					href={ s.Firmware.UpdateURL }
+					target="_blank"
+					rel="noopener"
+					title="The vendor publishes a newer camera firmware; the download opens in a new tab"
+				>{ firmwareNoticeLine(s.Firmware) }</a>
+			</div>
+		}
 		<div class="mode-grid">
 			@cameraModeCard("track", "/ui/track", "Track", "Follows movement", "T", s.Camera == pixy.StateTracking, s.Controllable)
 			@cameraModeCard("idle", "/ui/idle", "Idle", "Standing by", "I", s.Camera == pixy.StateIdle, s.Controllable)
