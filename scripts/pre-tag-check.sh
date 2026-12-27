@@ -170,7 +170,7 @@ gate_required_tool() {
 
 gate_pass_detail() {
   case "$1" in
-    goreleaser-version) echo "${GV_PASS:-goreleaser matches CI's release.yml version input}" ;;
+    goreleaser-version) echo "${GV_PASS:-goreleaser satisfies the release.yml version input}" ;;
     templ) echo "generated files unchanged" ;;
     build) echo "go build ./..." ;;
     vet) echo "go vet ./..." ;;
