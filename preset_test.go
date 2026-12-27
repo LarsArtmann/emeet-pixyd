@@ -142,7 +142,6 @@ func TestPreset_LoadSetsPTZCache(t *testing.T) {
 		"custom": {Pan: 42, Tilt: -20, Zoom: 130},
 	})
 
-
 	result := d.handleCommand(t.Context(), "preset load custom")
 	if result.IsError() {
 		t.Fatalf("preset load: %v", result)
