@@ -51,7 +51,9 @@
         ./README.md
         # The daemon vendorHash single source: package.nix evaluates inside the
         # store source, so the file it reads must be copied there (2026-12-24
-        # "cannot stat" lesson).
+        # "cannot stat" lesson). The `.nix` suffix is load-bearing: BuildFlow's
+        # nix-hash-fix repair searches `*.nix` files for the stale value and
+        # replaces it verbatim, so a file without that suffix is never repaired.
         ./nix/vendor-hash.nix
       ];
 

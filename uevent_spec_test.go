@@ -517,6 +517,28 @@ var _ = Describe("Hotplug listener", func() {
 			)
 		})
 
+		It("closes the underlying connection once its context is cancelled", func() {
+			loop := startUeventLoop(daemonSignals())
+
+			loop.write(ueventFrame(ueventAdd, "video4linux", ueventVideoDevpath))
+			loop.settled()
+			loop.takeSignal()
+			loop.stop()
+
+			// stop() has closed loop.done, so the read loop and the close
+			// goroutine have both returned and the connection is owned by
+			// this spec goroutine alone. A further read must fail: the close
+			// on shutdown is what unblocks the parked read the loop ends on,
+			// so a regression surfaces here instead of as a stop() timeout.
+			buf := make([]byte, ueventBufSize)
+
+			_, readErr := loop.source.Read(buf)
+			Expect(readErr).NotTo(
+				BeNil(),
+				"a read after shutdown must fail: the listener must close its connection",
+			)
+		})
+
 		It("lets the production listener return on cancellation", func() {
 			ctx, cancel := context.WithCancel(GinkgoT().Context())
 			defer cancel()

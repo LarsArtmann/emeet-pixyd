@@ -181,7 +181,7 @@
 | ------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Nix Flake     | 🟢 `FULLY_FUNCTIONAL` | `nix build`, `nix run`, `nix flake check` with `proxyVendor` for templ. `nix flake check` runs in CI.                                               |
 | NixOS VM Test | 🟢 `FULLY_FUNCTIONAL` | `vmTest` boots the module and asserts udev rules, tmpfiles, unit hardening + env; fixed 2026-09-19 (stdin-hang on a symlinked `/etc/systemd/user`). |
-| Single-Sourced vendorHash | 🟢 `FULLY_FUNCTIONAL` | The daemon `vendorHash` lives only in `nix/vendor-hash`, read by the flake's package call, its lint check and `package.nix`; `nix_hashes_test.go` pins one valid line, no literal daemon hash in any nix file and membership in the flake's source filter. Verified 2026-12-26 (package build, both VM tests, flake and format checks). |
+| Single-Sourced vendorHash | 🟢 `FULLY_FUNCTIONAL` | The daemon `vendorHash` lives only in `nix/vendor-hash.nix`, read by the flake's package call, its lint check and `package.nix`; `nix_hashes_test.go` pins one valid line, no literal daemon hash in any nix file and membership in the flake's source filter. Verified 2026-12-26 (package build, both VM tests, flake and format checks). |
 
 ---
 
