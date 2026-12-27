@@ -105,6 +105,11 @@ func (d *Daemon) acceptUnixLoop(ctx context.Context, listener net.Listener) {
 
 				consecutiveFailures = 0
 			} else {
+				// No IsRetryable branch here (TODO #350): every error Accept can
+				// return (raw *net.OpError/syscall errors, net.ErrClosed) carries
+				// no family and defaults to Transient, so IsRetryable is true for
+				// all of them and cannot split the levels; the ceiling branch
+				// below is what escalates instead.
 				slog.Error("socket accept error", "error", err, "consecutive", consecutiveFailures)
 			}
 

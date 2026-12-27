@@ -435,6 +435,11 @@ func (d *Daemon) checkFirmware(ctx context.Context) {
 		return
 	}
 
+	// The pre-fetch verdict is what the broadcast compares against: a set
+	// manifest only counts as a transition when the computed verdict differs
+	// from what every surface already showed.
+	before, beforeOK := d.firmwareVerdict()
+
 	d.firmwares.set(&manifest)
 	d.recordCompletedFirmwareCheck(ctx)
 
@@ -445,14 +450,11 @@ func (d *Daemon) checkFirmware(ctx context.Context) {
 	// notice in and out live. A fetch that stores a manifest which does not
 	// apply to the device flips nothing (no verdict before, none after) and
 	// must not broadcast.
-	transition := false
-	if before, beforeOK := d.firmwareVerdict(); beforeOK != computed || (computed && !sameFirmwareVerdict(before, verdict)) {
-		transition = true
-	}
-
+	transition := beforeOK != computed || (computed && !sameFirmwareVerdict(before, verdict))
 	if transition {
 		d.broadcastStateChanged()
 	}
+
 	switch {
 	case !computed:
 		slog.Debug("firmware manifest does not apply to this device", "model", model)
