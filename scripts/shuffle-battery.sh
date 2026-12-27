@@ -115,9 +115,12 @@ while [ "$#" -gt 0 ]; do
 		RUN_REGEX="$2"
 		shift
 		;;
-	*)
+	-*)
 		echo "unknown option: $1 (see --help)" >&2
 		exit 2
+		;;
+	*)
+		PACKAGES+=("$1")
 		;;
 	esac
 	shift
