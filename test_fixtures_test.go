@@ -131,6 +131,27 @@ func setHIDFailCount(d *Daemon, n int) {
 	d.hidFailCount = n
 }
 
+func setSpeeds(d *Daemon, speeds pixy.SpeedValues) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.state.Speeds = speeds
+}
+
+func setTrackMode(d *Daemon, mode pixy.TrackModePref) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.state.TrackMode = mode
+}
+
+func setUnsupportedHint(d *Daemon, hint string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	d.unsupportedHint = hint
+}
+
 func setHIDDev(d *Daemon, dev HIDDevice) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
