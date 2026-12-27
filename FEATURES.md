@@ -4,7 +4,7 @@
 > the actual code — not the marketing claims. Updated as features ship, change,
 > or break.
 >
-> **Last code-verified:** 2026-12-26 (the Home Manager module, the single-sourced vendorHash, the pre-tag gates, the mutation and order scripts, the impossible test device paths, the stream source seam, the uevent re-probe specs; before that, 2026-12-24: CLI exit status, degraded state on the CLI and Waybar, update-check metrics, the browser CI workflow, registry-derived fuzz seeds; the new rows carry their dates). Previous: 2026-12-14 (post-release pass for v0.7.0: curated release notes marked functional after the published release; earlier the 2026-12-13 release-readiness pass against the tree that prepares v0.7.0: release pipeline, curated release notes, static asset caching and download facts rows added, every Summary count re-derived by `TestFeaturesSummary_MatchesRows`; race tests + lint 0 green at the tip). `TestHandleStream_NoFFmpeg` and `TestHandleStream_FramesFromFFmpeg` are host-independent (a scripted `ffmpeg` on `PATH`). The release and packaging rows were re-verified on 2026-12-20 (native packages, the armv7 build, the `validate` job's install and lintian checks).
+> **Last code-verified:** 2026-12-27 (the camera firmware update check, the Home Manager module, the single-sourced vendorHash, the pre-tag gates, the mutation and order scripts, the impossible test device paths, the stream source seam, the uevent re-probe specs; before that, 2026-12-24: CLI exit status, degraded state on the CLI and Waybar, update-check metrics, the browser CI workflow, registry-derived fuzz seeds; the new rows carry their dates). Previous: 2026-12-14 (post-release pass for v0.7.0: curated release notes marked functional after the published release; earlier the 2026-12-13 release-readiness pass against the tree that prepares v0.7.0: release pipeline, curated release notes, static asset caching and download facts rows added, every Summary count re-derived by `TestFeaturesSummary_MatchesRows`; race tests + lint 0 green at the tip). `TestHandleStream_NoFFmpeg` and `TestHandleStream_FramesFromFFmpeg` are host-independent (a scripted `ffmpeg` on `PATH`). The release and packaging rows were re-verified on 2026-12-20 (native packages, the armv7 build, the `validate` job's install and lintian checks).
 
 ## Status legend
 
@@ -131,6 +131,7 @@
 | State Persistence | 🟢 `FULLY_FUNCTIONAL` | JSON at `{StateDir}/state.json`, atomic write (tmp + rename); validates loaded enums. `State.Camera` is typed `pixy.DesiredCameraMode` (intent cannot be `offline` — 2026-11-07), `State.TrackMode` a typed `TrackModePref`. |
 | Update Verdict Persistence | 🟢 `FULLY_FUNCTIONAL` | Every completed update check writes `update-check.json` (atomic, own schema) and the daemon adopts it at startup: the verdict shows at once and a check younger than 24 h defers the next GitHub request. Verified 2026-12-24. |
 | SIGHUP Save       | 🟢 `FULLY_FUNCTIONAL` | Saves state without shutdown (`main.go:256`).                                         |
+| Camera Firmware Update Check | 🟡 `PARTIALLY_FUNCTIONAL` | Opt-in (`EMEET_PIXYD_FIRMWARE_CHECK=on`, default off): a daily check reads the vendor's public manifest, compares it with the camera's version word and keeps one verdict (`firmware-check.json`, own leaf lock); surfaces: an optional `firmware` object on `/api/status` (`current`, `latest`, `updateAvailable`, `updateUrl`), a notice line in the panel and in CLI `status` and `version` while an update exists, an SSE patch on a verdict transition, two gauges. Display-only, never flashes. Gaps: the live vendor endpoint is injected in every test (no test fetches it), and the PIXY 4K manifest sits behind the app-only API, so 4K owners get no verdict. Verified 2026-12-27 (`firmware*_test.go`, the OpenAPI contract tests). |
 
 ## Monitoring & Observability
 
@@ -248,9 +249,9 @@
 
 ## Summary
 
-- **Total features:** 130
+- **Total features:** 131
 - 🟢 Fully functional: 124
-- 🟡 Partially functional: 5 (Container Install Jobs: CI jobs written, first run pending; Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed; Lintian Reports and Debian Trixie Install: written, first CI run pending)
+- 🟡 Partially functional: 6 (Container Install Jobs: CI jobs written, first run pending; Mobile-Responsive Layout — untested on real devices; Accessibility — screen-reader/mobile checklists unexecuted; Native Linux Packages — the rpm and Arch packages are inspected in CI, never installed; Lintian Reports and Debian Trixie Install: written, first CI run pending)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
 
