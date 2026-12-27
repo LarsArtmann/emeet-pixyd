@@ -127,7 +127,7 @@ test.describe("hero terminal", () => {
     // permissions (`Unknown permission: clipboard-read` / `clipboard-write`),
     // so the shared assertion reads the stub's record, not a real clipboard.
     const copied = await page.evaluate(
-      () => (window as WindowWithCopied).__copied[(window as WindowWithCopied).__copied.length - 1] ?? "",
+      () => (window as unknown as WindowWithCopied).__copied[(window as unknown as WindowWithCopied).__copied.length - 1] ?? "",
     );
     expect(copied).toBe(selectedCode);
 

@@ -211,7 +211,7 @@ test.describe("code copy", () => {
     // permissions (`Unknown permission: clipboard-read` / `clipboard-write`),
     // so the shared assertion reads the stub's record, not a real clipboard.
     const copied = await page.evaluate(
-      () => (window as WindowWithCopied).__copied[(window as WindowWithCopied).__copied.length - 1] ?? "",
+      () => (window as unknown as WindowWithCopied).__copied[(window as unknown as WindowWithCopied).__copied.length - 1] ?? "",
     );
     expect(copied, "the clipboard holds the code shown").toBe(expected);
     await expect(block.locator("[aria-live]")).toContainText("Copied!");
