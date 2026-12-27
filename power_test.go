@@ -274,6 +274,7 @@ func TestPresetPush_SlotOverflowRejected(t *testing.T) {
 	for i := range maxHardwarePresetSlots + 1 {
 		presets[fmt.Sprintf("p%02d", i)] = pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}
 	}
+
 	setPresets(d, presets)
 
 	result := d.handleCommand(t.Context(), "preset push p08")
