@@ -127,7 +127,7 @@ Ranked by impact. "Tracked" names the TODO_LIST row; the rest is new unless mark
 | 3 | Close the live 404 window of d3: the release, or a visible "ships with the next release" note on the install guide | High | S | Documentation | #374 |
 | 4 | Install the `.rpm` and the Arch package in CI (container jobs on Fedora and Arch), then flip "Native Linux Packages" to functional | High | M | CI | #372 |
 | 5 | Build a tag-shaped snapshot in the `validate` job (temporary annotated tag, `goreleaser release --snapshot`) and run the release smoke checks against it, so tag-time paths are proven before a tag | High | S | CI | new |
-| 6 | Run lintian on the tag build in the smoke job too, not only on the snapshot | High | S | CI | new |
+| 6 | Run lintian on the tag build in the smoke job too, not only on the snapshot **→ routed to TODO_LIST.md, the "Prove the tag-time paths before a tag" row** | High | S | CI | new |
 | 7 | Install the man page and the AppStream metadata in the nix package; pin the parity with a test | Medium | S | Feature | new |
 | 8 | Print a post-install hint in all three formats: enable the user unit, re-login once for `uaccess` | Medium | S | UX | new |
 | 9 | Run lintian once with `--pedantic` and once from a Debian trixie container; record or override what it reports | Medium | M | Quality | new |

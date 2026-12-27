@@ -160,7 +160,7 @@ Nothing was lost, nothing unrecoverable happened, and no test touched the hardwa
 | 25 | Harvest this list into `TODO_LIST.md` and `ROADMAP.md` (docs-health HARVEST); rows `#210`, `#369`, `#370`, `#371` exist already | Medium | S | Documentation | waiting for the word |
 | 26 | Check that the site search and `llms.txt` find the reference page | Low | S | Documentation | not verified |
 | 27 | Keep the status report cadence: 8 live reports in `docs/status/` now, the archive threshold is 15 | Low | S | Documentation | none due |
-| 28 | A first-party Go client package for the API (generated or hand-written) so NixOS users and scripts share one client | Low | L | Feature | roadmap fuel |
+| 28 | A first-party Go client package for the API (generated or hand-written) so NixOS users and scripts share one client **→ routed to ROADMAP.md, the "A first-party Go client package for the JSON API" row** | Low | L | Feature | roadmap fuel |
 | 29 | Re-run `nix flake check` after the other session's `flake.lock` bump | Low | S | Quality | CI's Nix workflow was green on `bacc7d5` |
 ~~| 30 | Investigate the failed `pull_request` runs on `307c7da` | Low | S | Bug | not mine, unknown cause |~~ done at `2fb39e8`, `aa25fdb`, `307c7da`
 

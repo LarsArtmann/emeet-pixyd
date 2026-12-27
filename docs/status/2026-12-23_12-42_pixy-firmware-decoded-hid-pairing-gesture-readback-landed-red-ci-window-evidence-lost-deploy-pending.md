@@ -166,7 +166,7 @@ Ranked by impact. "new" = no TODO row yet; everything else carries its TODO numb
 | 3 | Bump this repo in SystemNix and switch, so the running daemon gets the HID fixes and the zoom hardening | High | S | Deployment | #183 class |
 | 4 | Update the camera to 2.0.5 with EMEET STUDIO; then re-run `TestIntegration_BatteryProbe` and re-capture the answer table (question 2) | High | S | Research | report §Next steps |
 | 5 | Bring the HID probe into the repo: `tools/hidprobe` (one reader, 200 ms drain, echo pairing) and re-capture the table as committed fixtures | High | M | Quality | new |
-| 6 | Cut the next release so users get the gesture readback, the pairing and the zoom fixes | High | S | Release | #374 |
+| 6 | Cut the next release so users get the gesture readback, the pairing and the zoom fixes **→ routed to TODO_LIST.md, the "Cut the next release so the published assets match" row** | High | S | Release | #374 |
 | 7 | Add a hardware integration test that pins the audio and gesture readback (`02` = live, `[02 01]` = enabled) | Medium | S | Quality | new |
 | 8 | One frame decoder that validates the declared length in bytes 4..7; reject short frames with a code | Medium | S | Quality | new |
 | 9 | Report the firmware version on `device`, `status` and the panel; stop printing the version word as `sn=`; drop `ver`, `devver`, `func` queries that never answer | Medium | S | Feature | new |
