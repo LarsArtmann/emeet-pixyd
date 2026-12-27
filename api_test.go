@@ -202,7 +202,7 @@ func TestAPI_StatusAlwaysAnswers200(t *testing.T) {
 
 		setPresets(d, pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}})
 		setSpeeds(d, pixy.SpeedValues{Pan: 0.5})
-		setTrackMode(d, "halfbody")
+		setTrackMode(d, pixy.TrackModePref("halfbody"))
 
 		response := callAPI(t, server, http.MethodGet, "/api/status", nil, "")
 		requireStatus(t, response, http.StatusOK)
