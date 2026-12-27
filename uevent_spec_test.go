@@ -511,7 +511,10 @@ var _ = Describe("Hotplug listener", func() {
 
 			// The frame reached the send and nobody receives, so only the
 			// cancel branch of the send can have ended the loop.
-			Expect(loop.logs.forwarded()).To(Equal([]uevent{frame}), "only the cancel branch of the send can have ended the loop")
+			Expect(loop.logs.forwarded()).To(
+				Equal([]uevent{frame}),
+				"only the cancel branch of the send can have ended the loop",
+			)
 		})
 
 		It("lets the production listener return on cancellation", func() {
@@ -528,7 +531,10 @@ var _ = Describe("Hotplug listener", func() {
 
 			cancel()
 
-			Eventually(done, ueventSpecTimeout).Should(BeClosed(), "the production listener must return on cancellation")
+			Eventually(done, ueventSpecTimeout).Should(
+				BeClosed(),
+				"the production listener must return on cancellation",
+			)
 		})
 	})
 
@@ -538,7 +544,10 @@ var _ = Describe("Hotplug listener", func() {
 			if err != nil {
 				// A sandbox may refuse AF_NETLINK; the daemon must then read
 				// the refusal as transient, like any outage of the socket.
-				Expect(errorfamily.Classify(err)).To(Equal(errorfamily.Transient), "an unusable uevent socket must classify as transient")
+				Expect(errorfamily.Classify(err)).To(
+					Equal(errorfamily.Transient),
+					"an unusable uevent socket must classify as transient",
+				)
 
 				return
 			}

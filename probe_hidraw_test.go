@@ -69,6 +69,7 @@ func TestProbeHidraw_PIXYFamilyVariants(t *testing.T) {
 			t.Parallel()
 
 			const hidrawName = "hidraw8"
+
 			root := t.TempDir()
 			createFakeHidraw(t, root, []fakeHidrawDev{{name: hidrawName, hidID: tc.hidID, hidName: tc.hidName}})
 
