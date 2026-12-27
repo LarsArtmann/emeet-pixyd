@@ -22,6 +22,7 @@ var _ = Describe("privacy trap re-assert drain", func() {
 	It("collects a re-assert goroutine the spec leaves pending", func() {
 		original := privacyTrapReassertDelay
 		privacyTrapReassertDelay = 50 * time.Millisecond
+
 		DeferCleanup(func() { privacyTrapReassertDelay = original })
 
 		simulator, simulatorOption := withPixySimulator()

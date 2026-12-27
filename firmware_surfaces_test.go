@@ -37,10 +37,10 @@ func giveFirmwareVerdict(t *testing.T, d *Daemon) {
 func manifestWithAPVersion(t *testing.T, version string) pixy.FirmwareManifest {
 	t.Helper()
 
-	return decodeFirmwareManifestFixture(
-		t,
-		strings.Replace(firmwareManifestFixtureJSON, `"ap_version": "2.0.5"`, fmt.Sprintf(`"ap_version": %q`, version), 1),
-	)
+	needle := `"ap_version": "2.0.5"`
+	replacement := fmt.Sprintf(`"ap_version": %q`, version)
+
+	return decodeFirmwareManifestFixture(t, strings.Replace(firmwareManifestFixtureJSON, needle, replacement, 1))
 }
 
 func TestStatusAPI_FirmwareAbsentWithoutVerdict(t *testing.T) {
