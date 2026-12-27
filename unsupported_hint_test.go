@@ -17,9 +17,7 @@ import (
 // way a probe that found a recognized-but-not-controllable EMEET webcam would.
 func withUnsupportedHint(hint string) testDaemonOption {
 	return func(d *Daemon) {
-		d.mu.Lock()
-		d.applyProbeResultLocked(probeResult{UnsupportedHint: hint})
-		d.mu.Unlock()
+		applyProbe(d, probeResult{UnsupportedHint: hint})
 	}
 }
 
