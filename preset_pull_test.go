@@ -382,13 +382,11 @@ func TestPresetPull_LimitReached(t *testing.T) {
 
 	seedHardwareSlot(t, sim, 1, 10, -5, 115)
 
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{}
-
+	presets := pixy.PresetMap{}
 	for i := range pixy.MaxPresets {
-		d.state.Presets[string(rune('a'+i))] = pixy.PTZValues{Zoom: pixy.ZoomDefault}
+		presets[string(rune('a'+i))] = pixy.PTZValues{Zoom: pixy.ZoomDefault}
 	}
-	d.mu.Unlock()
+	setPresets(d, presets)
 
 	result := runCommandOK(t, d, "preset pull")
 

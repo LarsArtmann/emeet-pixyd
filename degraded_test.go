@@ -282,3 +282,70 @@ func TestDegraded_CLIStatusLinesSorted(t *testing.T) {
 
 	assertCommandContains(t, resp.String(), want, "status response")
 }
+
+// TestDegraded_CLIVersionLinesPerDependency pins the TODO #393 contract:
+// the version text appends the same one line per degraded dependency as
+// `status`, AFTER an unchanged first version line, so first-line parsers
+// are unaffected and the two commands cannot drift.
+func TestDegraded_CLIVersionLinesPerDependency(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		reason DegradedReason
+		want   string
+	}{
+		{
+			name:   "web_server",
+			reason: degradedWebServer,
+			want:   "degraded: web-server (restart fixes it)",
+		},
+		{
+			name:   "socket_accept",
+			reason: degradedSocketAccept,
+			want:   "degraded: socket-accept (restart fixes it)",
+		},
+		{
+			name:   "extdep_v4l2ctl",
+			reason: ExternalDepReason(v4l2ctl),
+			want:   "degraded: extdep:v4l2-ctl (install v4l2-ctl, then restart the daemon)",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			d := testDaemonNoDevice(t)
+			healthy := d.handleQueryCommand(t.Context(), []string{cmdVersion})
+			firstLine, _, _ := strings.Cut(healthy.String(), "\n")
+
+			d.markDegraded(tc.reason)
+
+			resp := d.handleQueryCommand(t.Context(), []string{cmdVersion})
+			gotFirst, rest, found := strings.Cut(resp.String(), "\n")
+
+			if gotFirst != firstLine {
+				t.Errorf("first version line changed under degradation: %q vs healthy %q", gotFirst, firstLine)
+			}
+
+			if !found || rest != tc.want {
+				t.Errorf("degraded version line = %q, want %q", rest, tc.want)
+			}
+		})
+	}
+}
+
+// TestDegraded_CLIVersionHealthyByteIdentical pins that a healthy daemon's
+// version output carries no degraded line at all.
+func TestDegraded_CLIVersionHealthyByteIdentical(t *testing.T) {
+	t.Parallel()
+
+	d := testDaemonNoDevice(t)
+
+	resp := d.handleQueryCommand(t.Context(), []string{cmdVersion})
+
+	if strings.Contains(resp.String(), "degraded") || strings.Contains(resp.String(), "\n") {
+		t.Errorf("healthy version must stay a single clean line, got: %q", resp.String())
+	}
+}

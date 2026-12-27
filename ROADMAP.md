@@ -1,6 +1,6 @@
 # emeet-pixyd — Roadmap
 
-**Updated:** 2026-12-06 (Nix-side bar-widget configuration candidate added; the Waybar item drops the shipped charging/discharging classes)
+**Updated:** 2026-12-27 (a first-party Go client for the JSON API added as a raw idea; the Home Manager module and the `errorfamilytest` helper adoption recorded; feature counts refreshed)
 **Purpose:** Long-term direction and raw ideas **not yet refined into actionable tasks**. When an idea here becomes bounded and estimable, it graduates to `TODO_LIST.md`. When it is rejected, it moves to [Decisions (won't-do)](#decisions-wont-do) below.
 
 > This is the project's living roadmap. The older `docs/SUPERB_ROADMAP.md` (archived 2026-06-05, metrics now stale) is retained only as a historical snapshot — read this file for current direction.
@@ -11,7 +11,7 @@
 
 emeet-pixyd aims to be the **zero-touch Linux companion** for the EMEET PIXY: plug it in and the camera does the right thing (tracking when you're in a call, privacy when you're not), with a polished local web UI, full CLI/socket control, first-class NixOS integration, and no cloud dependency. Everything below either extends that vision or hardens what already ships.
 
-The daemon is mature: 71/73 features `FULLY_FUNCTIONAL` (see `FEATURES.md`), build/test/lint/nix gates green. Roadmap work is therefore **enrichment and hardening**, not gap-filling.
+The daemon is mature: 124 of 131 features `FULLY_FUNCTIONAL` (see `FEATURES.md`, counted 2026-12-27), build/test/lint/nix gates green. Roadmap work is therefore **enrichment and hardening**, not gap-filling.
 
 ---
 
@@ -24,7 +24,6 @@ go-error-family is adopted at the boundaries that matter (HTTP status derivation
 - Expand `errorfamily.LogError()` beyond the single daemon-init site to the remaining `slog.Error` call sites that flow through classified sentinels (`state.go`, `process.go`, `uevent.go`, `socket.go`).
 - Register `MessageTemplate ` s for key error codes to enable structured user-facing messages at CLI/API boundaries.
 - Adopt `errorfamily.HTTPHandler()` for the JSON-shaped endpoints (`/api/health`, `/api/snapshot`) — they currently use plain `http.Error`.
-- Adopt `errorfamilytest.Assert*` helpers to cut classification-test boilerplate.
 - Surface error-family counts in Prometheus (errors by family) and consider per-family error budgets.
 - Write an ADR capturing the scoped-adoption decision (why DataStar handlers and the circuit breaker stay outside classification).
 - Error-wrapping consistency audit: not every `fmt.Errorf` site uses `%w`; `%v` breaks `errors.Is` chains and therefore classification (flagged in `2026-07-23_21-00` §c).
@@ -45,7 +44,7 @@ go-error-family is adopted at the boundaries that matter (HTTP status derivation
 - Flake version-contract check candidate: a flake check that runs `nix run .#emeet-pixyd -- --version` and asserts the store rev, pinning the nix ldflags wiring cheaply (no dependency change); evaluate eval/build-time cost before adopting. re-confirmed 2026-12-26: still unevaluated, the interim pipeline work does not change the idea.
 - Add a CI guard that fails if the go-modules FOD references store paths (regression test for the committed-binary-poisoning class of bug, where the go-branded-id incident is fixed upstream, but the class is not). re-confirmed 2026-12-26: no such guard exists in CI; the class remains unguarded.
 - Extend the NixOS vmTest: fake sysfs + actually start the daemon inside the VM (the vmTest itself is green since 2026-09-19; this is the deeper extension, it would exercise device recognition end to end). re-confirmed 2026-12-26: still green but still shallow, no hardware-independent device-recognition exercise in the VM.
-- Nix-side bar-widget configuration (candidate, assessed 2026-12-06): the NixOS module covers `enable`/`user`/`port`/`auto`/`defaultAudio`/`debug`/`updateCheck`, while `EMEET_PIXYD_POLL_INTERVAL`, `EMEET_PIXYD_DEBOUNCE_COUNT` and `EMEET_PIXYD_EXTRA_PRODUCT_IDS` are reachable only through a raw `serviceConfig.Environment` list (evaluated against the locked nixpkgs: list entries can add variables but render before the module's own single line, so they cannot override it); the Waybar module config and the DankMaterialShell plugin exist only as copy-paste in the docs (no `programs.waybar` snippet, and the plugin is not shipped as files or a flake output); there is no Home Manager module. Smallest step: the three module options. Highest-value step: shipping the plugin as a flake output, which makes the documented Home Manager snippet a one-liner. re-confirmed 2026-12-26: unchanged, the interim release work touched none of these surfaces.
+- Nix-side bar-widget configuration (candidate, assessed 2026-12-06): the NixOS module covers `enable`/`user`/`port`/`auto`/`defaultAudio`/`debug`/`updateCheck`, while `EMEET_PIXYD_POLL_INTERVAL`, `EMEET_PIXYD_DEBOUNCE_COUNT` and `EMEET_PIXYD_EXTRA_PRODUCT_IDS` are reachable only through a raw `serviceConfig.Environment` list (evaluated against the locked nixpkgs: list entries can add variables but render before the module's own single line, so they cannot override it); the Waybar module config and the DankMaterialShell plugin exist only as copy-paste in the docs (no `programs.waybar` snippet, and the plugin is not shipped as files or a flake output); there is no Home Manager module. Smallest step: the three module options. Highest-value step: shipping the plugin as a flake output, which makes the documented Home Manager snippet a one-liner. re-confirmed 2026-12-27: a Home Manager module exists now (`flake.homeManagerModules.default`, `CHANGELOG.md` [Unreleased] #373), so the last sentence's "there is no Home Manager module" is history; the three module options and the plugin-as-flake-output are still open.
 - `nix flake update` cadence / automation (Renovate or a scheduled update job). re-confirmed 2026-12-26: still no automation, manual updates only.
 - art-dupl accepted-clone baseline (if the tool supports one) so the documented-accepted clone groups stop re-flagging in every sweep (`2026-09-28_23-47` b2). re-confirmed 2026-12-26: the fixture deduplication in v0.7.0 (`CHANGELOG.md` [0.7.0], "Test code deduplicated") cut the scan from 41 clone groups to 5, all test preambles, which shrinks the value of a baseline but does not remove it; whether the tool supports one is still unverified.
 
@@ -68,6 +67,7 @@ go-error-family is adopted at the boundaries that matter (HTTP status derivation
 - Extend Waybar output: auto mode and pan/tilt values as JSON fields (model, battery level and the charging/discharging classes ship; the battery/charge answers still need hardware verification, `TODO_LIST.md` #166). Waybar slot-occupancy (per-slot pull results in the bar JSON) is a **won't-do candidate** — toast/panel coverage suffices (`12-05` §f 40).
 - Per-slot `preset pull` outcome in the web UI — render occupied/empty/pulled per slot beyond the one-line toast (`12-05` §f 22).
 - Identity-query TTL cache — `sn`/`ver`/`devver`/`func` re-query on every `device` call today; a short TTL (power-cache pattern) would bound the cost.
+- A first-party Go client package for the JSON API (generated from the OpenAPI 3.1 document or hand-written), so NixOS users and scripts share one typed client instead of hand-rolled `curl` calls (harvested 2026-12-27 from `docs/status/2026-12-21_00-24_*.md`, section f, row 28; demand-gated: no consumer has asked).
 - Per-component health registry — a `map[string]func() error` walked by the health handler (the stealable samber/do idea, pairs with the `degraded` dimension).
 - Document the five-layer health model (systemd watchdog → `/api/health` → `/api/status` → metrics → degradation-by-omission) in `monitoring.mdx`; the D2 diagram already exists in `docs/architecture-understanding/`.
 - `/api/health`: expose the breaker trip reason + last-trip timestamp (the gauge exists since #194; the human-readable reason does not).

@@ -132,7 +132,6 @@ func lifecycleNewDaemon() (*Daemon, *atomic.Int64) {
 	daemon := newSpecDaemon(pixy.DesiredPrivacy, "", "", withConfig(specShortDir()))
 	probeCalls := &atomic.Int64{}
 
-	daemon.deps.ueventListener = noopUeventListener{}
 	daemon.deps.probeDevices = func([]pixy.USBProductID) probeResult {
 		probeCalls.Add(lifecycleProbeStep)
 
@@ -521,7 +520,6 @@ func lifecycleDaemonChild(t *testing.T, stateDir string) {
 	daemon := newTestDaemon(
 		t, pixy.DesiredPrivacy, "", "", withNoopV4L2(), withNoopParsePTZ(), withConfig(stateDir),
 	)
-	daemon.deps.ueventListener = noopUeventListener{}
 	daemon.deps.probeDevices = func([]pixy.USBProductID) probeResult { return probeResult{} }
 
 	webAddr := os.Getenv(lifecycleDaemonWebEnv)

@@ -863,7 +863,6 @@ func withPixySimulator(opts ...simulatorOption) (*pixySimulator, testDaemonOptio
 
 	return sim, func(d *Daemon) {
 		d.hidDev = sim
-		d.deps.ueventListener = noopUeventListener{}
 		d.deps.isCameraInUse = func(string) bool { return false }
 		d.deps.commander = noopCommandRunner{}
 		d.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {

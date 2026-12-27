@@ -270,14 +270,11 @@ func TestPresetPush_SlotOverflowRejected(t *testing.T) {
 	_, opt := withPixySimulator()
 	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, opt)
 
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{}
-
+	presets := pixy.PresetMap{}
 	for i := range maxHardwarePresetSlots + 1 {
-		d.state.Presets[fmt.Sprintf("p%02d", i)] = pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}
+		presets[fmt.Sprintf("p%02d", i)] = pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}
 	}
-
-	d.mu.Unlock()
+	setPresets(d, presets)
 
 	result := d.handleCommand(t.Context(), "preset push p08")
 	if !result.IsError() || !strings.Contains(result.String(), "no hardware slot") {

@@ -4,7 +4,9 @@ package main
 
 import (
 	"context"
+	"os"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -323,12 +325,13 @@ func newTestDaemon(
 		streamSema:    make(chan struct{}, 1),
 		broadcaster:   NewBroadcaster(),
 		deps: Dependencies{
-			commander:     realCommandRunner{},
-			probeDevices:  probeDevices,
-			isCameraInUse: func(string) bool { return false },
-			findSource:    noopFindSourceFn,
-			setSource:     noopSetSourceFn,
-			notify:        noopNotifyFn,
+			commander:      realCommandRunner{},
+			ueventListener: noopUeventListener{},
+			probeDevices:   probeDevices,
+			isCameraInUse:  func(string) bool { return false },
+			findSource:     noopFindSourceFn,
+			setSource:      noopSetSourceFn,
+			notify:         noopNotifyFn,
 		},
 	}
 	d.deps.setTracking = d.setTracking
@@ -356,6 +359,38 @@ func newTestDaemon(
 	tb.Cleanup(func() { waitForTrapReasserts(tb, d) })
 
 	return d
+}
+
+// TestNewTestDaemonDefaultUeventListener pins the builder's uevent-listener
+// default: eventLoop starts `go d.deps.ueventListener.Listen(...)`, so a nil
+// interface there panics in that goroutine and kills the whole test binary.
+// The default keeps a builder-only daemon safe without each spec remembering
+// the injection.
+func TestNewTestDaemonDefaultUeventListener(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
+	if d.deps.ueventListener == nil {
+		t.Fatal("newTestDaemon left deps.ueventListener nil; eventLoop's goroutine would panic")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	d.config.PollInterval = time.Hour
+	sigs := make(chan os.Signal, 1)
+	sigs <- syscall.SIGINT
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		d.eventLoop(ctx, cancel, sigs, nil)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("eventLoop did not return after SIGINT")
+	}
 }
 
 func testDaemonNoDevice(tb testing.TB) *Daemon {

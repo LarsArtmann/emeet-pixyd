@@ -112,10 +112,8 @@ func TestPresetLoad_ReassertsConfiguredSpeeds(t *testing.T) {
 
 	d, sim, calls := newSpeedCaptureDaemon(t)
 
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}}
-	d.state.Speeds = pixy.SpeedValues{}.Set(pixy.AxisPan, 40).Set(pixy.AxisTilt, 60)
-	d.mu.Unlock()
+	setPresets(d, pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}})
+	setSpeeds(d, pixy.SpeedValues{}.Set(pixy.AxisPan, 40).Set(pixy.AxisTilt, 60))
 
 	if result := d.handleCommand(t.Context(), "preset load home"); result.IsError() {
 		t.Fatalf("preset load home failed: %s", result.String())
@@ -148,9 +146,7 @@ func TestCenter_ReassertsConfiguredSpeeds(t *testing.T) {
 		withCaptureCenter(&centerCalls),
 	)
 
-	d.mu.Lock()
-	d.state.Speeds = pixy.SpeedValues{}.Set(pixy.AxisZoom, 25)
-	d.mu.Unlock()
+	setSpeeds(d, pixy.SpeedValues{}.Set(pixy.AxisZoom, 25))
 
 	if result := d.handleCommand(t.Context(), "center"); result.IsError() {
 		t.Fatalf("center failed: %s", result.String())
@@ -171,10 +167,8 @@ func TestPresetPush_ReassertsConfiguredSpeedsBeforeMoves(t *testing.T) {
 
 	d, sim := newSimulatorDaemon(t, pixy.DesiredTracking)
 
-	d.mu.Lock()
-	d.state.Presets = pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}}
-	d.state.Speeds = pixy.SpeedValues{}.Set(pixy.AxisPan, 15).Set(pixy.AxisTilt, 25).Set(pixy.AxisZoom, 35)
-	d.mu.Unlock()
+	setPresets(d, pixy.PresetMap{"home": {Pan: 30, Tilt: -10, Zoom: 120}})
+	setSpeeds(d, pixy.SpeedValues{}.Set(pixy.AxisPan, 15).Set(pixy.AxisTilt, 25).Set(pixy.AxisZoom, 35))
 
 	if result := d.handleCommand(t.Context(), "preset push home"); result.IsError() {
 		t.Fatalf("preset push home failed: %s", result.String())
@@ -202,9 +196,7 @@ func TestReconcile_ReassertsPersistedSpeeds(t *testing.T) {
 	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
 	d.persistedIntent.Store(true)
 
-	d.mu.Lock()
-	d.state.Speeds = pixy.SpeedValues{}.Set(pixy.AxisPan, 55)
-	d.mu.Unlock()
+	setSpeeds(d, pixy.SpeedValues{}.Set(pixy.AxisPan, 55))
 
 	d.reconcileOnDeviceAppear(t.Context())
 

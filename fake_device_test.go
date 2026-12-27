@@ -80,7 +80,6 @@ func withFakeDevices() testDaemonOption {
 		fakeUsage := newFakeCameraInUse()
 
 		d.hidDev = fakeHID
-		d.deps.ueventListener = noopUeventListener{}
 		d.deps.isCameraInUse = fakeUsage.IsCameraInUse
 		d.deps.commander = noopCommandRunner{}
 		d.deps.parsePTZ = func(context.Context, string) (pixy.PTZValues, error) {
