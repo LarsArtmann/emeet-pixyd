@@ -200,6 +200,7 @@ The body of `GET /api/status` and the `status` member of every action.
 | `reasons` | array of string | optional | Why the daemon is degraded, one entry per unavailable capability; absent while everything is available. |
 | `unsupportedHint` | string | optional | Why a recognized EMEET device is not controllable (fixed-lens webcam or unknown product ID) and how to opt in; absent while nothing is recognized. |
 | `update` | object `UpdateInfo` | optional | Newer release found by the daily update check; absent while this is the newest release or before the first check. |
+| `firmware` | object `FirmwareInfo` | optional | Camera-firmware verdict from the daily vendor manifest check; absent while the check is off or no verdict exists. The daemon never flashes; updates are applied with the EMEET STUDIO app. |
 | `trackMode` | string: `none`, `face`, `halfbody`, `fullbody` | always | Tracking target in effect: which subject the camera follows while tracking (face until it was set once). |
 | `speeds` | object `MotorSpeeds` | optional | Configured motor speeds; absent while no speed was ever set. |
 | `presets` | array of string | optional | Names of the saved presets, sorted; absent when none are saved. |

@@ -2554,6 +2554,34 @@
         },
         "type": "object"
       },
+      "FirmwareInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "description": "Firmware version the camera reports (for example 2.0.4).",
+            "type": "string"
+          },
+          "latest": {
+            "description": "Newest camera firmware version the vendor manifest publishes (for example 2.0.5).",
+            "type": "string"
+          },
+          "updateAvailable": {
+            "description": "True while the vendor manifest publishes a newer camera firmware than the camera runs.",
+            "type": "boolean"
+          },
+          "updateUrl": {
+            "description": "Firmware download URL from the vendor manifest; the update is applied with the EMEET STUDIO app, never by this daemon.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current",
+          "latest",
+          "updateAvailable",
+          "updateUrl"
+        ],
+        "type": "object"
+      },
       "Health": {
         "additionalProperties": false,
         "properties": {
@@ -2897,6 +2925,10 @@
           "device": {
             "description": "Video device path of the camera (for example /dev/video0); empty while offline.",
             "type": "string"
+          },
+          "firmware": {
+            "$ref": "#/components/schemas/FirmwareInfo",
+            "description": "Camera-firmware verdict from the daily vendor manifest check; absent while the check is off or no verdict exists. The daemon never flashes; updates are applied with the EMEET STUDIO app."
           },
           "gesture": {
             "description": "True while hand-gesture control is enabled.",
