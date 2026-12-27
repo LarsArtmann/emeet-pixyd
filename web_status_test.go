@@ -106,3 +106,102 @@ func TestWeb_StatusEndpointJSONShape(t *testing.T) {
 
 	assertNotContains(t, body, `"battery"`, "battery omitted when unavailable")
 }
+
+func TestWeb_WebStatusOfflineNoDevice(t *testing.T) {
+	t.Parallel()
+	daemon := newIntegrationDaemon(t)
+	webSrv := &webServer{daemon: daemon}
+	status := webSrv.getWebStatus(t.Context())
+	assertWebStatus(t, status)
+}
+
+func TestWeb_WebStatusOnlineWithDevice(t *testing.T) {
+	t.Parallel()
+	daemon := newDaemonWithDevice(t)
+	daemon.state.Camera = pixy.DesiredTracking
+	daemon.state.Audio = pixy.AudioLive
+	daemon.state.Gesture = true
+	daemon.state.InCall = true
+	webSrv := &webServer{daemon: daemon}
+	status := webSrv.getWebStatus(t.Context())
+
+	assertWebStatusField(t, status, webStatusCheck{
+		Camera: ptr(pixy.StateTracking),
+
+		Audio: ptr(pixy.AudioLive),
+
+		Gesture: new(true),
+
+		Auto: ptr(pixy.AutoFull),
+
+		InCall: new(true),
+
+		Online: new(true),
+
+		Device: new(testVideoDev),
+
+		Zoom: new(100),
+	})
+}
+
+func TestWeb_WebStatusAllCameraStates(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		camera pixy.DesiredCameraMode
+	}{
+		{pixy.DesiredTracking},
+
+		{pixy.DesiredPrivacy},
+
+		{pixy.DesiredIdle},
+	}
+	for _, tc := range tests {
+		t.Run(string(tc.camera), func(t *testing.T) {
+			t.Parallel()
+			daemon := newIntegrationDaemon(t)
+
+			daemon.videoDev = testVideoDev
+
+			daemon.state.Camera = tc.camera
+
+			webSrv := &webServer{daemon: daemon}
+
+			status := webSrv.getWebStatus(t.Context())
+
+			if status.Camera != tc.camera.CameraState() {
+				t.Errorf("expected camera=%s, got %s", tc.camera, status.Camera)
+			}
+		})
+	}
+}
+
+func TestWeb_WebStatusAllAudioModes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		audio pixy.AudioMode
+	}{
+		{pixy.AudioNC},
+
+		{pixy.AudioLive},
+
+		{pixy.AudioOriginal},
+	}
+	for _, tc := range tests {
+		t.Run(string(tc.audio), func(t *testing.T) {
+			t.Parallel()
+			daemon := newIntegrationDaemon(t)
+
+			daemon.state.Audio = tc.audio
+
+			webSrv := &webServer{daemon: daemon}
+
+			status := webSrv.getWebStatus(t.Context())
+
+			if status.Audio != tc.audio {
+				t.Errorf("expected audio=%s, got %s", tc.audio, status.Audio)
+			}
+		})
+	}
+}

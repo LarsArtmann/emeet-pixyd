@@ -325,3 +325,62 @@ func TestWeb_PresetSaveLoadDelete(t *testing.T) {
 		t.Error("preset should be deleted from daemon state after POST /ui/preset/delete")
 	}
 }
+
+func TestWeb_PTZEndpoint(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		path   string
+		body   string
+		status int
+	}{
+		{"/ui/ptz/", "", http.StatusBadRequest},
+		{"/ui/ptz/pan", "", http.StatusBadRequest},
+		{"/ui/ptz/pan", `{"pan":10}`, http.StatusOK},
+	}
+	for _, tc := range tests {
+		t.Run(tc.path, func(t *testing.T) {
+			t.Parallel()
+			testPTZEndpoint(t, tc.path, tc.body, tc.status)
+		})
+	}
+}
+
+func TestWeb_StreamNoDevice(t *testing.T) {
+	t.Parallel()
+	testGETEndpoint503(t, "/api/stream")
+}
+
+func TestWeb_POSTEndpointsRejectGET(t *testing.T) {
+	t.Parallel()
+	_, server := newOfflineWebServer(t)
+	endpoints := []string{
+		"/ui/track",
+
+		"/ui/idle",
+
+		"/ui/privacy",
+
+		"/ui/toggle-privacy",
+
+		"/ui/audio/nc",
+
+		"/ui/gesture",
+
+		"/ui/auto",
+
+		"/ui/center",
+
+		"/ui/sync",
+
+		"/ui/probe",
+	}
+	assertEndpointsReturnNonOK(t, server.URL, "GET", endpoints)
+}
+
+func TestWeb_GETEndpointsRejectPOST(t *testing.T) {
+	t.Parallel()
+	_, server := newOfflineWebServer(t)
+	endpoints := []string{"/", "/panel", "/api/snapshot", "/api/stream", "/api/status"}
+	assertEndpointsReturnNonOK(t, server.URL, "POST", endpoints)
+}
