@@ -37,7 +37,12 @@ jobs:
       run:
         working-directory: website
     steps:
+      # fetch-depth 0: a shallow checkout makes every file's git date the
+      # HEAD commit's, which Starlight's git-based lastUpdated would then
+      # show on every docs page.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm (version pinned via packageManager in package.json)
         run: corepack enable
@@ -152,7 +157,11 @@ jobs:
       run:
         working-directory: website
     steps:
+      # fetch-depth 0: this job builds its own checkout, and a shallow one
+      # would give every docs page the HEAD commit's lastUpdated date.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Check for deploy secret
         id: secret
