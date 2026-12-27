@@ -311,6 +311,7 @@ func TestCLIVersion_PrintsFirmwareHint(t *testing.T) {
 	giveFirmwareVerdict(t, with)
 
 	result = with.handleQueryCommand(t.Context(), []string{cmdVersion})
+
 	if result.Err != nil {
 		t.Fatalf("version command error: %v", result.Err)
 	}
