@@ -62,10 +62,10 @@ const trapReassertDrainMargin = 2 * time.Second
 
 // waitForTrapReasserts blocks until every scheduled privacy-trap re-assert
 // goroutine for this daemon has finished, so tests never race their daemon's
-// in-flight HID writes. A goroutine pending past delay+margin would read the
-// package-level hidrawOpen seam after the next test swapped it; the
-// order-dependent data race of TODO #387 — so the timeout fails the test by
-// name instead of leaving that cross-test interference silent.
+// in-flight HID writes. A goroutine pending past the test's end would read
+// the package-level hidrawOpen seam right when the next test swaps it (the
+// order-dependent seam race), so the timeout fails the test by name instead
+// of leaving that cross-test interference silent.
 func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 	tb.Helper()
 
