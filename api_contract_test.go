@@ -392,9 +392,7 @@ func TestOpenAPI_OfflineExamplesAreRealAnswers(t *testing.T) {
 
 		// Every operation starts from the same state, so the one that deletes
 		// the preset cannot change what a later one answers.
-		d.mu.Lock()
-		d.state.Presets = pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}}
-		d.mu.Unlock()
+		setPresets(d, pixy.PresetMap{"desk": {Pan: 10, Tilt: -20, Zoom: pixy.ZoomDefault}})
 
 		actual := callAPI(t, server, entry.method, samplePath(entry.path), body, "")
 

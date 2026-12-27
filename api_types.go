@@ -108,7 +108,10 @@ type PresetList struct {
 
 // MovePan, MoveTilt and MoveZoom are the request bodies of the per-axis
 // absolute moves. The property is named after the axis (the shape the web
-// panel always posted), and the ranges are the hardware limits.
+// panel always posted) and is required, as every plain field is in Huma; the
+// ranges are the hardware limits. Its name must match exactly, the way the
+// codec binds it: a case variant such as Pan is refused instead of counting
+// as the property and decoding to the zero value, which moved the axis to 0.
 type MovePan struct {
 	Pan int `json:"pan" doc:"Target pan position in degrees; 0 is centered." maximum:"150" minimum:"-150"`
 }
@@ -123,7 +126,9 @@ type MoveZoom struct {
 
 // MotorSpeedPan, MotorSpeedTilt and MotorSpeedZoom are the request bodies of
 // the per-axis motor-speed writes. The property is named after the slider
-// signal the web panel posts (speedPan, speedTilt, speedZoom).
+// signal the web panel posts (speedPan, speedTilt, speedZoom) and follows the
+// same exact-name rule as the moves above: a case variant is refused instead
+// of writing the zero value.
 type MotorSpeedPan struct {
 	SpeedPan float64 `json:"speedPan" doc:"Motor speed for the pan axis. The unit is not hardware-verified; 0 clears the preference." maximum:"10000" minimum:"0"`
 }

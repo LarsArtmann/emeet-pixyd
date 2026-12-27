@@ -98,6 +98,7 @@ func (r *webRoutes) handle(pattern string, handler http.Handler) {
 // fallback that answers an unknown API path with the same Problem body.
 func registerAPI(routes *webRoutes, server *webServer) {
 	installProblemModel()
+	requireExactPropertyNames()
 
 	api := humago.New(routes.mux, apiConfig())
 	routes.api = api

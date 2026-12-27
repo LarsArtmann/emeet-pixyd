@@ -96,6 +96,23 @@ func installProblemModel() {
 	})
 }
 
+// exactNamesOnce switches Huma's validation to exact property names once per
+// process: ValidateStrictCasing is a package-level switch every Huma API
+// shares.
+//
+//nolint:gochecknoglobals // guards the one-time assignment of a package-level switch
+var exactNamesOnce sync.Once
+
+// requireExactPropertyNames makes Huma's validation match the codec:
+// encoding/json/v2 binds a body property by its exact name, so a case variant
+// must fail validation instead of counting as the property and decoding to
+// the zero value (a move body such as {"Pan": 5} moved the axis to 0).
+func requireExactPropertyNames() {
+	exactNamesOnce.Do(func() {
+		huma.ValidateStrictCasing = true
+	})
+}
+
 // humaProblem is Huma's error constructor: every error Huma raises itself,
 // from an unreadable body to a schema violation, is answered as a Problem.
 func humaProblem(status int, msg string, errs ...error) huma.StatusError { //nolint:ireturn // the hook's type
