@@ -313,7 +313,6 @@ linters:
     paths:
       - \./
       - \.gen\.go$
-      - _templ\.go$
       - fake_.*\.go$
       - vendor/
 formatters:
@@ -329,7 +328,6 @@ formatters:
     generated: lax
     paths:
       - \./
-      - _templ\.go$
       - fake_.*\.go$
 issues:
   max-issues-per-linter: 0
