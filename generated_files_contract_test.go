@@ -1,5 +1,6 @@
-// Package main pins the generated-file contract between flake.nix's treefmt
+// This file pins the generated-file contract between flake.nix's treefmt
 // config, .golangci.yml and the templ generator.
+
 package main
 
 import (
@@ -46,25 +47,22 @@ func gofumptTemplExcludes(t *testing.T, flake string) []string {
 
 	const marker = "settings.formatter.gofumpt.excludes"
 
-	start := strings.Index(flake, marker)
-	if start < 0 {
+	_, excludesBlock, found := strings.Cut(flake, marker)
+	if !found {
 		t.Fatalf("flake.nix: %s not found; fix: restore the gofumpt excludes block in flake.nix", marker)
 	}
 
-	rest := flake[start:]
-
-	listStart := strings.Index(rest, "[")
-	listEnd := strings.Index(rest, "]")
-	if listStart < 0 || listEnd < 0 || listEnd < listStart {
+	list, _, found := strings.Cut(excludesBlock, "]")
+	_, list, _ = strings.Cut(list, "[")
+	if !found {
 		t.Fatalf("flake.nix: could not find the gofumpt excludes list brackets; fix: keep %s as a [ ... ] list", marker)
 	}
 
-	block := rest[listStart:listEnd]
-
 	var globs []string
 
-	for field := range strings.FieldsSeq(block) {
+	for field := range strings.FieldsSeq(list) {
 		glob := strings.Trim(field, `"`)
+
 		if strings.Contains(glob, "templ") {
 			globs = append(globs, glob)
 		}
@@ -144,8 +142,10 @@ func TestGeneratedTemplGofumptExcludes(t *testing.T) {
 // walkGeneratedTemplates collects every .templ source and every generated
 // _templ.go under the module, skipping vendored, build-output and VCS
 // directories.
-func walkGeneratedTemplates(t *testing.T) (sources, generated []string) {
+func walkGeneratedTemplates(t *testing.T) ([]string, []string) {
 	t.Helper()
+
+	var sources, generated []string
 
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -251,7 +251,7 @@ func TestGeneratedGolangciYMLHasNoTemplPathExclusions(t *testing.T) {
 	sc := bufio.NewScanner(strings.NewReader(config))
 	lineNo := 0
 
-	for sc.Scan() {
+	for scannerLine := 0; sc.Scan(); scannerLine++ {
 		lineNo++
 		line := sc.Text()
 
