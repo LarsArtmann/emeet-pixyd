@@ -581,7 +581,11 @@ func TestFirmwareCheckState_RoundTrip(t *testing.T) {
 	reader := newFirmwareCheckFixture(t)
 	reader.config.StateDir = writer.config.StateDir
 
-	delay := reader.adoptPersistedFirmwareCheck(context.Background(), base.Add(2*time.Hour), productionFirmwareCadence())
+	delay := reader.adoptPersistedFirmwareCheck(
+		context.Background(),
+		base.Add(2*time.Hour),
+		productionFirmwareCadence(),
+	)
 	if want := firmwareCheckInterval - 2*time.Hour; delay != want {
 		t.Errorf("first-fetch delay = %v, want %v", delay, want)
 	}
@@ -635,7 +639,11 @@ func TestAdoptPersistedFirmwareCheck_UnusableFileIgnored(t *testing.T) {
 
 			fixture := newFirmwareCheckFixture(t)
 
-			if err := os.WriteFile(fixture.firmwareCheckStatePath(), []byte(tc.content), pixy.PermissionStateFile); err != nil {
+			if err := os.WriteFile(
+				fixture.firmwareCheckStatePath(),
+				[]byte(tc.content),
+				pixy.PermissionStateFile,
+			); err != nil {
 				t.Fatalf("write firmware-check state: unexpected error: %v", err)
 			}
 
