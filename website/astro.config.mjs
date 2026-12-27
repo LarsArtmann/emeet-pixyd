@@ -59,8 +59,6 @@ const accessibleCodeBlocks = {
   name: "accessible-code-blocks",
   hooks: {
     postprocessRenderedBlock: ({ codeBlock, renderData }) => {
-      renderData.blockAst.properties ??= {};
-      renderData.blockAst.properties.dataDebugHook = "ran";
       const findPre = (node) => {
         if (!node || typeof node !== "object") return undefined;
         if (node.type === "element" && node.tagName === "pre") return node;
