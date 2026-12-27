@@ -133,13 +133,13 @@ func TestGeneratedTemplGofumptExcludes(t *testing.T) {
 
 	const marker = "settings.formatter.gofumpt.excludes"
 
-	start := strings.Index(flake, marker)
-	if start < 0 {
+	head, _, found := strings.Cut(flake, marker)
+	if !found {
 		t.Fatalf("flake.nix: %s not found; fix: restore the gofumpt excludes block in flake.nix", marker)
 	}
 
 	if !slices.Equal(sortedGlobs(got), sortedGlobs(wantedTemplGlobs)) {
-		line := strings.Count(flake[:start], "\n") + 1
+		line := strings.Count(head, "\n") + 1
 
 		t.Errorf(
 			"flake.nix:%d: gofumpt templ excludes are %v, want exactly %v; fix: set the templ globs in settings.formatter.gofumpt.excludes to *_templ.go and **_templ.go (**/*_templ.go does NOT match root-level files)",

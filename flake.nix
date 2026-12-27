@@ -432,6 +432,14 @@
               # goreleaser/snapshot gates SKIPped under `nix develop`
               # (tool not found).
               pkgs.goreleaser
+              # Lychee for BuildFlow's link-check step: it reports lychee
+              # "unavailable" when the tool is missing from PATH, so the
+              # check silently never ran for this repo.
+              pkgs.lychee
+              # Vulnix for BuildFlow's nix vulnerability-scan step (same
+              # unavailable-never-ran failure). Usage note: a stray
+              # `result` symlink in the tree poisons its scan.
+              pkgs.vulnix
               pkgs.dprint
               pkgs.git
               pkgs.v4l-utils
