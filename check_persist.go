@@ -28,7 +28,7 @@ func dailyCheckStartupDelay(lastCheck, now time.Time, firstFetchDelay, checkInte
 // writeDailyCheckState persists a daily checker's state file atomically
 // (tmp+rename, like state.json). label and codeArea reproduce the per-checker
 // error strings and errorfamily codes exactly as the split helpers wrote them.
-func (d *Daemon) writeDailyCheckState(path, label, codeArea string, record any) error { //nolint:erraudit // Classify-wrapped
+func (d *Daemon) writeDailyCheckState(path, label, codeArea string, record any) error { //nolint:erraudit
 	data, err := json.Marshal(record)
 	if err != nil {
 		return errorfamily.Wrap(err, errorfamily.Classify(err), codeArea+".persist_marshal", "marshal "+label+" state")

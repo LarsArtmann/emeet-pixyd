@@ -55,6 +55,7 @@ func FuzzParsePTZOutput(f *testing.F) {
 			value, ok := ptz.Get(axis)
 			if !ok {
 				t.Errorf("nil error but axis %s is unset (%+v)", axis, ptz)
+
 				continue
 			}
 
