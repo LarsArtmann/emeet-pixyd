@@ -393,7 +393,7 @@
                 with subtest("the unit the user session runs carries the configured environment"):
                     status, unit = machine.systemctl("cat emeet-pixyd.service", "pixy")
                     assert status == 0, "systemctl --user cat emeet-pixyd.service failed"
-                    assert "EMEET_PIXYD_WEB_ADDR=127.0.0.1:8091" in unit, \\
+                    assert "EMEET_PIXYD_WEB_ADDR=127.0.0.1:8091" in unit, \
                         "the configured port option must flow into the user unit as a loopback WEB_ADDR"
                     assert "EMEET_PIXYD_AUTO=off" in unit
                     assert "EMEET_PIXYD_STATE_DIR=%t/emeet-pixyd" in unit
