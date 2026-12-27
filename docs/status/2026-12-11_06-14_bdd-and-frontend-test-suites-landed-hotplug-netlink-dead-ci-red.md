@@ -190,7 +190,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | 16 | Decide and act on the netlink listener (g3) | High | S | Design |
 | 17 | Fix `SectionHeader.astro`: render `eyebrow` or drop the prop, then assert it in `components.test.ts` | Medium | S | Bug |
 | 18 | Fix `FeatureGrid.astro`: render the feature icons or remove `Feature.icon` | Medium | S | Bug |
-| 19 | Give `Newsletter.astro` a visible label | Medium | S | Bug |
+~~| 19 | Give `Newsletter.astro` a visible label | Medium | S | Bug |~~ done at `afde3c9`
 | 20 | Fix the `Icon.astro` `github` glyph (fill) and the duplicated `stream`/`video` markup | Medium | S | Bug |
 | 21 | Make `PresetMap.Set` trim names (latent bug pinned by a spec today) | Medium | S | Bug |
 | 22 | Show the degraded state on the CLI (`status`, `waybar`, `version` carry nothing today) | Medium | M | Feature |
@@ -199,7 +199,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | 25 | Spec for the uevent re-probe branch of `eventLoop` (50%) through the new `run(sigs)` seam | Medium | S | Quality |
 | 26 | Cut the annotated `v0.7.0` tag (g2) | High | S | Release |
 | 27 | Correct `CHANGELOG.md`: the `0.2.0` date or order, and the missing `v0.2.0` tag note | Medium | S | Documentation |
-| 28 | Sort the release feed by date and derive `lastBuildDate` from the newest date | Low | S | Bug |
+~~| 28 | Sort the release feed by date and derive `lastBuildDate` from the newest date | Low | S | Bug |~~ done at `46476d5`
 | 29 | Add `declare module "*.astro"` to `website/src/env.d.ts` and replace the `import.meta.glob` workaround in `components.test.ts` | Low | S | Quality |
 | 30 | `internal/pixy/errors_spec_test.go` for `Wrap`/`Wrapf` | Low | S | Quality |
 | 31 | Add `e2e` to `.golangci.yml` build tags, or lint the browser runner in `webui.yml` | Medium | S | CI |
@@ -218,7 +218,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | 44 | Check `journalctl -u projects-management-automation` for the push gap (23 commits ahead after six hours) | Medium | S | Process |
 | 45 | Move `erraudit` into CI or into a weekly gate so `AGENTS.md` cannot drift again | Medium | S | Process |
 | 46 | Re-run the full gate set on the final tree: whole-module lint with a fresh cache, `go vet ./...`, `nix build .#emeet-pixyd --no-link`, the format check, `dprint check`, `html-validate`, `check:drift` | High | M | Quality |
-| 47 | Trash the throwaway probes and scratch copies under `/tmp` (`ueventprobe`, `uevent-scratch-repo`, `pixyd-lifecycle`, `emeet-website-ci-sim`) | Low | S | Cleanup |
+~~| 47 | Trash the throwaway probes and scratch copies under `/tmp` (`ueventprobe`, `uevent-scratch-repo`, `pixyd-lifecycle`, `emeet-website-ci-sim`) | Low | S | Cleanup |~~ done: none of the four named probes exists under /tmp (checked 2026-12-27); TODO row #276's landed half records "the /tmp probes are gone" (2026-12-24)
 | 48 | Record the two manager lessons (verify a wire format live before briefing; check CI every hour) in the crush-config `lessons.md` | Medium | S | Process |
 | 49 | Add the captured kernel frame as a fixture file next to the fuzz seeds so the format is pinned as data | Medium | S | Quality |
 | 50 | Review `uevent_spec_test.go` line by line: it was written by the concurrent session, reviewed but not authored by the seam worker | Medium | S | Quality |

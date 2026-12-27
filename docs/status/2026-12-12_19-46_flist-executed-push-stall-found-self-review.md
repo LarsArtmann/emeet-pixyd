@@ -108,7 +108,7 @@
 | 17 | #257 site-contract browser spec (links, h1, lang, canonical, llms.txt, sitemap, OG, console errors) | Medium | M |
 | 18 | #258 stream source seam (no test spawns ffmpeg / touches `/dev/video0`; online-stream browser path) | Medium | M |
 | 19 | #266 Ginkgo `-count=3` in CI (order dependence, the buildflow `-shuffle` class) | Medium | S |
-| 20 | #259 hermetic hidraw FIFO spec (`SendRecv` 19.4%) | Medium | M |
+~~| 20 | #259 hermetic hidraw FIFO spec (`SendRecv` 19.4%) | Medium | M |~~ done at `993a27e`
 | 21 | #260 `parsePTZValues`/`centerCamera` specs (30%/33%) | Medium | S |
 | 22 | #261 eventLoop uevent re-probe spec via `run(sigs)` + `noopUeventListener` default | Medium | S |
 | 23 | #262 second panel browser spec (shortcuts, offline/reconnect) | Medium | M |

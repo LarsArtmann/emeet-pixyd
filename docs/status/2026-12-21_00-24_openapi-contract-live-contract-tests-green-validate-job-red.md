@@ -162,7 +162,7 @@ Nothing was lost, nothing unrecoverable happened, and no test touched the hardwa
 | 27 | Keep the status report cadence: 8 live reports in `docs/status/` now, the archive threshold is 15 | Low | S | Documentation | none due |
 | 28 | A first-party Go client package for the API (generated or hand-written) so NixOS users and scripts share one client | Low | L | Feature | roadmap fuel |
 | 29 | Re-run `nix flake check` after the other session's `flake.lock` bump | Low | S | Quality | CI's Nix workflow was green on `bacc7d5` |
-| 30 | Investigate the failed `pull_request` runs on `307c7da` | Low | S | Bug | not mine, unknown cause |
+~~| 30 | Investigate the failed `pull_request` runs on `307c7da` | Low | S | Bug | not mine, unknown cause |~~ done at `2fb39e8`, `aa25fdb`, `307c7da`
 
 ## g) Questions I cannot answer myself
 
