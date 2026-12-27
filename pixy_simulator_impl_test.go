@@ -744,19 +744,90 @@ func TestSimulator_CircuitBreaker_ResetOnSuccess(t *testing.T) {
 // stays intact across failures. Config Send failures trigger a re-probe that
 // either resets the counter (device found) or nils hidDev (device not found),
 // so that case pre-loads threshold-1 failures to reach the trip deterministically.
+// injectedFailureCase is one table row of
+// TestSimulator_CircuitBreaker_InjectedFailures.
+type injectedFailureCase struct {
+	name               string
+	preloadFailures    int
+	sendErr            error
+	commitErr          error
+	failingCalls       int
+	wantCircuitOpen    bool
+	wantReports        int
+	wantStateUnchanged bool
+}
+
+// preloadFailures primes d.hidFailCount so the next failure can reach the
+// circuit-breaker threshold without a real sysfs re-probe.
+func (tc injectedFailureCase) preloadFailuresInto(t *testing.T, d *Daemon) {
+	t.Helper()
+
+	if tc.preloadFailures <= 0 {
+		return
+	}
+
+	d.mu.Lock()
+	d.hidFailCount = tc.preloadFailures
+	d.mu.Unlock()
+}
+
+// driveFailingCalls runs tc.failingCalls setTracking calls against the injected
+// failure and asserts each call fails (wrapping commitErr when injected) and
+// accounts exactly one breaker strike.
+func (tc injectedFailureCase) driveFailingCalls(t *testing.T, d *Daemon) {
+	t.Helper()
+
+	for call := 1; call <= tc.failingCalls; call++ {
+		err := d.deps.setTracking(context.Background(), pixy.StateTracking)
+		if err == nil {
+			t.Fatalf("%s: call %d: expected error, got nil", tc.name, call)
+		}
+
+		if tc.commitErr != nil && !errors.Is(err, tc.commitErr) {
+			t.Fatalf("%s: call %d: error %v, want wrapping %v", tc.name, call, err, tc.commitErr)
+		}
+
+		d.mu.RLock()
+		count := d.hidFailCount
+		d.mu.RUnlock()
+
+		if want := tc.preloadFailures + call; count != want {
+			t.Fatalf("%s: call %d: hidFailCount = %d, want %d", tc.name, call, count, want)
+		}
+	}
+}
+
+// assertCircuitOpen checks the next setTracking call is blocked by the open
+// circuit with ErrPIXYNotConnected before any Send.
+func (tc injectedFailureCase) assertCircuitOpen(t *testing.T, d *Daemon) {
+	t.Helper()
+
+	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
+	if !errors.Is(err, pixy.ErrPIXYNotConnected) {
+		t.Errorf("%s: circuit-open call: got %v, want ErrPIXYNotConnected", tc.name, err)
+	}
+}
+
+// assertReportsAndState checks the recorded report count and that the daemon
+// camera state stayed untouched when the row requires it.
+func (tc injectedFailureCase) assertReportsAndState(t *testing.T, d *Daemon, sim *pixySimulator) {
+	t.Helper()
+
+	reports := sim.SentReports()
+
+	if len(reports) != tc.wantReports {
+		t.Errorf("%s: reports: got %d, want %d", tc.name, len(reports), tc.wantReports)
+	}
+
+	if tc.wantStateUnchanged && d.state.Camera != pixy.DesiredIdle {
+		t.Errorf("%s: daemon state changed after commit failure: %s", tc.name, d.state.Camera)
+	}
+}
+
 func TestSimulator_CircuitBreaker_InjectedFailures(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name               string
-		preloadFailures    int
-		sendErr            error
-		commitErr          error
-		failingCalls       int
-		wantCircuitOpen    bool
-		wantReports        int
-		wantStateUnchanged bool
-	}{
+	tests := []injectedFailureCase{
 		{
 			name:            "send failure opens the circuit at the threshold",
 			preloadFailures: hidCircuitBreakerThreshold - 1,
@@ -791,51 +862,17 @@ func TestSimulator_CircuitBreaker_InjectedFailures(t *testing.T) {
 
 			d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
-			if tc.preloadFailures > 0 {
-				d.mu.Lock()
-				d.hidFailCount = tc.preloadFailures
-				d.mu.Unlock()
-			}
-
+			tc.preloadFailuresInto(t, d)
 			sim.sendErr = tc.sendErr
 			sim.commitErr = tc.commitErr
 
-			for call := 1; call <= tc.failingCalls; call++ {
-				err := d.deps.setTracking(context.Background(), pixy.StateTracking)
-				if err == nil {
-					t.Fatalf("%s: call %d: expected error, got nil", tc.name, call)
-				}
-
-				if tc.commitErr != nil && !errors.Is(err, tc.commitErr) {
-					t.Fatalf("%s: call %d: error %v, want wrapping %v", tc.name, call, err, tc.commitErr)
-				}
-
-				d.mu.RLock()
-				count := d.hidFailCount
-				d.mu.RUnlock()
-
-				if want := tc.preloadFailures + call; count != want {
-					t.Fatalf("%s: call %d: hidFailCount = %d, want %d", tc.name, call, count, want)
-				}
-			}
+			tc.driveFailingCalls(t, d)
 
 			if tc.wantCircuitOpen {
-				// The circuit is open: the next call is blocked before any Send.
-				err := d.deps.setTracking(context.Background(), pixy.StateTracking)
-				if !errors.Is(err, pixy.ErrPIXYNotConnected) {
-					t.Errorf("%s: circuit-open call: got %v, want ErrPIXYNotConnected", tc.name, err)
-				}
+				tc.assertCircuitOpen(t, d)
 			}
 
-			reports := sim.SentReports()
-
-			if len(reports) != tc.wantReports {
-				t.Errorf("%s: reports: got %d, want %d", tc.name, len(reports), tc.wantReports)
-			}
-
-			if tc.wantStateUnchanged && d.state.Camera != pixy.DesiredIdle {
-				t.Errorf("%s: daemon state changed after commit failure: %s", tc.name, d.state.Camera)
-			}
+			tc.assertReportsAndState(t, d, sim)
 		})
 	}
 }

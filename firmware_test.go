@@ -479,7 +479,12 @@ func TestApplyProbeResultLocked_CarriesFirmwareWord(t *testing.T) {
 	d := newTestDaemon(t, "privacy", testVideoDev, testHIDDev)
 
 	d.mu.Lock()
-	d.applyProbeResultLocked(probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev, Model: pixy.Model2K, FirmwareWord: 0x2004})
+	d.applyProbeResultLocked(probeResult{
+		VideoDev:     testVideoDev,
+		HidrawDev:    testHIDDev,
+		Model:        pixy.Model2K,
+		FirmwareWord: 0x2004,
+	})
 	d.mu.Unlock()
 
 	d.mu.RLock()

@@ -63,6 +63,7 @@ func TestNixDaemonVendorHash_IsShared(t *testing.T) {
 			t.Fatalf("%s does not read the single source %s", path, vendorHashSourcePath)
 		}
 	}
+
 	assertFlakeHasOnlyTemplHashLiterals(t)
 	assertSourceFileIsListedInSourceFiles(t)
 }
@@ -78,11 +79,13 @@ func readVendorHashSource(t *testing.T) string {
 	}
 
 	content := strings.TrimSuffix(string(raw), "\n")
+
 	lines := strings.Split(content, "\n")
 	if len(lines) != 1 || lines[0] == "" {
 		t.Fatalf("%s must hold exactly one non-empty line, got %d lines: %q",
 			vendorHashSourcePath, len(lines), content)
 	}
+
 	return lines[0]
 }
 
@@ -102,6 +105,7 @@ func assertFlakeHasOnlyTemplHashLiterals(t *testing.T) {
 	t.Helper()
 
 	content := readRegistryFile(t, flakePath)
+
 	templMarker := strings.Index(content, "templPinned")
 	if templMarker < 0 {
 		t.Fatalf("%s no longer declares templPinned: update this pin", flakePath)
@@ -116,15 +120,17 @@ func assertFlakeHasOnlyTemplHashLiterals(t *testing.T) {
 		if position < 0 {
 			t.Fatalf("templPinned hash %s is missing from %s", hash, flakePath)
 		}
+
 		if position < templMarker {
 			t.Fatalf("hash %s appears before templPinned in %s: it is not a templ hash", hash, flakePath)
 		}
 	}
 
-	for _, line := range strings.Split(content, "\n") {
+	for line := range strings.SplitSeq(content, "\n") {
 		if !strings.Contains(line, "sha256-") {
 			continue
 		}
+
 		if !slices.ContainsFunc(templHashes, func(h string) bool { return strings.Contains(line, h) }) {
 			t.Fatalf("%s carries a sha256- literal outside templPinned: %s", flakePath, strings.TrimSpace(line))
 		}
