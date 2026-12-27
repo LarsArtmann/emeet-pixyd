@@ -59,13 +59,23 @@ const accessibleCodeBlocks = {
   name: "accessible-code-blocks",
   hooks: {
     postprocessRenderedBlock: ({ codeBlock, renderData }) => {
-      let node = renderData.blockAst;
-      while (node && node.tagName !== "pre") node = node.children?.[0];
-      if (!node) return;
-      node.properties ??= {};
-      node.properties.tabindex = "0";
-      node.properties.role = "region";
-      node.properties.ariaLabel = `Code block (${codeBlock.language})`;
+      renderData.blockAst.properties ??= {};
+      renderData.blockAst.properties.dataDebugHook = "ran";
+      const findPre = (node) => {
+        if (!node || typeof node !== "object") return undefined;
+        if (node.type === "element" && node.tagName === "pre") return node;
+        for (const child of node.children ?? []) {
+          const found = findPre(child);
+          if (found) return found;
+        }
+        return undefined;
+      };
+      const pre = findPre(renderData.blockAst);
+      if (!pre) return;
+      pre.properties ??= {};
+      pre.properties.tabindex = "0";
+      pre.properties.role = "region";
+      pre.properties.ariaLabel = `Code block (${codeBlock.language})`;
     },
   },
 };
