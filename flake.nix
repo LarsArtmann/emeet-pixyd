@@ -395,6 +395,11 @@
                     machine.wait_for_unit("default.target", "pixy")
 
                 with subtest("the user service is active for that user"):
+                    # Home Manager links the unit and starts WantedBy units
+                    # during its activation, so that oneshot must be finished
+                    # before the unit is expected to run (a unit that is
+                    # inactive with no pending job fails the wait at once).
+                    machine.wait_for_unit("home-manager-pixy.service")
                     machine.wait_for_unit("emeet-pixyd.service", "pixy")
 
                 with subtest("the daemon serves the API on the configured loopback port"):

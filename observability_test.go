@@ -51,7 +51,7 @@ func counterValue(t *testing.T, name string, attrs ...attribute.KeyValue) int64 
 	return 0
 }
 
-func gaugeValue(t *testing.T, name string, attrs ...attribute.KeyValue) float64 {
+func gaugeValue(t *testing.T, name string) float64 {
 	t.Helper()
 	registerMetrics()
 
@@ -74,7 +74,7 @@ func gaugeValue(t *testing.T, name string, attrs ...attribute.KeyValue) float64 
 			}
 
 			for _, dp := range gauge.DataPoints {
-				if matchAttrs(dp.Attributes, attrs) {
+				if matchAttrs(dp.Attributes, nil) {
 					return dp.Value
 				}
 			}
