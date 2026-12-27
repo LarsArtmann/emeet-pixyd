@@ -41,6 +41,7 @@ func TestProbeVideo4linux_PikoDualFound(t *testing.T) {
 
 	result, model, unsupported, _ := probeVideo4linux(root, nil)
 	want := "/dev/" + testVideoDev0
+
 	if result != want || model != pixy.ModelPikoDual {
 		t.Errorf("probeVideo4linux = (%s, %q), want (%s, %q)", result, model, want, pixy.ModelPikoDual)
 	}
