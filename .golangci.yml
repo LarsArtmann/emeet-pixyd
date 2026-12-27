@@ -137,6 +137,10 @@ linters:
         - github.com/LarsArtmann/emeet-pixyd\.uevent
         - github.com/LarsArtmann/emeet-pixyd\.warnLimiter
         - github.com/LarsArtmann/emeet-pixyd\.Broadcaster
+        # daemonMetrics registers its firmware gauge pair after construction
+        # (registerFirmwareGauges), so its literal is partial by design.
+        - github.com/LarsArtmann/emeet-pixyd\.daemonMetrics
+        - github.com/LarsArtmann/emeet-pixyd\.firmwareVerdict
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.Config
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.PTZValues
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.SpeedValues
