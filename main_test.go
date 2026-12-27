@@ -430,9 +430,14 @@ func testV4L2ProbesPIXY(t *testing.T, devices []fakeVideoDev) {
 	root := t.TempDir()
 	createFakeVideo4linux(t, root, devices)
 
-	result, _, _, _ := probeVideo4linux(root, nil)
+	result, _, _, gotWord := probeVideo4linux(root, nil)
 	if want := "/dev/" + testVideoDev0; result != want {
 		t.Errorf("expected %s, got %s", want, result)
+	}
+
+	// The fixture carries no bcdDevice file, so the word stays unknown.
+	if gotWord != 0 {
+		t.Errorf("firmware word = 0x%04x, want 0 without a bcdDevice file", gotWord)
 	}
 }
 

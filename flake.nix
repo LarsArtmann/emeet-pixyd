@@ -388,6 +388,10 @@
                 machine.start()
 
                 with subtest("the user manager runs for the linger user"):
+                    # The system unit first: a user-level wait_for_unit asks
+                    # systemctl --user, which fails (exit 1, no retry) while
+                    # no manager runs for the user yet.
+                    machine.wait_for_unit("user@1000.service")
                     machine.wait_for_unit("default.target", "pixy")
 
                 with subtest("the user service is active for that user"):
