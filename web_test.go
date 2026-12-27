@@ -230,10 +230,20 @@ func TestWeb_PresetRejectsInvalidName(t *testing.T) {
 	}{
 		{name: "save rejects over max length name", verb: "save", preset: longName, wantStatus: http.StatusBadRequest},
 		{name: "load rejects over max length name", verb: "load", preset: longName, wantStatus: http.StatusBadRequest},
-		{name: "delete rejects over max length name", verb: "delete", preset: longName, wantStatus: http.StatusBadRequest},
+		{
+			name:       "delete rejects over max length name",
+			verb:       "delete",
+			preset:     longName,
+			wantStatus: http.StatusBadRequest,
+		},
 		{name: "push rejects over max length name", verb: "push", preset: longName, wantStatus: http.StatusBadRequest},
 		{name: "load rejects escaped NUL name", verb: "load", preset: "bad%00name", wantStatus: http.StatusBadRequest},
-		{name: "delete rejects escaped NUL name", verb: "delete", preset: "bad%00name", wantStatus: http.StatusBadRequest},
+		{
+			name:       "delete rejects escaped NUL name",
+			verb:       "delete",
+			preset:     "bad%00name",
+			wantStatus: http.StatusBadRequest,
+		},
 		{name: "push rejects escaped NUL name", verb: "push", preset: "bad%00name", wantStatus: http.StatusBadRequest},
 	}
 
