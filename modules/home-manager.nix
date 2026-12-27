@@ -175,6 +175,11 @@ in
           NoNewPrivileges = true;
           PrivateTmp = true;
           ProtectSystem = "strict";
+          # ReadWritePaths never creates a missing path: without the runtime
+          # directory the unit dies at NAMESPACE setup (226/NAMESPACE) before
+          # the daemon can mkdir. Preserved so state.json outlives restarts.
+          RuntimeDirectory = "emeet-pixyd";
+          RuntimeDirectoryPreserve = "yes";
           ReadWritePaths = [ "%t/emeet-pixyd" ];
           RestrictAddressFamilies = [
             "AF_UNIX"
