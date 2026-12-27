@@ -63,6 +63,11 @@ type webStatus struct {
 	// (nil = none known). The footer renders a small notice linking to it.
 	Update *UpdateInfo
 
+	// Firmware is the camera-firmware verdict observed by the firmware
+	// checker (nil = no verdict; see firmware.go). The status panel renders
+	// its notice line only while an update is available.
+	Firmware *FirmwareInfo
+
 	Degraded        bool     // daemon-level degradation (dead listener, accept ceiling)
 	DegradedReasons []string // stable reason keys (see degraded.go)
 }

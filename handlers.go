@@ -143,6 +143,7 @@ func (s *webServer) getWebStatus(ctx context.Context) webStatus {
 		Speeds:          snap.Speeds,
 		UnsupportedHint: snap.UnsupportedHint,
 		Update:          snap.Update,
+		Firmware:        snap.Firmware,
 
 		CameraReassertPending: snap.CameraReassertPending,
 
