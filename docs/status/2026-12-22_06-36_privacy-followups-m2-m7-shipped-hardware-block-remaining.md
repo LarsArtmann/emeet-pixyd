@@ -150,7 +150,7 @@ The privacy split-brain follow-up set is implemented, tested, documented, pushed
 15. Bump nixpkgs `go_1_27` to 1.27.5 and rerun `govulncheck` #256.
 16. Add website site-contract browser spec #257.
 17. Implement the stream source seam so plain tests spawn no ffmpeg and touch no `/dev/video0` #258.
-18. Add FIFO-based hidraw transport spec #259.
+18. ~~Add FIFO-based hidraw transport spec #259.~~ done: hid_transport_spec_test.go (hermetic hidraw transport spec, deadline and echo loop over an AF_UNIX SOCK_SEQPACKET socketpair, no fake device, added at `993a27e`; TODO #259 closed 2026-12-25)
 19. Add `parsePTZValues`/`centerCamera` scripted specs #260.
 20. Add the uevent `eventLoop` seam spec #261.
 21. Add the second panel browser spec (shortcuts, offline banner, reconnect) #262.
@@ -167,17 +167,17 @@ The privacy split-brain follow-up set is implemented, tested, documented, pushed
 32. Docs/process fleet cleanup #276.
 33. Review `uevent_spec_test.go` line by line #278.
 34. Disposition `stash@{0}` #280.
-35. Add the subagent git-safety block to AGENTS.md #281.
+35. ~~Add the subagent git-safety block to AGENTS.md #281.~~ done at `9e382ec`
 36. Write the default-on update-check ADR #282.
 37. Add update-available gauge + last-check timestamp #283.
 38. Persist update-check state to dampen crash-loop GitHub hits #284.
 39. Honor `Retry-After` and add ticker jitter #285.
-40. Pin transition-only update broadcast with a test #286.
+40. ~~Pin transition-only update broadcast with a test #286.~~ done at `b10f185`
 41. Make update-check delay/interval injectable and test cadence #287.
 42. Document the fake-ffmpeg stream-test pattern #288.
 43. Add release smoke cosign verification #303 and `gh attestation verify` #304.
 44. Add arm64 release smoke under qemu/binfmt #305.
-45. Pin goreleaser in the devShell to the CI version #309.
+45. ~~Pin goreleaser in the devShell to the CI version #309.~~ done: flake.nix goreleaserVersion fact + scripts/check-goreleaser-version.sh (CI floats `~> v2` by design per RELEASING.md §8, so no pin; the devShell version is recorded and drift-guarded; TODO #309 closed 2026-12-27 with local nix proofs)
 46. Exercise the prerelease path and verify the dependabot actions PR #344/#345.
 47. Complete website UX/content follow-through #230/#234/#236/#238/#239/#241/#343.
 48. Add website accessibility/browser/quality gates #200/#244/#257/#268/#334.
