@@ -46,6 +46,10 @@ Roughly 30 seconds after startup and then once a day, the daemon asks GitHub for
 
 Both build channels compare correctly: release binaries carry a semver tag (numeric compare), nix flake builds carry a git commit SHA (compared against the release tag via the GitHub compare API — only a commit strictly behind the tag counts). Dev builds (`go run`, version `dev`) never check. Set `EMEET_PIXYD_UPDATE_CHECK=off` to keep the daemon fully offline; failures are debug-logged only and never degrade anything.
 
+### Firmware Check
+
+With `EMEET_PIXYD_FIRMWARE_CHECK=on` the daemon fetches the vendor's public per-model firmware manifest once a day (45 seconds after startup, one body-less GET, PIXY 2K only today — the daemon never flashes firmware; updates stay with the EMEET STUDIO app). While the camera's firmware is older than the manifest's, every surface shows one notice line (`Camera firmware 2.0.4; 2.0.5 available, update with EMEET STUDIO`, linking the vendor download): the web status panel renders it inside the status panel and morphs it in live over SSE on a verdict change, `emeet-pixyd status` appends it and `emeet-pixyd version` a parenthesized hint, and `GET /api/status` carries an additive `firmware` object (`{current, latest, updateAvailable, updateUrl}`) that stays present with `updateAvailable: false` once a verdict exists and is omitted entirely while the check is off or no verdict exists (model without a public manifest, unknown firmware word).
+
 ## NixOS Module Options
 
 | Option                             | Type   | Default  | Description                             |
