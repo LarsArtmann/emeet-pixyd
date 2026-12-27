@@ -60,15 +60,12 @@ func waitForCondition(t *testing.T, condition func() bool, msg string) {
 // past delay+margin has leaked into the next test rather than being slow.
 const trapReassertDrainMargin = 2 * time.Second
 
-// waitForTrapReasserts blocks until every scheduled privacy-trap re-assert
-// goroutine for this daemon has finished, so tests never race their daemon's
-// in-flight HID writes. A goroutine pending past the test's end would read
-// the package-level hidrawOpen seam right when the next test swaps it (the
-// order-dependent seam race), so the timeout fails the test by name instead
-// of leaving that cross-test interference silent.
-func waitForTrapReasserts(tb testing.TB, d *Daemon) {
-	tb.Helper()
-
+// waitTrapReassertsDone blocks until every scheduled privacy-trap re-assert
+// goroutine for this daemon has finished, bounded by the re-assert delay plus
+// margin. It reports false when a goroutine is still pending at the bound:
+// such a goroutine would read the package-level hidrawOpen seam right when
+// the next test or spec swaps it (the order-dependent seam race).
+func waitTrapReassertsDone(d *Daemon) bool {
 	done := make(chan struct{})
 
 	go func() {
@@ -80,9 +77,22 @@ func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 
 	select {
 	case <-done:
+		return true
 	case <-time.After(bound):
+		return false
+	}
+}
+
+// waitForTrapReasserts is the testing.TB form of waitTrapReassertsDone: it
+// fails the test by name instead of leaving the leaked goroutine's
+// cross-test interference silent.
+func waitForTrapReasserts(tb testing.TB, d *Daemon) {
+	tb.Helper()
+
+	if !waitTrapReassertsDone(d) {
 		tb.Errorf("privacy-trap re-assert goroutine still pending after %v: "+
-			"a leaked goroutine reads the hidrawOpen seam in the next test (the seam race)", bound)
+			"a leaked goroutine reads the hidrawOpen seam in the next test (the seam race)",
+			privacyTrapReassertDelay+trapReassertDrainMargin)
 	}
 }
 
@@ -416,5 +426,23 @@ func TestPrivacyTrapArmWindowCoversWorstCase(t *testing.T) {
 	if privacyTrapArmWindow < worst {
 		t.Errorf("privacyTrapArmWindow = %v, want at least %v (readback delay + travel budget + danger window)",
 			privacyTrapArmWindow, worst)
+	}
+}
+
+// TestWaitTrapReassertsDone_FalseWhileGoroutinePending pins the drain bound:
+// a re-assert goroutine that never finishes reports false instead of blocking
+// forever. Runs on a bare daemon so the canonical builder's drain cleanup
+// cannot interfere with the deliberately stuck WaitGroup.
+//
+//nolint:paralleltest // mutates the package-level re-assert delay
+func TestWaitTrapReassertsDone_FalseWhileGoroutinePending(t *testing.T) {
+	withShortReassertDelay(t, time.Millisecond)
+
+	d := &Daemon{}
+	d.trapReasserts.Add(1)
+	t.Cleanup(d.trapReasserts.Done)
+
+	if waitTrapReassertsDone(d) {
+		t.Error("waitTrapReassertsDone = true, want false while a re-assert goroutine never finishes")
 	}
 }

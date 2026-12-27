@@ -60,6 +60,7 @@ func homeCtrlAnswer() []byte {
 var _ = Describe("parsePTZValues", func() {
 	newParsePTZDaemon := func(runner *scriptedPTZCommander) *Daemon {
 		d := newTestDaemon(suiteTB, pixy.DesiredTracking, testVideoDev, testHIDDev, withCommander(runner))
+		deferTrapReassertDrain(d)
 
 		return d
 	}
@@ -149,6 +150,7 @@ var _ = Describe("centerCamera", func() {
 	It("issues pan=0, tilt=0, zoom=100 through the commander in axis order and succeeds", func() {
 		runner := &scriptedPTZCommander{}
 		d := newTestDaemon(suiteTB, pixy.DesiredTracking, testVideoDev, testHIDDev, withCommander(runner))
+		deferTrapReassertDrain(d)
 
 		Expect(d.centerCamera(context.Background())).To(Succeed())
 
@@ -163,6 +165,7 @@ var _ = Describe("centerCamera", func() {
 		tiltErr := errors.New("exit status 1")
 		runner := &scriptedPTZCommander{runErrs: []error{nil, tiltErr}}
 		d := newTestDaemon(suiteTB, pixy.DesiredTracking, testVideoDev, testHIDDev, withCommander(runner))
+		deferTrapReassertDrain(d)
 
 		err := d.centerCamera(context.Background())
 		Expect(err).To(HaveOccurred())

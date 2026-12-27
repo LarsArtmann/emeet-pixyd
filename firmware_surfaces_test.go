@@ -270,6 +270,7 @@ func TestCLIStatus_PrintsFirmwareNoticeLine(t *testing.T) {
 
 	without := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "")
 	result := without.handleCommand(t.Context(), cmdStatus)
+
 	if result.Err != nil {
 		t.Fatalf("status command error: %v", result.Err)
 	}
@@ -282,6 +283,7 @@ func TestCLIStatus_PrintsFirmwareNoticeLine(t *testing.T) {
 	giveFirmwareVerdict(t, with)
 
 	result = with.handleCommand(t.Context(), cmdStatus)
+
 	if result.Err != nil {
 		t.Fatalf("status command error: %v", result.Err)
 	}
@@ -296,6 +298,7 @@ func TestCLIVersion_PrintsFirmwareHint(t *testing.T) {
 
 	without := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, "")
 	result := without.handleQueryCommand(t.Context(), []string{cmdVersion})
+
 	if result.Err != nil {
 		t.Fatalf("version command error: %v", result.Err)
 	}

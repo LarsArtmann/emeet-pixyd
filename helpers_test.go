@@ -38,7 +38,26 @@ func newSpecDaemon(camera pixy.DesiredCameraMode, videoDev, hidrawDev string, op
 	stubs := make([]testDaemonOption, 0, len(opts)+2)
 	stubs = append(stubs, withNoopV4L2(), withNoopParsePTZ())
 
-	return newTestDaemon(suiteTB, camera, videoDev, hidrawDev, append(stubs, opts...)...)
+	daemon := newTestDaemon(suiteTB, camera, videoDev, hidrawDev, append(stubs, opts...)...)
+	deferTrapReassertDrain(daemon)
+
+	return daemon
+}
+
+// deferTrapReassertDrain drains the daemon's privacy-trap re-assert
+// goroutines at spec end. The suite builders pass suiteTB, whose Cleanup only
+// runs after the whole suite, so the drain must be registered as a
+// DeferCleanup: a goroutine pending past spec end would read the
+// package-level hidrawOpen seam right when a later spec swaps it (the
+// order-dependent seam race).
+func deferTrapReassertDrain(daemon *Daemon) {
+	GinkgoHelper()
+
+	DeferCleanup(func() {
+		Expect(waitTrapReassertsDone(daemon)).To(BeTrue(),
+			"privacy-trap re-assert goroutine still pending past delay+margin: "+
+				"a leaked goroutine reads the hidrawOpen seam in the next spec (the seam race)")
+	})
 }
 
 // specWebServer serves the daemon's real HTTP stack (middleware included) on
