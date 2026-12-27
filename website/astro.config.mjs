@@ -47,32 +47,31 @@ function localVariants(packageName, weights) {
 // Expressive Code renders horizontally scrollable <pre> blocks that are not
 // keyboard focusable, so a keyboard user cannot scroll an overflowing block
 // (axe `scrollable-region-focusable`, serious — surfaced by the WebKit CI
-// run). Fixing at build time holds without JavaScript too, which a client
-// script injected at runtime could not. `tabindex="0"` makes the region
-// focusable; `role="region"` + `aria-label` give it an accessible name
-// (aria-label alone is prohibited on a bare `pre` by axe
-// `aria-prohibited-attr`; the region pattern is what GitHub uses for the same
-// problem).
-function accessibleCodeBlocks() {
-  const visit = (node) => {
-    if (!node || typeof node !== "object") return;
-    if (node.type === "element" && node.tagName === "pre") {
-      const language = node.properties?.dataLanguage;
-      node.properties.role = "region";
+// run). Fixing at build time through Expressive Code's own plugin hook
+// holds without JavaScript too, which a client script injected at runtime
+// could not; Astro 7 (Sätteri) no longer supports markdown rehype plugins,
+// so a build hook is also the only non-runtime option. `tabindex="0"` makes
+// the region focusable; `role="region"` + `aria-label` give it an accessible
+// name (aria-label alone is prohibited on a bare `pre` by axe
+// `aria-prohibited-attr`; the region pattern is what GitHub uses for the
+// same problem).
+const accessibleCodeBlocks = {
+  name: "accessible-code-blocks",
+  hooks: {
+    postprocessRenderedBlock: ({ codeBlock, renderData }) => {
+      let node = renderData.blockAst;
+      while (node && node.tagName !== "pre") node = node.children?.[0];
+      if (!node) return;
+      node.properties ??= {};
       node.properties.tabindex = "0";
-      node.properties.ariaLabel = language ? `Code block (${language})` : "Code block";
-    }
-    for (const child of node.children ?? []) visit(child);
-  };
-  return (tree) => visit(tree);
-}
+      node.properties.role = "region";
+      node.properties.ariaLabel = `Code block (${codeBlock.language})`;
+    },
+  },
+};
 
 export default defineConfig({
   site: "https://emeet-pixyd.lars.software",
-
-  markdown: {
-    rehypePlugins: [accessibleCodeBlocks],
-  },
 
   security: {
     csp: {
@@ -143,6 +142,7 @@ export default defineConfig({
         frames: {
           showCopyToClipboardButton: true,
         },
+        plugins: [accessibleCodeBlocks],
       },
       sidebar: [
         {
