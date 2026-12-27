@@ -20,6 +20,11 @@ import (
 	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
+// firmware2KManifestTestURL is the vendor manifest URL the checker fetches
+// for the PIXY 2K (teardown 2026-12-22); the fetch tests retarget it to an
+// httptest server through the firmwareHTTPClient seam.
+const firmware2KManifestTestURL = "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json"
+
 // firmwareManifestFixtureJSON is the vendor's flat manifest shape (PIXY 2K,
 // fetched 2026-12-22, digests made up: the real file carries uppercase hex
 // MD5s and mixes snake_case keys with the camelCase outliers mcuConfig_url
@@ -118,7 +123,7 @@ func TestFirmwareManifestURL_PerModel(t *testing.T) {
 	}{
 		// Only the PIXY 2K has a public manifest today (teardown 2026-12-22);
 		// the PIXY 4K sits behind the app-only API, Piko Dual has none.
-		{model: pixy.Model2K, wantURL: "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json", wantOK: true},
+		{model: pixy.Model2K, wantURL: firmware2KManifestTestURL, wantOK: true},
 		{model: pixy.ModelOriginal, wantOK: false},
 		{model: pixy.ModelPikoDual, wantOK: false},
 		{model: pixy.ModelC960, wantOK: false},
@@ -279,7 +284,7 @@ func TestFetchFirmwareManifest_VendorShape(t *testing.T) {
 	server := newJSONServer(t, http.StatusOK, firmwareManifestFixtureJSON)
 	overrideFirmwareHTTPClient(t, server)
 
-	manifest, err := fetchFirmwareManifest(context.Background(), "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json")
+	manifest, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
 	if err != nil {
 		t.Fatalf("fetchFirmwareManifest: unexpected error: %v", err)
 	}
@@ -305,7 +310,7 @@ func TestFetchFirmwareManifest_UnknownKeysTolerated(t *testing.T) {
 	server := newJSONServer(t, http.StatusOK, body)
 	overrideFirmwareHTTPClient(t, server)
 
-	manifest, err := fetchFirmwareManifest(context.Background(), "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json")
+	manifest, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
 	if err != nil {
 		t.Fatalf("fetchFirmwareManifest: unexpected error for an unknown key: %v", err)
 	}
@@ -320,7 +325,7 @@ func TestFetchFirmwareManifest_MissingVersionRejected(t *testing.T) {
 	server := newJSONServer(t, http.StatusOK, `{"ap_url": "https://www.emeet.ai/yuntai_ap.bin", "device_pid": "0x0118"}`)
 	overrideFirmwareHTTPClient(t, server)
 
-	_, err := fetchFirmwareManifest(context.Background(), "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json")
+	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
 	if err == nil {
 		t.Fatal("fetchFirmwareManifest: expected an error for a missing ap_version, got nil")
 	}
@@ -336,7 +341,7 @@ func TestFetchFirmwareManifest_OversizeRejected(t *testing.T) {
 	server := newJSONServer(t, http.StatusOK, oversize)
 	overrideFirmwareHTTPClient(t, server)
 
-	_, err := fetchFirmwareManifest(context.Background(), "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json")
+	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
 	if err == nil {
 		t.Fatal("fetchFirmwareManifest: expected an error for an oversize body, got nil")
 	}
@@ -349,7 +354,7 @@ func TestFetchFirmwareManifest_HTTP404Transient(t *testing.T) {
 	server := newJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
 	overrideFirmwareHTTPClient(t, server)
 
-	_, err := fetchFirmwareManifest(context.Background(), "https://www.emeet.ai/device_software/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json")
+	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
 	if err == nil {
 		t.Fatal("fetchFirmwareManifest: expected an error for a 404, got nil")
 	}
