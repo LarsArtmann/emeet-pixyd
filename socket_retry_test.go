@@ -62,6 +62,7 @@ func runAcceptLoop(t *testing.T, ctx context.Context, listener net.Listener) {
 
 	go func() {
 		defer close(done)
+
 		(&Daemon{}).acceptUnixLoop(ctx, listener)
 	}()
 
@@ -82,6 +83,7 @@ func TestAcceptUnixLoop_PersistentFailureRetriesWithoutExiting(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
+
 	listener.onCall = func(calls int) {
 		if calls == 4 {
 			cancel()
@@ -89,6 +91,7 @@ func TestAcceptUnixLoop_PersistentFailureRetriesWithoutExiting(t *testing.T) {
 	}
 
 	started := time.Now()
+
 	runAcceptLoop(t, ctx, listener)
 
 	if got := listener.callCount(); got < 4 {

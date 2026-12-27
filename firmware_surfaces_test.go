@@ -194,7 +194,7 @@ func TestCheckFirmware_BroadcastsOnlyOnVerdictTransition(t *testing.T) {
 	}
 
 	// A newer manifest version changes the verdict: exactly one broadcast.
-	fixture.manifest = decodeFirmwareManifestFixture(t, strings.Replace(firmwareManifestFixtureJSON, `"ap_version": "2.0.5"`, `"ap_version": "2.0.6"`, 1))
+	fixture.manifest = manifestWithAPVersion(t, "2.0.6")
 	if got := runCheckAndCount(); got != 1 {
 		t.Fatalf("verdict change broadcasts = %d, want exactly 1", got)
 	}
@@ -203,13 +203,15 @@ func TestCheckFirmware_BroadcastsOnlyOnVerdictTransition(t *testing.T) {
 	// camera's current 2.0.4): the notice clears, one broadcast. The clear
 	// must be driven by the fetch (the device word is fixed here); a device
 	// word change rides the probe's own device-state broadcast instead.
-	fixture.manifest = decodeFirmwareManifestFixture(t, strings.Replace(firmwareManifestFixtureJSON, `"ap_version": "2.0.5"`, `"ap_version": "2.0.4"`, 1))
+	fixture.manifest = manifestWithAPVersion(t, "2.0.4")
+
 	if got := runCheckAndCount(); got != 1 {
 		t.Fatalf("clear transition broadcasts = %d, want exactly 1", got)
 	}
 
 	// A failed check keeps the last verdict: no broadcast.
 	fixture.err = errorfamily.NewTransient("firmware.test", "vendor manifest unreachable")
+
 	if got := runCheckAndCount(); got != 0 {
 		t.Fatalf("failed check broadcasts = %d, want 0", got)
 	}
