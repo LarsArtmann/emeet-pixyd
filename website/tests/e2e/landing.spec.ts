@@ -108,10 +108,10 @@ test.describe("hero terminal", () => {
     await expect(tabs.first()).toBeFocused();
   });
 
-  test("Copy copies the selected tab and announces it", async ({ page }) => {
-    await page.goto(LANDING);
-    await contextGrantClipboard(page);
+  test("Copy copies the selected tab and announces it", async ({ page, browserName }) => {
+    await stubClipboard(page, browserName === "chromium");
 
+    await page.goto(LANDING);
     await page.locator("[data-terminal-tab]").nth(2).click();
     await page.locator("[data-terminal-copy]").click();
     await expect(page.locator("[data-terminal-copy]")).toHaveText("Copied");
@@ -121,8 +121,23 @@ test.describe("hero terminal", () => {
       .locator("[data-terminal-panel]:not([hidden]) code")
       .evaluate((element) => element.textContent ?? "");
     expect(selectedCode).toContain("emeet-pixyd");
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toBe(selectedCode);
+
+    // The same user-visible fact on every engine: the copy action recorded
+    // exactly the code shown. Firefox and WebKit reject Playwright's clipboard
+    // permissions (`Unknown permission: clipboard-read` / `clipboard-write`),
+    // so the shared assertion reads the stub's record, not a real clipboard.
+    const copied = await page.evaluate(
+      () => (window as WindowWithCopied).__copied[(window as WindowWithCopied).__copied.length - 1] ?? "",
+    );
+    expect(copied).toBe(selectedCode);
+
+    // Chromium additionally proves the write reached the real browser
+    // clipboard (the stub delegates to it there and its permissions are
+    // granted below).
+    if (browserName === "chromium") {
+      const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+      expect(clipboard).toBe(selectedCode);
+    }
   });
 });
 
@@ -281,8 +296,35 @@ test.describe("without JavaScript", () => {
   });
 });
 
-async function contextGrantClipboard(page: import("@playwright/test").Page): Promise<void> {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: new URL(page.url()).origin,
-  });
+type WindowWithCopied = Window & { __copied: string[] };
+
+// Firefox and WebKit reject Playwright's clipboard permissions
+// (`Unknown permission: clipboard-read` / `clipboard-write`), so the copy
+// specs cannot use grantPermissions cross-browser. This stub replaces
+// navigator.clipboard before any page script runs and records every write
+// in window.__copied, which every engine can assert on; on Chromium it also
+// delegates to the real clipboard (whose permissions Playwright grants) so
+// that engine additionally proves the write reached it.
+async function stubClipboard(page: import("@playwright/test").Page, delegateReal: boolean): Promise<void> {
+  if (delegateReal) {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
+  await page.addInitScript((delegate) => {
+    const copied: string[] = [];
+    const real = navigator.clipboard;
+    Object.defineProperty(window, "__copied", { value: copied, configurable: true });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: (text: string) => {
+          copied.push(text);
+          return delegate && real?.writeText ? real.writeText(text) : Promise.resolve();
+        },
+        readText: () =>
+          delegate && real?.readText
+            ? real.readText()
+            : Promise.resolve(copied[copied.length - 1] ?? ""),
+      },
+    });
+  }, delegateReal);
 }
