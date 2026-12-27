@@ -36,7 +36,9 @@ func TestNewUnixListener_FailsFastOnUnlistenablePath(t *testing.T) {
 		t.Fatal("expected listen failure for unlistenable socket path")
 	}
 
-	// The wrapped error classifies Transient (exit 75, non-zero), so a
-	// family regression here also breaks the fail-fast exit contract.
+	if code := errorfamily.ExitCode(err); code == 0 {
+		t.Fatalf("expected a non-zero exit code for a startup listen failure, got %d", code)
+	}
+
 	errorfamilytest.AssertFamily(t, err, errorfamily.Transient)
 }
