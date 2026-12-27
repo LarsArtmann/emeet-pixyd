@@ -1,4 +1,4 @@
-# Draft upstream issue for BuildFlow `nix-hash-fix` placeholder repair (NOT FILED)
+# BuildFlow nix-hash-fix cannot repair two placeholder hash layouts
 
 Status: DRAFT, verify-before-filing performed against BuildFlow source on 2026-12-27. Nothing has been filed. Owner decides whether and how to file (see Filing checklist at the end).
 
