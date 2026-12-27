@@ -167,6 +167,10 @@
               "*_templ.go"
               "**_templ.go"
             ];
+            # The vendorHash source is a bare hash line that carries its `.nix`
+            # suffix only for BuildFlow's `*.nix`-only repair (see sourceFiles):
+            # nixfmt cannot parse it.
+            settings.formatter.nixfmt.excludes = [ "nix/vendor-hash.nix" ];
             # treefmt-nix's default templ wrapper carries the nixpkgs default
             # `go` (1.26.x): templ fmt parses the generated code via
             # go/packages, and that `go` sees go.mod's `go 1.27` and tries a

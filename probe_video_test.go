@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,42 +13,49 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-func TestProbeVideo4linux_PIXYFound(t *testing.T) {
+// TestProbeVideo4linux_PIXYFamilyFound drives every registered PIXY-family
+// product ID through the video probe so a new registry entry is covered
+// without a new test (mirrors TestResolveProductID_FixedUVCRegistry).
+func TestProbeVideo4linux_PIXYFamilyFound(t *testing.T) {
 	t.Parallel()
 
-	testV4L2ProbesPIXY(t, []fakeVideoDev{
-		{name: testVideoDev0, product: pixyUeventProduct, index: "0"},
-		{name: testVideoDev2, product: pixyUeventProduct, index: "1"},
-	})
-}
+	for _, id := range pixy.ProductIDs(pixy.FamilyPIXY) {
+		profile, ok := pixy.ResolveProductID(id, nil)
+		if !ok || profile.Family != pixy.FamilyPIXY {
+			t.Fatalf("registry resolution for product ID 0x%04x failed", id)
+		}
 
-func TestProbeVideo4linux_PIXY2KFound(t *testing.T) {
-	t.Parallel()
+		t.Run(string(profile.Model), func(t *testing.T) {
+			t.Parallel()
 
-	// PIXY 2K (328f:0118) — kernel compact hex product form (issue #6).
-	testV4L2ProbesPIXY(t, []fakeVideoDev{
-		{name: testVideoDev0, product: "328f/118/0100", index: "0"},
-	})
-}
+			// Kernel compact hex product form (e.g. 328f/118/0100 for the 2K).
+			product := fmt.Sprintf("%s/%x/0100", pixyVendor, id)
+			root := t.TempDir()
+			createFakeVideo4linux(t, root, []fakeVideoDev{
+				{name: testVideoDev0, product: product, index: "0"},
+				{name: testVideoDev2, product: product, index: "1"},
+			})
 
-func TestProbeVideo4linux_PikoDualFound(t *testing.T) {
-	t.Parallel()
+			result, model, unsupported, gotWord := probeVideo4linux(root, nil)
 
-	// EMEET Piko Dual (328f:0101), community-reported in issue #26.
-	root := t.TempDir()
-	createFakeVideo4linux(t, root, []fakeVideoDev{
-		{name: testVideoDev0, product: "328f/101/0100", index: "0"},
-	})
+			want := "/dev/" + testVideoDev0
+			if result != want {
+				t.Errorf("%s: probed device = %q, want %q", profile.Model, result, want)
+			}
 
-	result, model, unsupported, _ := probeVideo4linux(root, nil)
-	want := "/dev/" + testVideoDev0
+			if model != profile.Model {
+				t.Errorf("%s: model = %q, want %q", profile.Model, model, profile.Model)
+			}
 
-	if result != want || model != pixy.ModelPikoDual {
-		t.Errorf("probeVideo4linux = (%s, %q), want (%s, %q)", result, model, want, pixy.ModelPikoDual)
-	}
+			if unsupported != "" {
+				t.Errorf("%s: unexpected unsupported-device hint: %q", profile.Model, unsupported)
+			}
 
-	if unsupported != "" {
-		t.Errorf("unexpected unsupported-device hint: %q", unsupported)
+			// The fixture carries no bcdDevice file, so the word stays unknown.
+			if gotWord != 0 {
+				t.Errorf("%s: firmware word = 0x%04x, want 0 without a bcdDevice file", profile.Model, gotWord)
+			}
+		})
 	}
 }
 
