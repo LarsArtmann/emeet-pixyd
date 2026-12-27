@@ -1,29 +1,32 @@
 package main
 
 import (
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
 const (
-	flakePath         = "flake.nix"
-	packagePath       = "package.nix"
-	vendorHashLiteral = `vendorHash = "`
-	placeholderPrefix = "sha256-AAAA" // lib.fakeSha256 and its padded forms
-	fakeHashValue     = "sha256-Te42V01rQu0r7WUzR3e9M/kucDAHdYlOGYaNJNeNw38="
-	packageHashCount  = 1
+	flakePath            = "flake.nix"
+	packagePath          = "package.nix"
+	vendorHashSourcePath = "nix/vendor-hash"
+	hashPattern          = `^sha256-[A-Za-z0-9+/=]+$`
+	placeholderPrefix    = "sha256-AAAA" // lib.fakeSha256 and its padded forms
+	fakeHashValue        = "sha256-Te42V01rQu0r7WUzR3e9M/kucDAHdYlOGYaNJNeNw38="
 )
 
-// TestNixFiles_CarryNoPlaceholderHash pins that flake.nix and package.nix hold
-// real hashes. A placeholder swept into a commit by the auto-commit daemon took
-// the devShell down on 2026-11-01 and again on 2026-12-13, and neither
-// `nix flake check --no-build` nor `nix build` builds templPinned, so only
-// `nix develop` and this test see the failure.
+// TestNixFiles_CarryNoPlaceholderHash pins that the nix files and the daemon
+// vendorHash single source hold real hashes. A placeholder swept into a commit
+// by the auto-commit daemon took the devShell down on 2026-11-01 and again on
+// 2026-12-13, and neither `nix flake check --no-build` nor `nix build` builds
+// templPinned, so only `nix develop` and this test see the failure there.
 func TestNixFiles_CarryNoPlaceholderHash(t *testing.T) {
 	t.Parallel()
 
-	for _, path := range []string{flakePath, packagePath} {
+	paths := []string{flakePath, packagePath, vendorHashSourcePath}
+	for _, path := range paths {
 		content := readRegistryFile(t, path)
 
 		for _, placeholder := range []string{placeholderPrefix, fakeHashValue} {
@@ -33,42 +36,119 @@ func TestNixFiles_CarryNoPlaceholderHash(t *testing.T) {
 			}
 		}
 	}
+
+	// A run of `A` is the generic shape of an auto-generated placeholder, even
+	// when it is not lib.fakeSha256 itself.
+	source := readRegistryFile(t, vendorHashSourcePath)
+	if strings.Contains(source, "AAA") {
+		t.Fatalf("%s carries a placeholder run of A: %q", vendorHashSourcePath, source)
+	}
 }
 
-// TestNixDaemonVendorHash_IsShared pins the AGENTS.md rule that flake.nix and
-// package.nix carry the same vendorHash for the daemon package: a dependency
-// bump that lands in only one of them breaks the nix build with a mismatch.
+// TestNixDaemonVendorHash_IsShared pins that the daemon vendorHash lives in
+// exactly one place, nix/vendor-hash: both nix files read that single source,
+// so a dependency bump cannot land in only one of them and break the nix build
+// with a hash mismatch (that was possible while flake.nix and package.nix each
+// carried their own literal).
 func TestNixDaemonVendorHash_IsShared(t *testing.T) {
 	t.Parallel()
 
-	packageHashes := vendorHashes(readRegistryFile(t, packagePath))
-	flakeHashes := vendorHashes(readRegistryFile(t, flakePath))
+	source := readVendorHashSource(t)
+	assertValidHash(t, vendorHashSourcePath, source)
 
-	if len(packageHashes) != packageHashCount {
-		t.Fatalf("%s carries %d vendorHash lines, want %d: %q",
-			packagePath, len(packageHashes), packageHashCount, packageHashes)
+	// Neither nix file carries a literal daemon vendor hash any more: both
+	// read the single source.
+	for _, path := range []string{flakePath, packagePath} {
+		if !strings.Contains(readRegistryFile(t, path), vendorHashSourcePath) {
+			t.Fatalf("%s does not read the single source %s", path, vendorHashSourcePath)
+		}
+	}
+	assertFlakeHasOnlyTemplHashLiterals(t)
+	assertSourceFileIsListedInSourceFiles(t)
+}
+
+// readVendorHashSource reads the single-source file and asserts its shape: it
+// exists and holds exactly one non-empty line, the bare hash value.
+func readVendorHashSource(t *testing.T) string {
+	t.Helper()
+
+	raw, err := os.ReadFile(vendorHashSourcePath)
+	if err != nil {
+		t.Fatalf("the daemon vendorHash single source is missing: %v", err)
 	}
 
-	if !slices.Contains(flakeHashes, packageHashes[0]) {
-		t.Fatalf("%s and %s disagree on the daemon vendorHash: %q vs %q (bump both together)",
-			packagePath, flakePath, packageHashes, flakeHashes)
+	content := strings.TrimSuffix(string(raw), "\n")
+	lines := strings.Split(content, "\n")
+	if len(lines) != 1 || lines[0] == "" {
+		t.Fatalf("%s must hold exactly one non-empty line, got %d lines: %q",
+			vendorHashSourcePath, len(lines), content)
+	}
+	return lines[0]
+}
+
+// assertValidHash pins that a value is a real SRI-style sha256 hash.
+func assertValidHash(t *testing.T, path, value string) {
+	t.Helper()
+
+	if !regexp.MustCompile(hashPattern).MatchString(value) {
+		t.Fatalf("%s does not hold a sha256 hash, got %q", path, value)
 	}
 }
 
-// vendorHashes lists the value of every `vendorHash = "..."` line of a Nix
-// file, in file order.
-func vendorHashes(nix string) []string {
-	hashes := []string{}
-	rest := nix
+// assertFlakeHasOnlyTemplHashLiterals pins that the only `sha256-` literals
+// left in flake.nix are templPinned's own src hash and vendorHash: any other
+// literal would be a daemon hash that can drift from the single source.
+func assertFlakeHasOnlyTemplHashLiterals(t *testing.T) {
+	t.Helper()
 
-	for {
-		_, after, found := strings.Cut(rest, vendorHashLiteral)
-		if !found {
-			return hashes
+	content := readRegistryFile(t, flakePath)
+	templMarker := strings.Index(content, "templPinned")
+	if templMarker < 0 {
+		t.Fatalf("%s no longer declares templPinned: update this pin", flakePath)
+	}
+
+	templHashes := []string{
+		"sha256-QViQAMtCqaXS4GodlSCW/nE4Sox+EF49sbb7h9RBIS0=", // templPinned src hash
+		"sha256-MMAoHofeZzGNFsjxY4nrPRyaiKOk4fLYY+kIVmdAL3g=", // templPinned vendorHash
+	}
+	for _, hash := range templHashes {
+		position := strings.Index(content, hash)
+		if position < 0 {
+			t.Fatalf("templPinned hash %s is missing from %s", hash, flakePath)
 		}
+		if position < templMarker {
+			t.Fatalf("hash %s appears before templPinned in %s: it is not a templ hash", hash, flakePath)
+		}
+	}
 
-		value, _, _ := strings.Cut(after, `"`)
-		hashes = append(hashes, value)
-		rest = after
+	for _, line := range strings.Split(content, "\n") {
+		if !strings.Contains(line, "sha256-") {
+			continue
+		}
+		if !slices.ContainsFunc(templHashes, func(h string) bool { return strings.Contains(line, h) }) {
+			t.Fatalf("%s carries a sha256- literal outside templPinned: %s", flakePath, strings.TrimSpace(line))
+		}
+	}
+
+	if strings.Contains(readRegistryFile(t, packagePath), "sha256-") {
+		t.Fatalf("%s still carries a literal sha256- hash: the daemon vendorHash lives only in %s",
+			packagePath, vendorHashSourcePath)
+	}
+}
+
+// assertSourceFileIsListedInSourceFiles pins that nix/vendor-hash is inside the
+// flake's sourceFiles filter: package.nix is evaluated from the store source,
+// and a file the derivation reads but the filter drops makes `nix build` fail
+// with "cannot stat" (the 2026-12-24 lesson).
+func assertSourceFileIsListedInSourceFiles(t *testing.T) {
+	t.Helper()
+
+	flake := readRegistryFile(t, flakePath)
+	if !strings.Contains(flake, "sourceFiles = lib.fileset.unions") {
+		t.Fatalf("%s no longer declares sourceFiles: update this pin", flakePath)
+	}
+
+	if !strings.Contains(flake, "./"+vendorHashSourcePath) {
+		t.Fatalf("%s does not list ./%s in its sourceFiles filter", flakePath, vendorHashSourcePath)
 	}
 }
