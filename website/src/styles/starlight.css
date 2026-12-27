@@ -72,3 +72,13 @@
   border-radius: var(--radius-lg);
   background: var(--sl-color-bg);
 }
+
+/* The reading-time line is injected next to the docs page title at build
+   time by scripts/reading-time.mjs: Astro 7's Markdown pipeline has no
+   remark hook a component could read rendered content from. The gray-3 tone
+   is the same muted token Starlight uses for its footer edit link. */
+.reading-time {
+  margin-top: 0.5rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
