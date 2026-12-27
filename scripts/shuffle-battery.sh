@@ -164,7 +164,11 @@ if [ "$QUICK" -eq 1 ]; then
 			continue
 			;;
 		./...)
+			# Normalize go list's import paths back to ./relative form so
+			# the plan stays readable and the skip matches package form.
+			module="$(go list -m)"
 			while IFS= read -r p; do
+				p="${p/#$module/.}"
 				case "$p" in
 				. | ./internal/pixy) continue ;;
 				esac
