@@ -207,7 +207,10 @@ func (d *Daemon) handleQueryCommand(ctx context.Context, parts []string) Command
 			line += " (" + notice + ")"
 		}
 
-		return okResult(line)
+		// Degraded lines ride the same additive rule as `status` (TODO
+		// #393): the first line stays a pure version line for scripts,
+		// and the two commands cannot drift.
+		return okResult(d.appendDegradedLines(line))
 
 	case cmdSync:
 		return d.syncState(ctx)

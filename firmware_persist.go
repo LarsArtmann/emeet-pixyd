@@ -88,44 +88,8 @@ func (d *Daemon) readFirmwareCheckState() (persistedFirmwareCheck, error) { //no
 	return record, nil
 }
 
-func (d *Daemon) writeFirmwareCheckState(record persistedFirmwareCheck) error { //nolint:erraudit // Classify-wrapped
-	data, err := json.Marshal(record)
-	if err != nil {
-		return errorfamily.Wrap(
-			err,
-			errorfamily.Classify(err),
-			"firmware.persist_marshal",
-			"marshal firmware-check state",
-		)
-	}
-
-	if err := d.ensureStateDir(); err != nil {
-		return err
-	}
-
-	tmp := d.firmwareCheckStatePath() + ".tmp"
-
-	if writeErr := os.WriteFile(tmp, data, pixy.PermissionStateFile); writeErr != nil {
-		return errorfamily.Wrapf(
-			writeErr,
-			errorfamily.Classify(writeErr),
-			"firmware.persist_write_tmp",
-			"write temp firmware-check state %s",
-			tmp,
-		)
-	}
-
-	if renameErr := os.Rename(tmp, d.firmwareCheckStatePath()); renameErr != nil {
-		return errorfamily.Wrapf(
-			renameErr,
-			errorfamily.Classify(renameErr),
-			"firmware.persist_rename",
-			"rename firmware-check state to %s",
-			d.firmwareCheckStatePath(),
-		)
-	}
-
-	return nil
+func (d *Daemon) writeFirmwareCheckState(record persistedFirmwareCheck) error {
+	return d.writeDailyCheckState(d.firmwareCheckStatePath(), "firmware-check", "firmware", record)
 }
 
 func (d *Daemon) persistFirmwareCheck(checkedAt time.Time) {
@@ -170,16 +134,6 @@ func (d *Daemon) adoptPersistedFirmwareCheck(
 	return firmwareCheckStartupDelay(record.CheckedAt, now, cadence)
 }
 
-// firmwareCheckStartupDelay defers the first fetch until a full check
-// interval has passed since a persisted check: a younger check waits the
-// remainder of the interval, an older one (or a missing check) keeps the
-// first-fetch delay.
 func firmwareCheckStartupDelay(lastCheck, now time.Time, cadence firmwareCadence) time.Duration {
-	age := max(now.Sub(lastCheck), 0)
-
-	if age >= cadence.checkInterval {
-		return cadence.firstFetchDelay
-	}
-
-	return cadence.checkInterval - age
+	return dailyCheckStartupDelay(lastCheck, now, cadence.firstFetchDelay, cadence.checkInterval)
 }
