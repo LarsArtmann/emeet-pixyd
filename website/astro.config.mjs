@@ -44,8 +44,35 @@ function localVariants(packageName, weights) {
   }));
 }
 
+// Expressive Code renders horizontally scrollable <pre> blocks that are not
+// keyboard focusable, so a keyboard user cannot scroll an overflowing block
+// (axe `scrollable-region-focusable`, serious — surfaced by the WebKit CI
+// run). Fixing at build time holds without JavaScript too, which a client
+// script injected at runtime could not. `tabindex="0"` makes the region
+// focusable; `role="region"` + `aria-label` give it an accessible name
+// (aria-label alone is prohibited on a bare `pre` by axe
+// `aria-prohibited-attr`; the region pattern is what GitHub uses for the same
+// problem).
+function accessibleCodeBlocks() {
+  const visit = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.type === "element" && node.tagName === "pre") {
+      const language = node.properties?.dataLanguage;
+      node.properties.role = "region";
+      node.properties.tabindex = "0";
+      node.properties.ariaLabel = language ? `Code block (${language})` : "Code block";
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  return (tree) => visit(tree);
+}
+
 export default defineConfig({
   site: "https://emeet-pixyd.lars.software",
+
+  markdown: {
+    rehypePlugins: [accessibleCodeBlocks],
+  },
 
   security: {
     csp: {
