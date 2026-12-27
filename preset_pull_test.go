@@ -386,6 +386,7 @@ func TestPresetPull_LimitReached(t *testing.T) {
 	for i := range pixy.MaxPresets {
 		presets[string(rune('a'+i))] = pixy.PTZValues{Zoom: pixy.ZoomDefault}
 	}
+
 	setPresets(d, presets)
 
 	result := runCommandOK(t, d, "preset pull")

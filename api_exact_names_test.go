@@ -67,7 +67,7 @@ func TestAPI_ABodiedCommandNeedsItsExactProperty(t *testing.T) {
 				refusedBodyReachesNoDevice(t, server, simulator, &moves, operation, refusal)
 			}
 
-			exactBodyReachesTheDevice(t, server, simulator, moves, operation)
+			exactBodyReachesTheDevice(t, server, simulator, &moves, operation)
 		})
 	}
 }
@@ -153,7 +153,7 @@ func exactBodyReachesTheDevice(
 	t *testing.T,
 	server *httptest.Server,
 	simulator *pixySimulator,
-	moves []v4l2Call,
+	moves *[]v4l2Call,
 	operation bodiedOperation,
 ) {
 	t.Helper()
@@ -162,8 +162,8 @@ func exactBodyReachesTheDevice(
 	requireStatus(t, response, http.StatusOK)
 
 	if operation.wantCtrl != "" {
-		if len(moves) == 0 || moves[len(moves)-1].ctrl != operation.wantCtrl {
-			t.Errorf("%s: v4l2 calls = %+v, want a %s write", operation.path, moves, operation.wantCtrl)
+		if len(*moves) == 0 || (*moves)[len(*moves)-1].ctrl != operation.wantCtrl {
+			t.Errorf("%s: v4l2 calls = %+v, want a %s write", operation.path, *moves, operation.wantCtrl)
 		}
 
 		return

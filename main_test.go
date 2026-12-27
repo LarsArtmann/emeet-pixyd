@@ -378,11 +378,15 @@ func TestNewTestDaemonDefaultUeventListener(t *testing.T) {
 	defer cancel()
 
 	d.config.PollInterval = time.Hour
+
 	sigs := make(chan os.Signal, 1)
 	sigs <- syscall.SIGINT
+
 	done := make(chan struct{})
+
 	go func() {
 		defer close(done)
+
 		d.eventLoop(ctx, cancel, sigs, nil)
 	}()
 
