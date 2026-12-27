@@ -76,11 +76,13 @@ func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 		close(done)
 	}()
 
+	bound := privacyTrapReassertDelay + trapReassertDrainMargin
+
 	select {
 	case <-done:
-	case <-time.After(privacyTrapReassertDelay + trapReassertDrainMargin):
-		tb.Errorf("privacy-trap re-assert goroutine still pending after %v: a leaked goroutine reads the hidrawOpen seam in the next test (TODO #387)",
-			privacyTrapReassertDelay+trapReassertDrainMargin)
+	case <-time.After(bound):
+		tb.Errorf("privacy-trap re-assert goroutine still pending after %v: "+
+			"a leaked goroutine reads the hidrawOpen seam in the next test (TODO #387)", bound)
 	}
 }
 
