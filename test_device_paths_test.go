@@ -73,7 +73,6 @@ func TestTestFilesNeverNameRealDeviceNodes(t *testing.T) {
 
 		return nil
 	})
-
 	if walkErr != nil {
 		t.Fatalf("scanning the module for device node literals failed: %v", walkErr)
 	}
