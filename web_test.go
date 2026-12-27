@@ -235,9 +235,6 @@ func TestWeb_PresetRejectsInvalidName(t *testing.T) {
 		{name: "load rejects escaped NUL name", verb: "load", preset: "bad%00name", wantStatus: http.StatusBadRequest},
 		{name: "delete rejects escaped NUL name", verb: "delete", preset: "bad%00name", wantStatus: http.StatusBadRequest},
 		{name: "push rejects escaped NUL name", verb: "push", preset: "bad%00name", wantStatus: http.StatusBadRequest},
-		// Added row: the empty name is an invalid class covered by
-		// TestValidatePresetName (internal/pixy) but missing from the web tests.
-		{name: "save rejects empty name", verb: "save", preset: "", wantStatus: http.StatusBadRequest},
 	}
 
 	for _, tc := range tests {

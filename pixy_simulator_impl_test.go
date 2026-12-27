@@ -708,48 +708,6 @@ func TestSimulator_SendRecvResponse_ProducesCorrectBytes(t *testing.T) {
 
 // --- Circuit Breaker Integration Tests ---
 
-func TestSimulator_CircuitBreaker_Accumulation(t *testing.T) {
-	t.Parallel()
-
-	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
-
-	// Pre-load threshold-1 failures so the next failure opens the circuit
-	// without triggering a real sysfs re-probe (which would clear hidDev).
-	d.mu.Lock()
-	d.hidFailCount = hidCircuitBreakerThreshold - 1
-	d.mu.Unlock()
-
-	sim.sendErr = errors.New("device disconnected")
-
-	// This call: config Send fails → count increments to threshold → circuit opens.
-	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
-	if err == nil {
-		t.Fatal("expected error from setTracking with sendErr")
-	}
-
-	d.mu.RLock()
-	count := d.hidFailCount
-	d.mu.RUnlock()
-
-	if count != hidCircuitBreakerThreshold {
-		t.Fatalf("hidFailCount: got %d, want %d", count, hidCircuitBreakerThreshold)
-	}
-
-	// Next call should be blocked by open circuit — no Send at all.
-	err = d.deps.setTracking(context.Background(), pixy.StateTracking)
-
-	if !errors.Is(err, pixy.ErrPIXYNotConnected) {
-		t.Errorf("circuit-open call: got %v, want ErrPIXYNotConnected", err)
-	}
-
-	// Only 1 report from the first failed call (config only, commit never reached).
-	reports := sim.SentReports()
-
-	if len(reports) != 1 {
-		t.Errorf("expected 1 report (config only), got %d", len(reports))
-	}
-}
-
 func TestSimulator_CircuitBreaker_ResetOnSuccess(t *testing.T) {
 	t.Parallel()
 
@@ -779,42 +737,106 @@ func TestSimulator_CircuitBreaker_ResetOnSuccess(t *testing.T) {
 	}
 }
 
-func TestSimulator_CircuitBreaker_CommitFailure(t *testing.T) {
+// TestSimulator_CircuitBreaker_InjectedFailures table-drives the breaker tests
+// that run through injected simulator failures. The commit failure path
+// (device.go:55-65) is the ONLY path that can naturally accumulate hidFailCount
+// to the threshold: it increments without calling probeDevices(), so hidDev
+// stays intact across failures. Config Send failures trigger a re-probe that
+// either resets the counter (device found) or nils hidDev (device not found),
+// so that case pre-loads threshold-1 failures to reach the trip deterministically.
+func TestSimulator_CircuitBreaker_InjectedFailures(t *testing.T) {
 	t.Parallel()
 
-	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
-
-	commitErr := errors.New("commit write failed")
-	sim.commitErr = commitErr
-
-	// Config Send succeeds, 200ms sleep, commit Send fails.
-	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
-	if err == nil {
-		t.Fatal("expected error from commit failure")
+	tests := []struct {
+		name               string
+		preloadFailures    int
+		sendErr            error
+		commitErr          error
+		failingCalls       int
+		wantCircuitOpen    bool
+		wantReports        int
+		wantStateUnchanged bool
+	}{
+		{
+			name:            "send failure opens the circuit at the threshold",
+			preloadFailures: hidCircuitBreakerThreshold - 1,
+			sendErr:         errors.New("device disconnected"),
+			failingCalls:    1,
+			wantCircuitOpen: true,
+			// Only 1 report from the failed call (config only, commit never reached);
+			// the circuit-blocked call sent nothing.
+			wantReports: 1,
+		},
+		{
+			name:         "commit failure counts one strike and preserves state",
+			commitErr:    errors.New("commit write failed"),
+			failingCalls: 1,
+			// Config Send succeeds, 200ms sleep, commit Send fails; both reports recorded.
+			wantReports:        2,
+			wantStateUnchanged: true,
+		},
+		{
+			name:            "commit failures accumulate to the threshold",
+			commitErr:       errors.New("commit write I/O error"),
+			failingCalls:    hidCircuitBreakerThreshold,
+			wantCircuitOpen: true,
+			// 2 reports per failed call, 0 for the circuit-blocked call.
+			wantReports: hidCircuitBreakerThreshold * 2,
+		},
 	}
 
-	if !errors.Is(err, commitErr) {
-		t.Errorf("error: got %v, want wrapping %v", err, commitErr)
-	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	d.mu.RLock()
-	count := d.hidFailCount
-	d.mu.RUnlock()
+			d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
-	if count != 1 {
-		t.Errorf("hidFailCount after commit failure: got %d, want 1", count)
-	}
+			if tc.preloadFailures > 0 {
+				d.mu.Lock()
+				d.hidFailCount = tc.preloadFailures
+				d.mu.Unlock()
+			}
 
-	// Both config and commit were attempted (2 reports recorded).
-	reports := sim.SentReports()
+			sim.sendErr = tc.sendErr
+			sim.commitErr = tc.commitErr
 
-	if len(reports) != 2 {
-		t.Errorf("expected 2 reports (config+commit), got %d", len(reports))
-	}
+			for call := 1; call <= tc.failingCalls; call++ {
+				err := d.deps.setTracking(context.Background(), pixy.StateTracking)
+				if err == nil {
+					t.Fatalf("%s: call %d: expected error, got nil", tc.name, call)
+				}
 
-	// State should NOT have changed because the commit failed.
-	if d.state.Camera != pixy.DesiredIdle {
-		t.Errorf("daemon state changed after commit failure: %s", d.state.Camera)
+				if tc.commitErr != nil && !errors.Is(err, tc.commitErr) {
+					t.Fatalf("%s: call %d: error %v, want wrapping %v", tc.name, call, err, tc.commitErr)
+				}
+
+				d.mu.RLock()
+				count := d.hidFailCount
+				d.mu.RUnlock()
+
+				if want := tc.preloadFailures + call; count != want {
+					t.Fatalf("%s: call %d: hidFailCount = %d, want %d", tc.name, call, count, want)
+				}
+			}
+
+			if tc.wantCircuitOpen {
+				// The circuit is open: the next call is blocked before any Send.
+				err := d.deps.setTracking(context.Background(), pixy.StateTracking)
+				if !errors.Is(err, pixy.ErrPIXYNotConnected) {
+					t.Errorf("%s: circuit-open call: got %v, want ErrPIXYNotConnected", tc.name, err)
+				}
+			}
+
+			reports := sim.SentReports()
+
+			if len(reports) != tc.wantReports {
+				t.Errorf("%s: reports: got %d, want %d", tc.name, len(reports), tc.wantReports)
+			}
+
+			if tc.wantStateUnchanged && d.state.Camera != pixy.DesiredIdle {
+				t.Errorf("%s: daemon state changed after commit failure: %s", tc.name, d.state.Camera)
+			}
+		})
 	}
 }
 
@@ -1018,61 +1040,6 @@ func TestSimulator_DaemonSetGesture_ProtocolBytesValid(t *testing.T) {
 
 	if commitReport[3] != hidInterfaceGesture {
 		t.Errorf("commit[3]: got 0x%02x, want 0x%02x", commitReport[3], hidInterfaceGesture)
-	}
-}
-
-// --- Circuit Breaker: Real Accumulation via Commit Failures ---
-//
-// The commit failure path (device.go:55-65) is the ONLY path that can naturally
-// accumulate hidFailCount to the threshold: it increments without calling
-// probeDevices(), so hidDev stays intact across failures. Config Send failures
-// trigger a re-probe that either resets the counter (device found) or nils
-// hidDev (device not found) — neither can reach threshold naturally.
-
-func TestSimulator_CircuitBreaker_RealAccumulationViaCommitFailures(t *testing.T) {
-	t.Parallel()
-
-	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
-
-	commitErr := errors.New("commit write I/O error")
-	sim.commitErr = commitErr
-
-	// Drive exactly threshold failures. Config succeeds, 200ms sleep, commit fails.
-	// hidDev stays intact because commit failures don't trigger re-probe.
-	for i := 1; i <= hidCircuitBreakerThreshold; i++ {
-		err := d.deps.setTracking(context.Background(), pixy.StateTracking)
-		if err == nil {
-			t.Fatalf("call %d: expected commit error, got nil", i)
-		}
-
-		if !errors.Is(err, commitErr) {
-			t.Fatalf("call %d: error %v, want wrapping %v", i, err, commitErr)
-		}
-
-		d.mu.RLock()
-		count := d.hidFailCount
-		d.mu.RUnlock()
-
-		if count != i {
-			t.Fatalf("call %d: hidFailCount=%d, want %d", i, count, i)
-		}
-	}
-
-	// Circuit is now open — next call returns ErrPIXYNotConnected without Send.
-	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
-
-	if !errors.Is(err, pixy.ErrPIXYNotConnected) {
-		t.Errorf("circuit-open call: got %v, want ErrPIXYNotConnected", err)
-	}
-
-	// Each failed call sent config + commit (2 reports). The circuit-blocked
-	// call sent nothing.
-	reports := sim.SentReports()
-
-	expected := hidCircuitBreakerThreshold * 2
-
-	if len(reports) != expected {
-		t.Errorf("reports: got %d, want %d (2 per failed call, 0 for circuit-blocked)", len(reports), expected)
 	}
 }
 
