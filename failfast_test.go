@@ -8,7 +8,8 @@ import (
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
-	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
 // TestNewUnixListener_FailsFastOnUnlistenablePath pins #191a: a startup
@@ -35,7 +36,7 @@ func TestNewUnixListener_FailsFastOnUnlistenablePath(t *testing.T) {
 		t.Fatal("expected listen failure for unlistenable socket path")
 	}
 
-	if code := errorfamily.ExitCode(err); code == 0 {
-		t.Errorf("expected non-zero exit code for startup listen failure, got %d", code)
-	}
+	// The wrapped error classifies Transient (exit 75, non-zero), so a
+	// family regression here also breaks the fail-fast exit contract.
+	errorfamilytest.AssertFamily(t, err, errorfamily.Transient)
 }
