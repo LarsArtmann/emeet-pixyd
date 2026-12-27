@@ -49,9 +49,7 @@ func TestIntentSurvivesProbeMissAndReplug(t *testing.T) {
 
 	// applyProbeResultLocked installs a real hidraw handle for the reappeared
 	// node; point it back at the simulator so reconcile has a working transport.
-	d.mu.Lock()
-	d.hidDev = sim
-	d.mu.Unlock()
+	setHIDDev(d, sim)
 
 	if got := readCameraState(d); got != pixy.StatePrivacy {
 		t.Fatalf("intent after replug = %q, want %q", got, pixy.StatePrivacy)
@@ -164,9 +162,7 @@ func TestCircuitBreaker_ProbeResetsStrikesOnlyWhenPresent(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredPrivacy, "", "")
 
-	d.mu.Lock()
-	d.hidFailCount = 2
-	d.mu.Unlock()
+	setHIDFailCount(d, 2)
 
 	applyProbe(d, probeResult{VideoDev: testVideoDev, HidrawDev: testHIDDev})
 
@@ -178,9 +174,7 @@ func TestCircuitBreaker_ProbeResetsStrikesOnlyWhenPresent(t *testing.T) {
 		t.Errorf("strike count after present probe = %d, want 0 (reachable device clears strikes)", present)
 	}
 
-	d.mu.Lock()
-	d.hidFailCount = 2
-	d.mu.Unlock()
+	setHIDFailCount(d, 2)
 
 	applyProbe(d, probeResult{})
 

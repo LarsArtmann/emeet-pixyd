@@ -190,9 +190,7 @@ func TestSSEEndpoint_PrivacyChangePatchesDeviceStage(t *testing.T) {
 	initial := datastartest.MustReadNEvents(t, resp.Body, 3)
 	datastartest.RequireEventCount(t, initial, 3)
 
-	d.mu.Lock()
-	d.state.Camera = pixy.DesiredPrivacy
-	d.mu.Unlock()
+	setCameraMode(d, pixy.DesiredPrivacy)
 	d.broadcastStateChanged()
 
 	events := datastartest.MustReadNEvents(t, resp.Body, 3)

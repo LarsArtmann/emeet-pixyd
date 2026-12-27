@@ -35,9 +35,7 @@ func TestIntegration_AutoManageFullLifecycle(t *testing.T) {
 			d.deps.isCameraInUse = func(_ string) bool { return cameraInUse }
 
 			d.deps.setTracking = func(_ context.Context, state pixy.CameraState) error {
-				d.mu.Lock()
-				d.state.Camera = pixy.DesiredCameraMode(state)
-				d.mu.Unlock()
+				setCameraMode(d, pixy.DesiredCameraMode(state))
 
 				trackingCalls = append(trackingCalls, state)
 
@@ -45,9 +43,7 @@ func TestIntegration_AutoManageFullLifecycle(t *testing.T) {
 			}
 
 			d.deps.setAudio = func(_ context.Context, mode pixy.AudioMode) error {
-				d.mu.Lock()
-				d.state.Audio = mode
-				d.mu.Unlock()
+				setAudioMode(d, mode)
 
 				audioCalls = append(audioCalls, mode)
 
@@ -196,9 +192,7 @@ func TestIntegration_AutoManagePrivacyOnlyMode(t *testing.T) {
 			d.deps.isCameraInUse = func(_ string) bool { return cameraInUse }
 
 			d.deps.setTracking = func(_ context.Context, state pixy.CameraState) error {
-				d.mu.Lock()
-				d.state.Camera = pixy.DesiredCameraMode(state)
-				d.mu.Unlock()
+				setCameraMode(d, pixy.DesiredCameraMode(state))
 
 				trackingCalls = append(trackingCalls, state)
 

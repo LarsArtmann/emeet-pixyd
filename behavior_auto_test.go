@@ -104,9 +104,7 @@ func TestBehavior_AudioCycleCompletes(t *testing.T) {
 	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, func(d *Daemon) {
 		d.state.Audio = pixy.AudioNC
 		d.deps.setAudio = func(_ context.Context, m pixy.AudioMode) error {
-			d.mu.Lock()
-			d.state.Audio = m
-			d.mu.Unlock()
+			setAudioMode(d, m)
 
 			audioCalls = append(audioCalls, m)
 
@@ -145,9 +143,7 @@ func TestBehavior_PrivacyToggleRoundTrip(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredPrivacy, testVideoDev, testHIDDev, func(d *Daemon) {
 		d.deps.setTracking = func(_ context.Context, s pixy.CameraState) error {
-			d.mu.Lock()
-			d.state.Camera = pixy.DesiredCameraMode(s)
-			d.mu.Unlock()
+			setCameraMode(d, pixy.DesiredCameraMode(s))
 
 			trackingCalls = append(trackingCalls, s)
 

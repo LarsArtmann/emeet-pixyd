@@ -407,9 +407,7 @@ func TestHandleStream_PrivacyChangeUnblocksStalledWriter(t *testing.T) { //nolin
 		t.Fatal("stream never reached its first stalled write")
 	}
 
-	d.mu.Lock()
-	d.state.Camera = pixy.DesiredPrivacy
-	d.mu.Unlock()
+	setCameraMode(d, pixy.DesiredPrivacy)
 	d.broadcastStateChanged()
 
 	select {

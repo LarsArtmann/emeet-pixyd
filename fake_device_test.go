@@ -87,23 +87,17 @@ func withFakeDevices() testDaemonOption {
 			return pixy.PTZValues{Pan: 0, Tilt: 0, Zoom: pixy.ZoomDefault}, nil
 		}
 		d.deps.setTracking = func(_ context.Context, state pixy.CameraState) error {
-			d.mu.Lock()
-			d.state.Camera = pixy.DesiredCameraMode(state)
-			d.mu.Unlock()
+			setCameraMode(d, pixy.DesiredCameraMode(state))
 
 			return nil
 		}
 		d.deps.setAudio = func(_ context.Context, mode pixy.AudioMode) error {
-			d.mu.Lock()
-			d.state.Audio = mode
-			d.mu.Unlock()
+			setAudioMode(d, mode)
 
 			return nil
 		}
 		d.deps.setGesture = func(_ context.Context, enabled bool) error {
-			d.mu.Lock()
-			d.state.Gesture = enabled
-			d.mu.Unlock()
+			setGestureEnabled(d, enabled)
 
 			return nil
 		}

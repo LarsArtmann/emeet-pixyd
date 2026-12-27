@@ -714,9 +714,7 @@ func TestSimulator_CircuitBreaker_ResetOnSuccess(t *testing.T) {
 	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
 	// Pre-load a partial failure count.
-	d.mu.Lock()
-	d.hidFailCount = 1
-	d.mu.Unlock()
+	setHIDFailCount(d, 1)
 
 	// Successful call should reset count to 0.
 	err := d.deps.setTracking(context.Background(), pixy.StateTracking)
@@ -766,9 +764,7 @@ func (tc injectedFailureCase) preloadFailuresInto(t *testing.T, d *Daemon) {
 		return
 	}
 
-	d.mu.Lock()
-	d.hidFailCount = tc.preloadFailures
-	d.mu.Unlock()
+	setHIDFailCount(d, tc.preloadFailures)
 }
 
 // driveFailingCalls runs tc.failingCalls setTracking calls against the injected

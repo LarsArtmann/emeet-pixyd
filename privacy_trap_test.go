@@ -404,9 +404,7 @@ func TestPrivacyTrapArmedWindowExpiry(t *testing.T) {
 		t.Fatal("trap must be armed right after armPrivacyTrap")
 	}
 
-	d.mu.Lock()
-	d.trapArmedUntil = time.Now().Add(-time.Second)
-	d.mu.Unlock()
+	setTrapArmedUntil(d, time.Now().Add(-time.Second))
 
 	if d.privacyTrapArmed() {
 		t.Error("trap must not stay armed past its window")

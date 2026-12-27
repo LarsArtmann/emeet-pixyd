@@ -305,10 +305,8 @@ func TestSetDeviceState_CircuitBreaker(t *testing.T) {
 
 	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev)
 
-	d.mu.Lock()
-	d.hidDev = &failingHID{err: errors.New("device busy")}
-	d.hidFailCount = hidCircuitBreakerThreshold
-	d.mu.Unlock()
+	setHIDDev(d, &failingHID{err: errors.New("device busy")})
+	setHIDFailCount(d, hidCircuitBreakerThreshold)
 
 	err := d.setDeviceState(
 		context.Background(),
