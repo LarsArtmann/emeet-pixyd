@@ -43,7 +43,7 @@ func TestHandleCallStart_SetsInCall(t *testing.T) {
 func TestHandleCallStart_TracksFromPrivacy(t *testing.T) {
 	t.Parallel()
 
-	d := testAutoDaemon(t, withCameraState(pixy.DesiredPrivacy))
+	d := testAutoDaemon(t)
 
 	d.handleCallStart(context.Background(), pixy.DesiredPrivacy, pixy.AutoFull)
 
@@ -75,7 +75,7 @@ func TestHandleCallStart_TrackingOnlyNoAudio(t *testing.T) {
 func TestHandleCallStart_PrivacyOnlyNoTracking(t *testing.T) {
 	t.Parallel()
 
-	d := testAutoDaemon(t, withCameraState(pixy.DesiredPrivacy))
+	d := testAutoDaemon(t)
 
 	d.handleCallStart(context.Background(), pixy.DesiredPrivacy, pixy.AutoPrivacyOnly)
 
