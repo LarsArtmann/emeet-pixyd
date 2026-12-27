@@ -5,8 +5,8 @@ import (
 	"errors"
 	"os"
 
-	errorfamily "github.com/larsartmann/go-error-family"
 	pixy "github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	errorfamily "github.com/larsartmann/go-error-family"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -30,7 +30,6 @@ var _ = Describe("Wrap and Wrapf", func() {
 
 			wrapped := pixy.Wrap(cause, code, "context message")
 
-			Expect(wrapped).NotTo(BeNil())
 			Expect(errorfamily.Code(wrapped)).To(Equal(code))
 			Expect(wrapped.Error()).To(ContainSubstring("context message"))
 			Expect(errorfamily.Classify(wrapped)).To(Equal(wantFamily))
@@ -50,11 +49,11 @@ var _ = Describe("Wrap and Wrapf", func() {
 	)
 
 	It("returns nil when wrapping a nil error", func() {
-		Expect(pixy.Wrap(nil, "test.code", "context message")).To(BeNil())
+		Expect(pixy.Wrap(nil, "test.code", "context message")).To(Succeed())
 	})
 
 	It("returns nil when wrapping a nil error with formatting", func() {
-		Expect(pixy.Wrapf(nil, "test.code", "context %s", "message")).To(BeNil())
+		Expect(pixy.Wrapf(nil, "test.code", "context %s", "message")).To(Succeed())
 	})
 
 	It("formats the Wrapf arguments into the message", func() {
