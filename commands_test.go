@@ -197,9 +197,7 @@ func TestHandleQueryCommand_Device_UnsupportedEMEET(t *testing.T) {
 
 	// Given a daemon whose probe recognized a fixed EMEET device
 	d := testDaemonNoDevice(t)
-	d.mu.Lock()
-	d.unsupportedHint = "EMEET C960 (USB product ID 0x003f) is recognized but not controllable"
-	d.mu.Unlock()
+	setUnsupportedHint(d, "EMEET C960 (USB product ID 0x003f) is recognized but not controllable")
 
 	// When asking for the device
 	resp := d.handleQueryCommand(context.Background(), []string{cmdDevice})
