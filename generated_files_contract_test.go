@@ -202,14 +202,14 @@ func checkGeneratedHeader(t *testing.T, path string) {
 	}
 	defer f.Close()
 
-	sc := bufio.NewScanner(f)
+	scanner := bufio.NewScanner(f)
 
 	for range 5 {
-		if !sc.Scan() {
+		if !scanner.Scan() {
 			break
 		}
 
-		if generatedHeaderRe.MatchString(sc.Text()) {
+		if generatedHeaderRe.MatchString(scanner.Text()) {
 			return
 		}
 	}
