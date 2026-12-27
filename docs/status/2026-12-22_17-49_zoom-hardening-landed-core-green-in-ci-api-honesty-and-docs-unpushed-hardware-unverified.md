@@ -154,9 +154,9 @@ Ranked by impact. Effort: S under 30 min, M 30 min to 2 h, L over 2 h. "Owner" m
 | 5 | Verify the `preset push` zoom scale and the `speed zoom` unit in the same hardware session (#166, #138, #141) | High | S | Verification |
 | 6 | Stress the readback tests: `-count=20`, `-shuffle=on`, once under deliberate load; record the result | High | S | Quality |
 | 7 | Make the readback timers injectable and convert `TestZoomReadback_*` to a fake clock | High | M | Quality |
-| 8 | Add the nix placeholder and hash-sharing tests to the auto-commit gate (daemon repo) | High | S | Build |
+| 8 | Add the nix placeholder and hash-sharing tests to the auto-commit gate (daemon repo) **→ routed to TODO_LIST.md, the "Extend the auto-commit gate beyond" row** | High | S | Build |
 | 9 | Add a flake or CI check that builds `templPinned` | High | S | Build |
-| 10 | Fix BuildFlow's hash fixer to restore what it re-derives on exit | High | M | Build |
+| 10 | Fix BuildFlow's hash fixer to restore what it re-derives on exit **→ routed to TODO_LIST.md, the "File the nix-hash-fix placeholder-repair gap upstream" row** | High | M | Build |
 | 11 | Commit a mutation harness that runs on a scratch copy with a restore trap, a sha256 gate and a per-mutant compile check | Medium | M | Quality |
 | 12 | Panel: show a visible "position unknown" hint instead of silent home placeholders | Medium | S | Feature |
 | 13 | `GET /api/status`: additive `ptz` and `ptzKnown` fields with contract tests and regenerated document | Medium | M | Feature |
@@ -164,7 +164,7 @@ Ranked by impact. Effort: S under 30 min, M 30 min to 2 h, L over 2 h. "Owner" m
 | 15 | OTel counter for failed position reads and a gauge for the unknown-position state | Medium | S | Feature |
 | 16 | Degraded reason "camera position unreadable" in panel and health after N seconds | Medium | M | Feature |
 | 17 | Protect sliders from the settle-broadcast morph while being dragged; add a browser spec | Medium | M | Bug risk |
-| 18 | Fuzz target for the `v4l2-ctl` output parser; update the CI fuzz list | Medium | S | Quality |
+| 18 | Fuzz target for the `v4l2-ctl` output parser; update the CI fuzz list **→ routed to TODO_LIST.md, the "Add a fuzz target for the" row** | Medium | S | Quality |
 | 19 | Playwright panel spec: keyboard zoom at the limit sends nothing, held key steps, `aria-valuetext` is `120%` | Medium | S | Quality |
 | 20 | Run `pnpm test:e2e` and `html-validate dist` on the final tree | Medium | S | Verification |
 | 21 | Run `goreleaser release --snapshot` on the final tree | Medium | S | Verification |
@@ -181,7 +181,7 @@ Ranked by impact. Effort: S under 30 min, M 30 min to 2 h, L over 2 h. "Owner" m
 | 32 | Check README and landing copy for zoom claims against the new behaviour | Low | S | Documentation |
 | 33 | OpenAPI: a second 503 example for `getPTZ` (`ptz.position_unknown`) beside the offline one | Low | S | Documentation |
 | 34 | `status`: add a hint line when the position is unknown ("an absolute move works") | Low | S | Feature |
-| 35 | Screen-reader check of the zoom slider (part of #200) | Low | S | Verification |
+| 35 | Screen-reader check of the zoom slider (part of #200) **→ routed to TODO_LIST.md, the "Execute the accessibility + real-device checklists" row** | Low | S | Verification |
 | 36 | Property test: N relative steps of k from a known base land on `clamp(base + N * k)` over random scripts | Low | S | Quality |
 | 37 | Zoom slider on narrow screens: confirm the 50-step range is usable by touch | Low | S | Feature |
 | 38 | Harvest this section into `TODO_LIST.md` and `ROADMAP.md` | Medium | S | Documentation |
