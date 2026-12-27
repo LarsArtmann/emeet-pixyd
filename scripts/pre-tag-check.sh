@@ -222,7 +222,7 @@ gate_goreleaser_version() {
   # TODO #309: one GoReleaser for local, pre-tag and CI; runs first because
   # a wrong binary also invalidates the goreleaser and snapshot gates below.
   local rc=0 out ci_version local_version
-  out="$(${ROOT}/scripts/check-goreleaser-version.sh 2>&1)" || rc=$?
+  out="$("${ROOT}/scripts/check-goreleaser-version.sh" 2>&1)" || rc=$?
   printf '%s\n' "${out}"
   ci_version="$(printf '%s\n' "${out}" | sed -n 's/^CI GoReleaser.*: //p' | sed -n '1p')"
   local_version="$(printf '%s\n' "${out}" | sed -n 's/^goreleaser on PATH.*: //p' | sed -n '1p')"
