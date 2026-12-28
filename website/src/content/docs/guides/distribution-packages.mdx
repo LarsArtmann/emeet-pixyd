@@ -1,0 +1,147 @@
+---
+title: Distribution packages
+description: What the .deb, .rpm and Arch packages contain, how to install and remove them, and how to verify a downloaded file
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Since v0.7.0 every release ships native packages next to the tarballs. One install brings the daemon, the udev rules, and the systemd user service, and the package manager knows how to remove all of it again. The [Installation](/getting-started/installation/) guide's native package tab is the short path; this page has the details.
+
+## What ships
+
+Each release on [github.com/LarsArtmann/emeet-pixyd/releases](https://github.com/LarsArtmann/emeet-pixyd/releases) carries three package formats for three architectures. The file names follow the pattern `emeet-pixyd_linux_<arch><extension>`:
+
+| Format | Extension | Family |
+| ------ | --------- | ------ |
+| Debian package | `.deb` | Debian, Ubuntu, Raspberry Pi OS, Mint |
+| RPM package | `.rpm` | Fedora, RHEL, openSUSE |
+| Arch package | `.pkg.tar.zst` | Arch Linux, Manjaro |
+
+| Architecture | Machines |
+| ------------ | -------- |
+| `amd64` | desktops and laptops (Intel, AMD) |
+| `arm64` | Raspberry Pi 3 (64-bit OS), Pi 4, Pi 5, ARM laptops |
+| `armv7` | Raspberry Pi 2 or 32-bit OS on a Pi 3 |
+
+For example, the amd64 Debian package is `emeet-pixyd_linux_amd64.deb`. Because the file names carry no version, the stable `https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/...` URLs always work.
+
+## Install
+
+Download the file that matches your architecture and format, then install it with your package manager (amd64 as the example):
+
+<Tabs>
+<TabItem label="Debian / Ubuntu">
+
+```bash
+curl -fLO https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.deb
+sudo apt install ./emeet-pixyd_linux_amd64.deb
+```
+
+</TabItem>
+<TabItem label="Fedora">
+
+```bash
+curl -fLO https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.rpm
+sudo dnf install ./emeet-pixyd_linux_amd64.rpm
+```
+
+</TabItem>
+<TabItem label="Arch">
+
+```bash
+curl -fLO https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download/emeet-pixyd_linux_amd64.pkg.tar.zst
+sudo pacman -U ./emeet-pixyd_linux_amd64.pkg.tar.zst
+```
+
+</TabItem>
+</Tabs>
+
+The install script inside every package prints the two steps that remain, run as the desktop user who runs the calls:
+
+1. Enable and start the service:
+
+```bash
+systemctl --user enable --now emeet-pixyd.service
+```
+
+2. Log out and back in once, so `uaccess` grants your user the camera device node. No replug is needed: the install script already reloaded the udev rules.
+
+Then check the daemon, using the `emeet-pixy` symlink the package installs:
+
+```bash
+emeet-pixy --version
+emeet-pixyd status
+```
+
+## What the package installs
+
+| File | Purpose |
+| ---- | ------- |
+| `/usr/bin/emeet-pixyd` | the daemon binary |
+| `/usr/bin/emeet-pixy` | symlink to `emeet-pixyd`, a shorter name for the CLI |
+| `/usr/lib/udev/rules.d/70-emeet-pixy.rules` | udev rules giving your user access to the camera (hidraw and video4linux) |
+| `/usr/lib/systemd/user/emeet-pixyd.service` | the systemd **user** unit |
+| `/usr/share/man/man1/emeet-pixyd.1.gz` and `/usr/share/man/man1/emeet-pixy.1.gz` | manual pages: `man emeet-pixyd` lists every command, file, and environment variable |
+| `/usr/share/metainfo/io.github.larsartmann.emeet-pixyd.metainfo.xml` | AppStream metadata, so software centers can offer the package when a supported camera is plugged in |
+| `/usr/share/doc/emeet-pixyd/README.md` and `copyright` | documentation and license (Debian family) |
+| `/usr/share/licenses/emeet-pixyd/LICENSE` | license (Fedora and Arch families) |
+| `/usr/share/doc/emeet-pixyd/CHANGELOG.md` | release history (Fedora and Arch families; the Debian and rpm changelogs are generated from the package changelog) |
+
+Helper tools (`v4l-utils`, `ffmpeg`, `wireplumber`, `libnotify`) are recommended, not required: a missing one only disables its feature, which the daemon reports at startup.
+
+## Uninstall
+
+```bash
+# Debian family
+sudo apt remove emeet-pixyd
+
+# Fedora family
+sudo dnf remove emeet-pixyd
+
+# Arch family
+sudo pacman -R emeet-pixyd
+```
+
+The removal script reloads the udev rules so the camera access rules the package installed stop applying.
+
+## Verify a download
+
+Every release publishes a `checksums.txt` and signs it. To check a downloaded package:
+
+```bash
+curl -fsSL -O https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.7.0/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+```
+
+`--ignore-missing` checks only the files present in the directory, so you verify exactly what you downloaded.
+
+The release also carries two kinds of cryptographic proof, both produced by the release workflow itself:
+
+**Build provenance (SLSA attestation).** One attestation covers every tarball and package listed in `checksums.txt`:
+
+```bash
+gh attestation verify emeet-pixyd_linux_amd64.deb --repo LarsArtmann/emeet-pixyd \
+  --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
+  --source-ref refs/tags/v0.7.0
+```
+
+**Signature of the checksums file** (cosign, keyless via GitHub OIDC):
+
+```bash
+nix shell nixpkgs#cosign -c cosign verify-blob checksums.txt \
+  --bundle checksums.txt.bundle.json \
+  --certificate-identity-regexp '^https://github\.com/LarsArtmann/emeet-pixyd/\.github/workflows/release\.yml@refs/tags/' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+```
+
+`gh attestation verify checksums.txt` fails by design: the checksums file is signed, not attested.
+
+## Troubleshooting
+
+The daemon runs as a **user service**, so it only sees the camera when the udev rule has granted your user access. After installing, log out and back in once (see [Install](#install)). If the camera is still not found without a re-login, reload and retrigger udev as root:
+
+```bash
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+`emeet-pixyd status` tells you what the daemon sees; the [Troubleshooting](/troubleshooting/) page has the next steps.
