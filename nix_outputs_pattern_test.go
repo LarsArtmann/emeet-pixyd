@@ -64,6 +64,10 @@ func TestNixFlake_OutputsPatternNamesEveryInput(t *testing.T) {
 	}
 
 	for _, name := range patternNames {
+		if name == "self" {
+			continue
+		}
+
 		if !slices.Contains(inputNames, name) {
 			t.Fatalf("%s: the outputs pattern names %q, which the inputs block does not declare: %v", flakePath, name, inputNames)
 		}
