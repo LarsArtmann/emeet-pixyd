@@ -127,26 +127,27 @@
 
           # TODO #301: the devShell dprint wrapper (dprintWrapped) resolves the
           # plugin URLs of the root dprint.json (its single source, parsed
-          # below) to store files, so fmt/check never download. The hashes use
-          # fetchurl's base32 `sha256` attr because nix_hashes_test.go forbids
-          # new SRI hash literals in flake.nix outside templPinned. Bump
-          # protocol: bump the URL in dprint.json, then
+          # below) to store files, so fmt/check never download. The hashes are
+          # SRI, like every hash literal in this file; nix_hashes_test.go
+          # pins exactly the three below as the only SRI literals outside
+          # templPinned and rejects a legacy base32 one anywhere. Bump
+          # protocol: bump the URL in dprint.json, run
           #   nix store prefetch-file --hash-type sha256 <new-url>
-          # and paste the hash here converted with nix hash convert.
+          # and paste the printed sha256-... here under the new URL.
           dprintUrls = (builtins.fromJSON (builtins.readFile ./dprint.json)).plugins;
           dprintPluginHashes = {
             "https://plugins.dprint.dev/json-0.23.0.wasm" =
-              "0g24762lac11cm6dx7ay278yizb6qjial48sk3c6ppr72iy1n7ry";
+              "sha256-Ph8bfBQn32vYmBoRqqLEZv3o0RFend5MZSEwRYU5RDw=";
             "https://plugins.dprint.dev/g-plane/pretty_yaml-v0.6.0.wasm" =
-              "1bh1pbpbkhbmj75c8jdhxlg5g9b90yhg681mnaqpwca0f3dgv8j0";
+              "sha256-QKL92nBAMX6xsjUg86AHaaVXHu2wScTKkXXBue66Aa4=";
             "https://plugins.dprint.dev/dockerfile-0.4.1.wasm" =
-              "155pgi4y1q410zzhcvcz7wa65wzqa7sj21ixml9pv2a4syqkd5fw";
+              "sha256-3JU2sddEiX0TrT0GIfVR+PNiFD+fbQb/B4Hg4El8t5Q=";
           };
           dprintPlugins = map (
             url:
             pkgs.fetchurl {
               inherit url;
-              sha256 =
+              hash =
                 dprintPluginHashes.${url}
                   or (throw "no hash for dprint plugin ${url}; add one to dprintPluginHashes in flake.nix (nix store prefetch-file --hash-type sha256)");
             }
