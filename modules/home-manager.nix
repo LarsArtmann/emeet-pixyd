@@ -133,7 +133,7 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable ({
+  config = lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
 
     systemd.user.services.emeet-pixyd = {
@@ -198,5 +198,5 @@ in
         WantedBy = [ "default.target" ];
       };
     };
-  });
+  };
 }
