@@ -1,20 +1,36 @@
 ---
 import SectionHeader from './SectionHeader.astro';
 
-const crops = [
+type Callout = { label: string; x: number; y: number; dx?: number; dy?: number };
+
+const crops: { src: string; avif: string; alt: string; caption: string; width: number; height: number; maxWidth: string; callouts: Callout[] }[] = [
   {
     src: '/screenshots/webui-modes.webp',
+    avif: '/screenshots/webui-modes.avif',
     alt: 'The three camera mode cards of the web panel: Track follows movement, Idle stands by, Privacy covers the lens',
     caption: 'One click switches the camera between tracking, idle and a covered lens.',
     width: 1120,
     height: 176,
+    maxWidth: 'max-w-full',
+    callouts: [
+      { label: 'Track', x: 16.2, y: 41, dy: -0.9 },
+      { label: 'Idle', x: 47.2, y: 41, dy: -0.9 },
+      { label: 'Privacy', x: 78.4, y: 41, dy: -0.9 },
+    ],
   },
   {
     src: '/screenshots/webui-audio-settings.webp',
+    avif: '/screenshots/webui-audio-settings.avif',
     alt: 'The audio segment with Noise Cancel, Live and Original, and the settings toggles for gesture control and auto mode',
     caption: 'Microphone mode, gesture control and auto mode, all in the same panel.',
     width: 540,
     height: 318,
+    maxWidth: 'max-w-md',
+    callouts: [
+      { label: 'Microphone mode', x: 21.7, y: 24, dy: -0.9 },
+      { label: 'Gesture control', x: 89.4, y: 68.2, dx: -1.4 },
+      { label: 'Auto mode', x: 89.4, y: 87.1, dx: -1.4 },
+    ],
   },
 ];
 ---
@@ -31,11 +47,28 @@ const crops = [
 
   <div class="max-w-3xl space-y-8">
     {crops.map((crop) => (
-      <figure>
-        <div class:list={["rounded-xl border border-border bg-bg-card-solid overflow-hidden", crop.width > 1000 ? "max-w-full" : "max-w-md"]}>
-          <img src={crop.src} alt={crop.alt} width={crop.width} height={crop.height} loading="lazy" decoding="async" class="w-full h-auto block" />
+      <figure class="m-0">
+        <div class:list={["relative rounded-xl border border-border bg-bg-card-solid overflow-hidden", crop.maxWidth]}>
+          <picture>
+            <source type="image/avif" srcset={crop.avif} />
+            <img src={crop.src} alt={crop.alt} width={crop.width} height={crop.height} loading="lazy" decoding="async" class="w-full h-auto block" />
+          </picture>
+          <div aria-hidden="true" class="absolute inset-0 pointer-events-none">
+            {crop.callouts.map((callout, index) => (
+              <span
+                class="absolute flex items-center justify-center w-6 h-6 rounded-full bg-[#7c3aed] text-white text-xs font-bold leading-none select-none"
+                style={`left: ${callout.x}%; top: ${callout.y}%; transform: translate(calc(-50% + ${(callout.dx ?? 0) * 1.25}rem), calc(-50% + ${(callout.dy ?? 0) * 1.25}rem));`}
+                data-showcase-badge
+              >{index + 1}</span>
+            ))}
+          </div>
         </div>
         <figcaption class="mt-2 text-xs text-text-muted">{crop.caption}</figcaption>
+        <ol class="mt-1 ps-5 list-decimal text-xs text-text-muted space-y-0.5">
+          {crop.callouts.map((callout) => (
+            <li>{callout.label}</li>
+          ))}
+        </ol>
       </figure>
     ))}
   </div>
