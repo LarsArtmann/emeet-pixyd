@@ -5,6 +5,40 @@
     <meta name="viewport" content="width=1920, height=1080" />
     <script src="assets/gsap.min.js"></script>
     <style>
+      /* Site fonts, shipped locally (fonts hermetic rule — no network). */
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/fonts/space-grotesk-latin-500-normal.woff2")
+          format("woff2");
+        font-weight: 500;
+        font-style: normal;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "Space Grotesk";
+        src: url("assets/fonts/space-grotesk-latin-700-normal.woff2")
+          format("woff2");
+        font-weight: 700;
+        font-style: normal;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("assets/fonts/jetbrains-mono-latin-400-normal.woff2")
+          format("woff2");
+        font-weight: 400;
+        font-style: normal;
+        font-display: block;
+      }
+      @font-face {
+        font-family: "JetBrains Mono";
+        src: url("assets/fonts/jetbrains-mono-latin-700-normal.woff2")
+          format("woff2");
+        font-weight: 700;
+        font-style: normal;
+        font-display: block;
+      }
+
       * {
         margin: 0;
         padding: 0;
@@ -16,21 +50,21 @@
         width: 1920px;
         height: 1080px;
         overflow: hidden;
-        background: #0d0b0a;
+        background: #0d0a09;
       }
       #root {
         position: relative;
         width: 100%;
         height: 100%;
-        background: #0d0b0a;
+        background: #0d0a09;
         overflow: hidden;
-        font-family:
-          ui-sans-serif,
-          system-ui,
-          -apple-system,
-          "Segoe UI",
-          sans-serif;
+        font-family: "Space Grotesk", ui-sans-serif, system-ui, -apple-system,
+          "Segoe UI", sans-serif;
         color: #f4f4f5;
+      }
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas,
+          monospace;
       }
       .glow {
         position: absolute;
@@ -38,7 +72,7 @@
         top: 42%;
         width: 1500px;
         height: 900px;
-        transform: translate(-50%, -50%);
+        margin: -450px 0 0 -750px;
         background: radial-gradient(
           closest-side,
           rgba(139, 92, 246, 0.16),
@@ -53,12 +87,10 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        opacity: 0;
-        visibility: hidden;
+        padding-bottom: 150px;
       }
-      .mono {
-        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      }
+
+      /* ---- Scene 1 — Title ---- */
       .eyebrow {
         color: #8b5cf6;
         font-size: 26px;
@@ -81,12 +113,14 @@
         font-size: 34px;
         color: #a1a1aa;
       }
+
+      /* ---- Scene 2 — Problem ---- */
       .h2 {
         font-size: 84px;
         font-weight: 700;
         letter-spacing: -0.02em;
         color: #f4f4f5;
-        margin-bottom: 90px;
+        margin-bottom: 80px;
       }
       .cards {
         display: flex;
@@ -111,7 +145,7 @@
         color: #f87171;
       }
       .badge {
-        margin-top: 70px;
+        margin-top: 64px;
         padding: 20px 44px;
         border: 2px solid #f87171;
         border-radius: 14px;
@@ -119,180 +153,824 @@
         font-size: 30px;
         letter-spacing: 0.12em;
       }
-      .panel {
-        width: 1420px;
-        height: 560px;
-        background: #131110;
-        border: 1px solid #262220;
-        border-radius: 26px;
-        padding: 40px 44px;
+
+      /* ---- Scenes 3 & 4 — camera viewport ---- */
+      .viewport-wrap {
         display: flex;
         flex-direction: column;
-        gap: 26px;
-        box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55);
-      }
-      .panel-top {
-        display: flex;
-        gap: 40px;
-        flex: 1;
+        align-items: center;
       }
       .viewport {
         position: relative;
-        width: 680px;
-        background: #0c0a09;
-        border: 1px solid #201d1b;
-        border-radius: 16px;
+        width: 1040px;
+        height: 585px;
+        background: radial-gradient(
+          ellipse at 50% 42%,
+          #17131c 0%,
+          #0a0808 62%,
+          #060505 100%
+        );
+        border: 1px solid #241d2c;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
       }
-      .call-label {
+      .scanlines {
         position: absolute;
-        top: 22px;
-        left: 26px;
-        color: #f87171;
-        font-size: 24px;
-        letter-spacing: 0.18em;
+        inset: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.025) 0 1px,
+          transparent 1px 4px
+        );
+        pointer-events: none;
       }
-      .face-dot {
+      .vp-label {
+        position: absolute;
+        top: 24px;
+        left: 28px;
+        color: #a78bfa;
+        font-size: 24px;
+        letter-spacing: 0.22em;
+      }
+      .vp-label.red {
+        color: #f87171;
+      }
+      .face-box {
+        position: absolute;
+        left: 50%;
+        top: 46%;
+        width: 180px;
+        height: 210px;
+        margin: -105px 0 0 -90px;
+      }
+      .face-box .bracket {
+        position: absolute;
+        width: 34px;
+        height: 34px;
+        border: 4px solid #8b5cf6;
+      }
+      .face-box .bracket.tl {
+        left: 0;
+        top: 0;
+        border-right: none;
+        border-bottom: none;
+        border-radius: 6px 0 0 0;
+      }
+      .face-box .bracket.tr {
+        right: 0;
+        top: 0;
+        border-left: none;
+        border-bottom: none;
+        border-radius: 0 6px 0 0;
+      }
+      .face-box .bracket.bl {
+        left: 0;
+        bottom: 0;
+        border-right: none;
+        border-top: none;
+        border-radius: 0 0 0 6px;
+      }
+      .face-box .bracket.br {
+        right: 0;
+        bottom: 0;
+        border-left: none;
+        border-top: none;
+        border-radius: 0 0 6px 0;
+      }
+      .face-box .box-label {
+        position: absolute;
+        top: -42px;
+        left: 0;
+        padding: 5px 14px;
+        border-radius: 8px;
+        background: rgba(139, 92, 246, 0.16);
+        border: 1px solid rgba(139, 92, 246, 0.55);
+        color: #c4b5fd;
+        font-size: 20px;
+        letter-spacing: 0.14em;
+        white-space: nowrap;
+      }
+      /* Iris blades (scene 4): rotated wrappers stay CSS-only, inner nodes tween. */
+      .iris {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .iris .seam-span {
         position: absolute;
         left: 50%;
         top: 50%;
+        width: 0;
+        height: 0;
+      }
+      .iris .seam {
+        position: absolute;
+        left: -1px;
+        top: -600px;
+        width: 2px;
+        height: 1200px;
+        background: rgba(139, 92, 246, 0.28);
+        opacity: 0;
+      }
+      .iris .cover {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 2400px;
+        height: 2400px;
+        margin: -1200px 0 0 -1200px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 46%, #120e14 0%, #070505 58%, #030202 100%);
+      }
+      .privacy-state {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+      }
+      .privacy-state svg {
+        width: 84px;
+        height: 84px;
+        color: #f87171;
+      }
+      .privacy-state .state-text {
+        font-size: 34px;
+        color: #e4e4e7;
+      }
+      .variants {
+        display: flex;
+        gap: 6px;
+        margin-top: 34px;
+        padding: 6px;
+        background: #12100e;
+        border: 1px solid #262220;
+        border-radius: 12px;
+      }
+      .variants .seg {
+        padding: 13px 30px;
+        border-radius: 8px;
+        font-size: 22px;
+        color: #a1a1aa;
+        background: transparent;
+      }
+      .variants .seg.active {
+        background: #341d5c;
+        color: #d8ccf6;
+      }
+
+      /* ---- Scene 5 — web panel recreation (real panel palette) ---- */
+      .panel-card {
+        width: 1560px;
+        height: 764px;
+        background: #0a0c10;
+        border: 1px solid #252a38;
+        border-radius: 18px;
+        padding: 24px 28px;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+      }
+      .p-header {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #252a38;
+      }
+      .p-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .p-brand svg {
+        width: 34px;
+        height: 34px;
+        color: #5b8def;
+      }
+      .p-brand .p-title {
+        font-size: 27px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #e8ecf3;
+      }
+      .p-header-meta {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .p-sse {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #4cc88a;
+        box-shadow: 0 0 10px rgba(76, 200, 138, 0.8);
+      }
+      .p-online {
+        font-size: 17px;
+        padding: 7px 18px;
+        border-radius: 9px;
+        color: #4cc88a;
+        background: rgba(76, 200, 138, 0.12);
+        border: 1px solid rgba(76, 200, 138, 0.3);
+      }
+      .p-body {
+        display: flex;
+        gap: 22px;
+        flex: 1;
+        padding-top: 16px;
+        min-height: 0;
+      }
+      .p-col-left {
+        width: 700px;
+        display: flex;
+        flex-direction: column;
+      }
+      .p-preview {
+        position: relative;
+        width: 700px;
+        height: 394px;
+        background: #06070a;
+        border: 1px solid #252a38;
+        border-radius: 12px;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .p-live {
+        position: absolute;
+        top: 16px;
+        left: 18px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #4cc88a;
+        font-size: 19px;
+        letter-spacing: 0.18em;
+      }
+      .p-live .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #4cc88a;
+        box-shadow: 0 0 10px rgba(76, 200, 138, 0.8);
+      }
+      .p-face {
+        position: absolute;
+        left: 50%;
+        top: 47%;
         width: 120px;
         height: 120px;
         margin: -60px 0 0 -60px;
         border-radius: 50%;
         border: 3px solid #8b5cf6;
+        box-shadow: 0 0 26px rgba(139, 92, 246, 0.45);
         display: flex;
         align-items: center;
         justify-content: center;
       }
-      .face-dot .core {
-        width: 58px;
-        height: 58px;
+      .p-face .core {
+        width: 56px;
+        height: 56px;
         border-radius: 50%;
         background: radial-gradient(circle, #a78bfa 0%, #7c3aed 70%);
         filter: blur(1px);
       }
-      .controls {
-        flex: 1;
+      .p-snap {
+        position: absolute;
+        right: 16px;
+        bottom: 14px;
         display: flex;
-        flex-direction: column;
-      }
-      .section-label {
-        color: #d4d4d8;
-        font-size: 22px;
-        letter-spacing: 0.3em;
-        margin-bottom: 20px;
-      }
-      .modes {
-        display: flex;
-        gap: 18px;
-      }
-      .mode {
-        width: 148px;
-        padding: 20px 0;
-        text-align: center;
-        background: #1a1715;
-        border: 1px solid #2a2624;
-        border-radius: 12px;
-      }
-      .mode .m-name {
-        font-size: 24px;
-        font-weight: 700;
-        color: #f4f4f5;
-      }
-      .mode .m-desc {
-        font-size: 15px;
-        color: #a1a1aa;
-        margin-top: 8px;
-      }
-      .mode.active {
-        border-color: #22c55e;
-        box-shadow: 0 0 24px rgba(34, 197, 94, 0.28);
-      }
-      .mode.active .m-name {
-        color: #22c55e;
-      }
-      .audio {
-        display: flex;
-        margin-top: 6px;
-        border-radius: 12px;
-        overflow: hidden;
-        border: 1px solid #2a2624;
-      }
-      .seg {
-        width: 150px;
-        padding: 18px 0;
-        text-align: center;
-        font-size: 21px;
-        color: #d4d4d8;
-        background: #1a1715;
-      }
-      .seg.active {
-        background: #4c1d95;
-        color: #ede9fe;
-      }
-      .ptz {
-        display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 20px;
+        gap: 10px;
+        padding: 10px 18px;
+        border-radius: 9px;
+        background: rgba(32, 37, 48, 0.9);
+        border: 1px solid #303648;
+        color: #c5cbe0;
+        font-size: 18px;
       }
-      .radar {
+      .p-snap svg {
+        width: 22px;
+        height: 22px;
+      }
+      .p-pos-card {
+        margin-top: 14px;
+        flex: 1;
+        background: #13161d;
+        border: 1px solid #252a38;
+        border-radius: 12px;
+        padding: 12px 16px 10px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      .p-pos-card .p-card-title {
+        font-size: 15px;
+        margin-bottom: 6px;
+      }
+      .p-card-title {
+        font-size: 18px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: #8a93a8;
+        font-weight: 600;
+        margin-bottom: 12px;
+      }
+      .p-pos-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex: 1;
+        min-height: 0;
+      }
+      .p-radar {
         position: relative;
-        width: 150px;
-        height: 150px;
-      }
-      .radar .ring {
-        position: absolute;
-        inset: 0;
-        border: 1px solid #3a3634;
+        width: 112px;
+        height: 112px;
         border-radius: 50%;
+        background: radial-gradient(circle at center, #1a1e28 0%, #06070a 100%);
+        border: 1px solid #252a38;
+        flex-shrink: 0;
+        overflow: hidden;
       }
-      .radar .ring.inner {
-        inset: 28px;
-      }
-      .radar .cross-h,
-      .radar .cross-v {
+      .p-radar .cross-h,
+      .p-radar .cross-v {
         position: absolute;
-        background: #3a3634;
+        background: #252a38;
       }
-      .radar .cross-h {
-        left: 0;
-        right: 0;
+      .p-radar .cross-h {
+        left: 8%;
+        right: 8%;
         top: 50%;
         height: 1px;
       }
-      .radar .cross-v {
-        top: 0;
-        bottom: 0;
+      .p-radar .cross-v {
+        top: 8%;
+        bottom: 8%;
         left: 50%;
         width: 1px;
       }
-      .radar .dot {
+      .p-radar .ring {
         position: absolute;
-        width: 20px;
-        height: 20px;
-        margin: -10px 0 0 -10px;
         left: 50%;
         top: 50%;
+        width: 60%;
+        height: 60%;
+        transform: translate(-50%, -50%);
+        border: 1px solid #252a38;
         border-radius: 50%;
-        background: #a78bfa;
-        box-shadow: 0 0 18px rgba(139, 92, 246, 0.9);
+        opacity: 0.6;
       }
-      .readouts {
+      .p-radar .zoom-ring {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 56px;
+        height: 56px;
+        margin: -28px 0 0 -28px;
+        border: 1px solid #5b8def;
+        border-radius: 50%;
+        opacity: 0.35;
+      }
+      .p-radar .dot {
+        position: absolute;
+        left: 64%;
+        top: 40%;
+        width: 13px;
+        height: 13px;
+        margin: -6.5px 0 0 -6.5px;
+        border-radius: 50%;
+        background: #5b8def;
+        box-shadow: 0 0 12px 2px rgba(91, 141, 239, 0.55);
+      }
+      .p-sliders {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .p-slider-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .p-slider-row .lab {
+        width: 52px;
+        font-size: 17px;
+        color: #c5cbe0;
+      }
+      .p-track {
+        position: relative;
+        width: 210px;
+        height: 5px;
+        border-radius: 2.5px;
+        background: #202530;
+      }
+      .p-track .fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        border-radius: 3px;
+        background: #5b8def;
+        transform-origin: left center;
+      }      .p-track .thumb {
+        position: absolute;
+        top: 50%;
+        width: 15px;
+        height: 15px;
+        margin: -7.5px 0 0 -7.5px;
+        border-radius: 50%;
+        background: #e8ecf3;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+      }
+      .p-slider-row .val {
+        width: 66px;
         text-align: right;
-        color: #d4d4d8;
-        font-size: 22px;
-        line-height: 1.9;
+        font-size: 17px;
+        color: #9db4ef;
       }
-      .readouts .val {
-        color: #a78bfa;
+      .p-pos-right {
+        width: 190px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
       }
-      .status-strip {
-        height: 64px;
-        background: #0c0a09;
-        border: 1px solid #201d1b;
+      .p-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 9px 0;
+        border-radius: 9px;
+        background: #202530;
+        border: 1px solid #303648;
+        color: #c5cbe0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .p-kbd {
+        padding: 2px 9px;
+        border-radius: 5px;
+        background: #06070a;
+        border: 1px solid #303648;
+        color: #8a93a8;
+        font-size: 14px;
+      }
+      .p-presets {
+        border-top: 1px solid #252a38;
+        padding-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .p-presets .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .p-presets .head .lab {
+        font-size: 15px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #8a93a8;
+        font-weight: 600;
+      }
+      .p-presets .head .right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .p-count {
+        font-size: 14px;
+        color: #8a93a8;
+      }
+      .p-mini-btn {
+        padding: 5px 14px;
+        border-radius: 7px;
+        background: #202530;
+        border: 1px solid #303648;
+        color: #c5cbe0;
+        font-size: 15px;
+      }
+      .p-chips {
+        display: flex;
+        gap: 8px;
+      }
+      .p-chip {
+        padding: 5px 12px;
+        border-radius: 8px;
+        background: #1a1e28;
+        border: 1px solid #303648;
+        color: #c5cbe0;
+        font-size: 15px;
+      }
+      .p-col-right {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+        min-width: 0;
+      }
+      .p-modes {
+        display: flex;
+        gap: 14px;
+      }
+      .p-mode {
+        position: relative;
+        flex: 1;
+        padding: 20px 10px 16px;
+        background: #13161d;
+        border: 1px solid #252a38;
         border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+        text-align: center;
       }
+      .p-mode svg {
+        width: 42px;
+        height: 42px;
+        color: #8a93a8;
+      }
+      .p-mode .m-name {
+        font-size: 23px;
+        font-weight: 600;
+        color: #c5cbe0;
+      }
+      .p-mode .m-desc {
+        font-size: 16px;
+        color: #8a93a8;
+      }
+      .p-mode .p-kbd {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+      }
+      .p-mode.track-active {
+        border-color: #4cc88a;
+        background: rgba(76, 200, 138, 0.12);
+        box-shadow: 0 0 0 1px rgba(76, 200, 138, 0.3), 0 0 24px rgba(76, 200, 138, 0.25);
+      }
+      .p-mode.track-active svg,
+      .p-mode.track-active .m-name {
+        color: #4cc88a;
+      }
+      .p-segbar {
+        display: flex;
+        gap: 4px;
+        background: #06070a;
+        border: 1px solid #252a38;
+        border-radius: 9px;
+        padding: 4px;
+      }
+      .p-segbar .seg {
+        flex: 1;
+        padding: 10px 0;
+        border-radius: 6px;
+        text-align: center;
+        font-size: 18px;
+        color: #8a93a8;
+      }
+      .p-segbar .seg.active {
+        background: #202530;
+        color: #5b8def;
+        font-weight: 600;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+      .p-small-card {
+        background: #13161d;
+        border: 1px solid #252a38;
+        border-radius: 12px;
+        padding: 16px 20px;
+      }
+      .p-small-card .p-card-title {
+        margin-bottom: 10px;
+      }
+      .p-toggle-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 7px 0;
+      }
+      .p-toggle-row + .p-toggle-row {
+        border-top: 1px solid #1c212c;
+      }
+      .p-toggle-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .p-toggle-label {
+        font-size: 20px;
+        color: #c5cbe0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .p-badge-mini {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 3px 9px;
+        border-radius: 5px;
+        background: rgba(91, 141, 239, 0.15);
+        color: #5b8def;
+      }
+      .p-toggle-desc {
+        font-size: 15px;
+        color: #8a93a8;
+      }
+      .p-toggle {
+        position: relative;
+        width: 46px;
+        height: 26px;
+        border-radius: 13px;
+        background: #202530;
+        border: 1px solid #303648;
+        flex-shrink: 0;
+      }
+      .p-toggle .knob {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #e8ecf3;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+      .p-toggle.on {
+        background: #4cc88a;
+        border-color: #4cc88a;
+      }
+      .p-footer {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid #252a38;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .p-ghost {
+        padding: 8px 22px;
+        border-radius: 8px;
+        border: 1px solid #252a38;
+        color: #8a93a8;
+        font-size: 17px;
+        background: transparent;
+      }
+      .p-model {
+        margin-left: auto;
+        font-size: 16px;
+        color: #8a93a8;
+        letter-spacing: 0.08em;
+      }
+
+      /* ---- Scene 6 — Waybar ---- */
+      .waybar-stage {
+        position: absolute;
+        inset: 0;
+      }
+      .waybar-bar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 74px;
+        background: #15121a;
+        border-bottom: 1px solid #262233;
+        display: flex;
+        align-items: center;
+        padding: 0 34px;
+      }
+      .wb-widget {
+        position: relative;
+        width: 210px;
+        height: 46px;
+        border-radius: 10px;
+        background: rgba(139, 92, 246, 0.16);
+        border: 1px solid rgba(139, 92, 246, 0.5);
+      }
+      .wb-widget .wb-word {
+        position: absolute;
+        left: 22px;
+        top: 50%;
+        margin-top: -15px;
+        font-size: 26px;
+        color: #c4b5fd;
+        white-space: pre;
+      }
+      .wb-widget.privacy {
+        background: rgba(232, 93, 93, 0.13);
+        border-color: rgba(232, 93, 93, 0.5);
+      }
+      .wb-widget.privacy .wb-word {
+        color: #fca5a5;
+      }
+      .wb-tooltip {
+        position: absolute;
+        top: 96px;
+        left: 34px;
+        width: 470px;
+        height: 196px;
+        background: #131017;
+        border: 1px solid #2a2536;
+        border-radius: 12px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      }
+      .wb-tooltip .tt-block {
+        position: absolute;
+        inset: 18px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .wb-tooltip .tt-line {
+        font-size: 20px;
+        color: #c5cbe0;
+        white-space: pre;
+      }
+      .wb-tooltip .tt-class {
+        margin-top: 10px;
+        padding-top: 10px;
+        border-top: 1px solid #221e2c;
+        font-size: 17px;
+        color: #837c6f;
+        white-space: pre;
+      }
+
+      /* ---- Scene 7 — Terminal ---- */
+      .term-card {
+        width: 1560px;
+        background: #0e0c0f;
+        border: 1px solid #262220;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+      }
+      .term-bar {
+        display: flex;
+        align-items: center;
+        height: 52px;
+        padding: 0 22px;
+        background: #141114;
+        border-bottom: 1px solid #262220;
+        gap: 10px;
+      }
+      .term-bar .tdot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+      }
+      .term-bar .tdot.r {
+        background: #ff5f56;
+      }
+      .term-bar .tdot.y {
+        background: #ffbd2e;
+      }
+      .term-bar .tdot.g {
+        background: #27c93f;
+      }
+      .term-bar .tname {
+        margin: 0 auto;
+        transform: translateX(-26px);
+        color: #8a8578;
+        font-size: 17px;
+      }
+      .term-body {
+        padding: 30px 40px 34px;
+        font-size: 21px;
+        line-height: 1.8;
+      }
+      .term-line {
+        white-space: pre-wrap;
+        min-height: 1.8em;
+      }
+      .term-line .prompt {
+        color: #8b5cf6;
+      }
+      .term-line .cmd {
+        color: #ece9f5;
+      }
+      .term-line .out {
+        color: #9a95a8;
+      }
+      .term-caret {
+        display: inline-block;
+        width: 12px;
+        color: #c4b5fd;
+      }
+
+      /* ---- Scene 8 — Outro ---- */
       .chip {
         margin-top: 64px;
         padding: 24px 54px;
@@ -302,6 +980,37 @@
         color: #a78bfa;
         font-size: 32px;
       }
+
+      /* ---- Captions ---- */
+      .caption-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        margin: 0 auto;
+        bottom: 116px;
+        width: max-content;
+        max-width: 1500px;
+        padding: 14px 34px;
+        background: rgba(19, 14, 22, 0.82);
+        border: 1px solid #2b2340;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .caption-bar .tick {
+        width: 6px;
+        height: 26px;
+        border-radius: 3px;
+        background: #8b5cf6;
+        flex-shrink: 0;
+      }
+      .caption-bar .cap-text {
+        font-size: 25px;
+        color: #d6d0e8;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
@@ -309,107 +1018,513 @@
       id="root"
       data-composition-id="main"
       data-start="0"
-      data-duration="25"
+      data-duration="38"
       data-width="1920"
       data-height="1080"
     >
       <div class="glow" id="glow"></div>
 
-      <section class="scene" id="scene-title">
-        <div class="eyebrow mono" id="t-eyebrow">EMEET PIXY × LINUX</div>
-        <div class="h1" id="t-line1">A great AI webcam.</div>
-        <div class="h1 accent" id="t-line2">Dumb on Linux.</div>
-        <div class="sub" id="t-sub">
-          The vendor ships software for Windows and macOS only.
+      <!-- Scene 1 — Title / hook (0–4.5 s) -->
+      <section
+        class="scene clip"
+        id="scene-title"
+        data-start="0"
+        data-duration="4.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s1-inner">
+          <div class="eyebrow mono" id="t-eyebrow">EMEET PIXY × LINUX</div>
+          <div class="h1" id="t-line1">A great AI webcam.</div>
+          <div class="h1 accent" id="t-line2">Dumb on Linux.</div>
+          <div class="sub" id="t-sub">
+            The vendor ships software for Windows and macOS only.
+          </div>
         </div>
       </section>
 
-      <section class="scene" id="scene-problem">
-        <div class="h2" id="p-head">
-          Everything smart about it, locked away.
+      <!-- Scene 2 — Problem (4.5–8.5 s) -->
+      <section
+        class="scene clip"
+        id="scene-problem"
+        data-start="4.5"
+        data-duration="4"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s2-inner">
+          <div class="h2" id="p-head">
+            Everything smart about it, locked away.
+          </div>
+          <div class="cards">
+            <div class="card" id="p-card1">
+              <div class="name">Face Tracking</div>
+              <div class="unavailable mono">× unavailable</div>
+            </div>
+            <div class="card" id="p-card2">
+              <div class="name">Privacy Shutter</div>
+              <div class="unavailable mono">× unavailable</div>
+            </div>
+            <div class="card" id="p-card3">
+              <div class="name">Noise Cancelling</div>
+              <div class="unavailable mono">× unavailable</div>
+            </div>
+          </div>
+          <div class="badge mono" id="p-badge">WINDOWS &amp; macOS ONLY</div>
         </div>
-        <div class="cards">
-          <div class="card" id="p-card1">
-            <div class="name">Face Tracking</div>
-            <div class="unavailable mono">× unavailable</div>
-          </div>
-          <div class="card" id="p-card2">
-            <div class="name">Privacy Shutter</div>
-            <div class="unavailable mono">× unavailable</div>
-          </div>
-          <div class="card" id="p-card3">
-            <div class="name">Noise Cancelling</div>
-            <div class="unavailable mono">× unavailable</div>
-          </div>
-        </div>
-        <div class="badge mono" id="p-badge">WINDOWS &amp; macOS ONLY</div>
       </section>
 
-      <section class="scene" id="scene-ui">
-        <div class="panel" id="ui-panel">
-          <div class="panel-top">
+      <!-- Scene 3 — Face tracking (8.5–13 s) -->
+      <section
+        class="scene clip"
+        id="scene-tracking"
+        data-start="8.5"
+        data-duration="4.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s3-inner">
+          <div class="viewport-wrap">
             <div class="viewport">
-              <div class="call-label mono">CALL_ACTIVE</div>
-              <div class="face-dot" id="ui-face">
-                <div class="core" id="ui-face-core"></div>
+              <div class="scanlines"></div>
+              <div class="vp-label mono" id="tr-label">TRACKING · FACE</div>
+              <div class="face-box" id="tr-box">
+                <div class="bracket tl"></div>
+                <div class="bracket tr"></div>
+                <div class="bracket bl"></div>
+                <div class="bracket br"></div>
+                <div class="box-label mono" id="tr-box-label">face 98%</div>
               </div>
             </div>
-            <div class="controls">
-              <div class="section-label mono">CAMERA MODE</div>
-              <div class="modes">
-                <div class="mode active" id="ui-mode1">
-                  <div class="m-name">Tracking</div>
-                  <div class="m-desc">Face tracking on</div>
-                </div>
-                <div class="mode" id="ui-mode2">
-                  <div class="m-name">Idle</div>
-                  <div class="m-desc">Standby</div>
-                </div>
-                <div class="mode" id="ui-mode3">
-                  <div class="m-name">Privacy</div>
-                  <div class="m-desc">Lens blocked</div>
-                </div>
-              </div>
-              <div class="section-label mono" style="margin-top: 34px">
-                AUDIO
-              </div>
-              <div class="audio">
-                <div class="seg active">Noise Canc.</div>
-                <div class="seg">Live</div>
-                <div class="seg">Original</div>
-              </div>
-            </div>
-            <div class="ptz">
-              <div class="radar">
-                <div class="ring"></div>
-                <div class="ring inner"></div>
-                <div class="cross-h"></div>
-                <div class="cross-v"></div>
-                <div class="dot" id="ui-radar-dot"></div>
-              </div>
-              <div class="readouts mono">
-                <div>pan <span class="val">+42°</span></div>
-                <div>tilt <span class="val">+18°</span></div>
-                <div>zoom <span class="val">120</span></div>
-              </div>
+            <div class="variants mono" id="tr-variants">
+              <div class="seg" id="tr-var-none">None</div>
+              <div class="seg active" id="tr-var-face">Face</div>
+              <div class="seg" id="tr-var-half">Half Body</div>
+              <div class="seg" id="tr-var-full">Full Body</div>
             </div>
           </div>
-          <div class="status-strip"></div>
         </div>
       </section>
 
-      <section class="scene" id="scene-outro">
-        <div class="h1" id="o-line1">
-          Linux gets <span class="accent">every feature</span>.
+      <!-- Scene 4 — Privacy shutter (13–17 s) -->
+      <section
+        class="scene clip"
+        id="scene-privacy"
+        data-start="13"
+        data-duration="4"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s4-inner">
+          <div class="viewport-wrap">
+            <div class="viewport">
+              <div class="scanlines"></div>
+              <div class="vp-label mono red" id="pv-label" data-layout-allow-occlusion>PRIVACY</div>
+              <div class="iris" data-layout-allow-overflow>
+                <div class="seam-span" style="transform: rotate(0deg)">
+                  <div class="seam" id="pv-seam0" data-layout-allow-overflow></div>
+                </div>
+                <div class="seam-span" style="transform: rotate(45deg)">
+                  <div class="seam" id="pv-seam1" data-layout-allow-overflow></div>
+                </div>
+                <div class="seam-span" style="transform: rotate(90deg)">
+                  <div class="seam" id="pv-seam2" data-layout-allow-overflow></div>
+                </div>
+                <div class="seam-span" style="transform: rotate(135deg)">
+                  <div class="seam" id="pv-seam3" data-layout-allow-overflow></div>
+                </div>
+                <div class="cover" id="pv-cover" data-layout-allow-overflow></div>
+              </div>
+              <div class="privacy-state" id="pv-state">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                  <path
+                    d="M10.73 5.08A10.43 10.43 0 0 1 12 5c5 0 9 5 9 7a13.16 13.16 0 0 1-1.67 2.68"
+                  ></path>
+                  <path
+                    d="M6.61 6.61A13.526 13.526 0 0 0 3 12c0 2 4 7 9 7a9.74 9.74 0 0 0 5.39-1.61"
+                  ></path>
+                  <line x1="3" y1="3" x2="21" y2="21"></line>
+                </svg>
+                <div class="state-text" id="pv-state-text">
+                  Privacy mode: lens covered
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="h1" id="o-line2">Automatically.</div>
-        <div class="chip mono" id="o-chip">emeet-pixyd.lars.software</div>
       </section>
+
+      <!-- Scene 5 — Web panel (17–24.5 s) -->
+      <section
+        class="scene clip"
+        id="scene-panel"
+        data-start="17"
+        data-duration="7.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s5-inner">
+          <div class="panel-card" id="ui-panel">
+            <div class="p-header">
+              <div class="p-brand">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                >
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <circle cx="12" cy="12" r="4.5"></circle>
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="1.5"
+                    fill="currentColor"
+                    stroke="none"
+                  ></circle>
+                </svg>
+                <span class="p-title">EMEET PIXY</span>
+              </div>
+              <div class="p-header-meta">
+                <div class="p-sse" id="ui-sse"></div>
+                <div class="p-online mono" id="ui-online">Online</div>
+              </div>
+            </div>
+            <div class="p-body">
+              <div class="p-col-left">
+                <div class="p-preview">
+                  <div class="p-live mono" id="ui-live">
+                    <div class="dot" id="ui-live-dot"></div>
+                    <div>LIVE</div>
+                  </div>
+                  <div class="p-face" id="ui-face">
+                    <div class="core" id="ui-face-core"></div>
+                  </div>
+                  <div class="p-snap" id="ui-snap">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3l2-3h8l2 3h3a2 2 0 0 1 2 2z"
+                      ></path>
+                      <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <span>Snapshot</span>
+                  </div>
+                </div>
+                <div class="p-pos-card" id="ui-pos-card">
+                  <div class="p-card-title">Position</div>
+                  <div class="p-pos-row">
+                    <div class="p-radar">
+                      <div class="cross-h"></div>
+                      <div class="cross-v"></div>
+                      <div class="ring"></div>
+                      <div class="zoom-ring" id="ui-zoom-ring"></div>
+                      <div class="dot" id="ui-radar-dot"></div>
+                    </div>
+                    <div class="p-sliders">
+                      <div class="p-slider-row">
+                        <span class="lab">Pan</span>
+                        <div class="p-track">
+                          <div class="fill" id="ui-pan-fill"></div>
+                          <div class="thumb" id="ui-pan-thumb" style="left: 64%"></div>
+                        </div>
+                        <span class="val mono" id="ui-pan-val">42°</span>
+                      </div>
+                      <div class="p-slider-row">
+                        <span class="lab">Tilt</span>
+                        <div class="p-track">
+                          <div class="fill" id="ui-tilt-fill"></div>
+                          <div class="thumb" id="ui-tilt-thumb" style="left: 60%"></div>
+                        </div>
+                        <span class="val mono" id="ui-tilt-val">18°</span>
+                      </div>
+                      <div class="p-slider-row">
+                        <span class="lab">Zoom</span>
+                        <div class="p-track">
+                          <div class="fill" id="ui-zoom-fill"></div>
+                          <div class="thumb" id="ui-zoom-thumb" style="left: 40%"></div>
+                        </div>
+                        <span class="val mono" id="ui-zoom-val">120%</span>
+                      </div>
+                    </div>
+                    <div class="p-pos-right">
+                      <div class="p-btn" id="ui-center">
+                        <span>Center</span>
+                        <span class="p-kbd mono">C</span>
+                      </div>
+                      <div class="p-presets" id="ui-presets">
+                        <div class="head">
+                          <span class="lab">Presets</span>
+                          <span class="right">
+                            <span class="p-count mono" id="ui-count">2/16</span>
+                            <span class="p-mini-btn" id="ui-pull">Pull</span>
+                          </span>
+                        </div>
+                        <div class="p-chips">
+                          <span class="p-chip mono" id="ui-chip-desk">desk</span>
+                          <span class="p-chip mono" id="ui-chip-shelf">shelf</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="p-col-right">
+                <div class="p-modes">
+                  <div class="p-mode track-active" id="ui-mode1">
+                    <span class="p-kbd mono">T</span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    >
+                      <circle cx="12" cy="12" r="8"></circle>
+                      <circle cx="12" cy="12" r="3"></circle>
+                      <line x1="12" y1="2" x2="12" y2="5"></line>
+                      <line x1="12" y1="19" x2="12" y2="22"></line>
+                      <line x1="2" y1="12" x2="5" y2="12"></line>
+                      <line x1="19" y1="12" x2="22" y2="12"></line>
+                    </svg>
+                    <span class="m-name">Track</span>
+                    <span class="m-desc">Follows movement</span>
+                  </div>
+                  <div class="p-mode" id="ui-mode2">
+                    <span class="p-kbd mono">I</span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    >
+                      <circle cx="12" cy="12" r="8"></circle>
+                      <path d="M12 7.5v4.5"></path>
+                      <circle
+                        cx="12"
+                        cy="16"
+                        r="0.6"
+                        fill="currentColor"
+                        stroke="none"
+                      ></circle>
+                    </svg>
+                    <span class="m-name">Idle</span>
+                    <span class="m-desc">Standing by</span>
+                  </div>
+                  <div class="p-mode" id="ui-mode3">
+                    <span class="p-kbd mono">P</span>
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                      <path
+                        d="M10.73 5.08A10.43 10.43 0 0 1 12 5c5 0 9 5 9 7a13.16 13.16 0 0 1-1.67 2.68"
+                      ></path>
+                      <path
+                        d="M6.61 6.61A13.526 13.526 0 0 0 3 12c0 2 4 7 9 7a9.74 9.74 0 0 0 5.39-1.61"
+                      ></path>
+                      <line x1="3" y1="3" x2="21" y2="21"></line>
+                    </svg>
+                    <span class="m-name">Privacy</span>
+                    <span class="m-desc">Lens covered</span>
+                  </div>
+                </div>
+                <div class="p-segbar mono" id="ui-variants">
+                  <div class="seg" id="ui-var-none">None</div>
+                  <div class="seg active" id="ui-var-face">Face</div>
+                  <div class="seg" id="ui-var-half">Half Body</div>
+                  <div class="seg" id="ui-var-full">Full Body</div>
+                </div>
+                <div class="p-small-card" id="ui-audio-card">
+                  <div class="p-card-title">Audio</div>
+                  <div class="p-segbar" id="ui-audio">
+                    <div class="seg active" id="ui-audio-nc">Noise Cancel</div>
+                    <div class="seg" id="ui-audio-live">Live</div>
+                    <div class="seg" id="ui-audio-org">Original</div>
+                  </div>
+                </div>
+                <div class="p-small-card" id="ui-settings-card">
+                  <div class="p-card-title">Settings</div>
+                  <div class="p-toggle-row" id="ui-gesture-row">
+                    <div class="p-toggle-info">
+                      <span class="p-toggle-label" id="ui-gesture-label"
+                        >Gesture Control</span
+                      >
+                      <span class="p-toggle-desc"
+                        >Hand gestures to control camera</span
+                      >
+                    </div>
+                    <div class="p-toggle" id="ui-gesture-toggle">
+                      <div class="knob" id="ui-gesture-knob"></div>
+                    </div>
+                  </div>
+                  <div class="p-toggle-row" id="ui-auto-row">
+                    <div class="p-toggle-info">
+                      <span class="p-toggle-label" id="ui-auto-label"
+                        >Auto Mode
+                        <span class="p-badge-mini mono" id="ui-auto-badge"
+                          >full</span
+                        >
+                      </span>
+                      <span class="p-toggle-desc">Auto-activate in calls</span>
+                    </div>
+                    <div class="p-toggle on" id="ui-auto-toggle">
+                      <div class="knob" id="ui-auto-knob"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="p-footer" id="ui-footer">
+              <span class="p-ghost" id="ui-sync">Sync</span>
+              <span class="p-ghost" id="ui-probe">Probe</span>
+              <span class="p-model mono" id="ui-model">PIXY 2K</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 6 — Waybar module (24.5–28.5 s) -->
+      <section
+        class="scene clip"
+        id="scene-waybar"
+        data-start="24.5"
+        data-duration="4"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="waybar-stage" id="s6-inner">
+          <div class="waybar-bar" id="wb-bar">
+            <div class="wb-widget mono" id="wb-widget">
+              <span class="wb-word" id="wb-word-track" data-layout-allow-overlap> CAM</span>
+              <span class="wb-word" id="wb-word-privacy" data-layout-allow-overlap style="opacity: 0; visibility: hidden"> OFF</span>
+            </div>
+          </div>
+          <div class="wb-tooltip mono" id="wb-tooltip">
+            <div class="tt-block" id="wb-tt-tracking">
+              <div class="tt-line">EMEET PIXY (PIXY 2K): tracking</div>
+              <div class="tt-line">Audio: nc</div>
+              <div class="tt-line">Auto: full</div>
+              <div class="tt-class">class: custom-camera tracking</div>
+            </div>
+            <div class="tt-block" id="wb-tt-privacy" style="opacity: 0; visibility: hidden">
+              <div class="tt-line">EMEET PIXY (PIXY 2K): privacy</div>
+              <div class="tt-line">Audio: nc</div>
+              <div class="tt-line">Auto: full</div>
+              <div class="tt-class">class: custom-camera privacy</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 7 — Terminal (28.5–34 s) -->
+      <section
+        class="scene clip"
+        id="scene-terminal"
+        data-start="28.5"
+        data-duration="5.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s7-inner">
+          <div class="term-card" id="term-card">
+            <div class="term-bar">
+              <div class="tdot r"></div>
+              <div class="tdot y"></div>
+              <div class="tdot g"></div>
+              <div class="tname mono">emeet-pixyd</div>
+            </div>
+            <div class="term-body mono">
+              <div class="term-line" id="term-l1"><span class="prompt">$ </span><span class="cmd" id="term-c1"></span><span class="term-caret" id="term-caret1">▊</span></div>
+              <div class="term-line out" id="term-o1">tracking on</div>
+              <div class="term-line" id="term-l2"><span class="prompt">$ </span><span class="cmd" id="term-c2"></span><span class="term-caret" id="term-caret2">▊</span></div>
+              <div class="term-line out" id="term-o2">preset "desk" loaded: pan=0 tilt=20 zoom=100</div>
+              <div class="term-line" id="term-l3"><span class="prompt">$ </span><span class="cmd" id="term-c3"></span><span class="term-caret" id="term-caret3">▊</span></div>
+              <div class="term-line out" id="term-o3">{"text":" CAM","tooltip":"EMEET PIXY (PIXY 2K): tracking\nAudio: nc\nAuto: full","class":"custom-camera tracking","model":"PIXY 2K","auto":"full"}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 8 — Outro / CTA (34–38 s) -->
+      <section
+        class="scene clip"
+        id="scene-outro"
+        data-start="34"
+        data-duration="4"
+        data-track-index="1"
+        data-track-kind="graphics"
+      >
+        <div class="scene-inner" id="s8-inner">
+          <div class="h1" id="o-line1">
+            Linux gets <span class="accent">every feature</span>.
+          </div>
+          <div class="h1" id="o-line2">Automatically.</div>
+          <div class="chip mono" id="o-chip">emeet-pixyd.lars.software</div>
+        </div>
+      </section>
+
+      <!-- Captions: one host, one clip per scene -->
+      <div id="captions-host" data-track-kind="captions">
+        <div class="caption-bar clip" id="cap-1" data-start="0" data-duration="4.5" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-1-text">emeet-pixyd — every EMEET PIXY feature, on Linux</div>
+        </div>
+        <div class="caption-bar clip" id="cap-2" data-start="4.5" data-duration="4" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-2-text">Face tracking, privacy shutter, noise cancelling — locked on Linux</div>
+        </div>
+        <div class="caption-bar clip" id="cap-3" data-start="8.5" data-duration="4.5" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-3-text">Face tracking on Linux — face, halfbody and fullbody variants</div>
+        </div>
+        <div class="caption-bar clip" id="cap-4" data-start="13" data-duration="4" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-4-text">Hardware privacy shutter — the lens physically closes</div>
+        </div>
+        <div class="caption-bar clip" id="cap-5" data-start="17" data-duration="7.5" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-5-text">The web panel at 127.0.0.1:8090 — modes, audio, PTZ, presets</div>
+        </div>
+        <div class="caption-bar clip" id="cap-6" data-start="24.5" data-duration="4" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-6-text">A Waybar module — the camera state in your status bar</div>
+        </div>
+        <div class="caption-bar clip" id="cap-7" data-start="28.5" data-duration="5.5" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-7-text">The CLI — track, presets and the waybar feed</div>
+        </div>
+        <div class="caption-bar clip" id="cap-8" data-start="34" data-duration="4" data-track-index="2">
+          <div class="tick"></div>
+          <div class="cap-text mono" id="cap-8-text">Free and open source — emeet-pixyd.lars.software</div>
+        </div>
+      </div>
     </div>
 
     <script>
       const tl = gsap.timeline({ paused: true });
 
+      // Helpers — children only; never tween the .clip elements themselves.
       const show = (sel, at, dur = 0.6) =>
         tl.fromTo(
           sel,
@@ -417,78 +1532,274 @@
           { autoAlpha: 1, y: 0, duration: dur, ease: "power2.out" },
           at,
         );
-      const hide = (sel, at, dur = 0.5) =>
+      const hide = (sel, at, dur = 0.4) =>
         tl.to(sel, { autoAlpha: 0, duration: dur, ease: "power2.in" }, at);
 
-      // Scene 1 — Title (0–6s)
-      show("#scene-title", 0.0, 0.01);
-      show("#t-eyebrow", 0.3);
-      show("#t-line1", 0.7);
-      show("#t-line2", 1.1);
-      show("#t-sub", 2.0);
-      hide("#scene-title", 5.5);
-
-      // Scene 2 — Problem (6–11s)
-      show("#scene-problem", 6.0, 0.01);
-      show("#p-head", 6.3);
-      show("#p-card1", 6.8, 0.5);
-      show("#p-card2", 7.0, 0.5);
-      show("#p-card3", 7.2, 0.5);
-      show("#p-badge", 7.8, 0.5);
-      hide("#scene-problem", 10.5);
-
-      // Scene 3 — UI recreation (11–20s)
-      show("#scene-ui", 11.0, 0.01);
+      // Background glow breathes (finite repeats; deterministic).
       tl.fromTo(
-        "#ui-panel",
-        { autoAlpha: 0, scale: 0.96 },
-        { autoAlpha: 1, scale: 1, duration: 0.6, ease: "power2.out" },
-        11.2,
-      );
-      show("#ui-face", 12.0, 0.5);
-      show("#ui-mode1", 12.4, 0.4);
-      show("#ui-mode2", 12.55, 0.4);
-      show("#ui-mode3", 12.7, 0.4);
-      show("#ui-radar-dot", 13.1, 0.4);
-
-      // Face-dot pulse: finite repeats (determinism), settles before the cut.
-      tl.fromTo(
-        "#ui-face-core",
-        { scale: 0.82 },
+        "#glow",
+        { scale: 1, opacity: 0.85 },
         {
-          scale: 1.12,
-          duration: 0.9,
+          scale: 1.06,
+          opacity: 1,
+          duration: 2.2,
           ease: "sine.inOut",
           yoyo: true,
-          repeat: 6,
+          repeat: 16,
         },
-        12.2,
+        0,
       );
-      // Radar dot drifts between positions like a tracking readout.
-      // Transform-based motion (lint: layout props snap to device pixels).
-      // Radar is 150px; offsets from center: (18,-12), (-15,15), (0,0).
-      tl.to(
-        "#ui-radar-dot",
-        { x: 18, y: -12, duration: 1.4, ease: "sine.inOut" },
-        13.6,
-      );
-      tl.to(
-        "#ui-radar-dot",
-        { x: -15, y: 15, duration: 1.4, ease: "sine.inOut" },
-        15.2,
-      );
-      tl.to(
-        "#ui-radar-dot",
-        { x: 0, y: 0, duration: 1.4, ease: "sine.inOut" },
-        16.8,
-      );
-      hide("#scene-ui", 19.5);
 
-      // Scene 4 — Outro (20–25s)
-      show("#scene-outro", 20.0, 0.01);
-      show("#o-line1", 20.3);
-      show("#o-line2", 20.7);
-      show("#o-chip", 21.4, 0.6);
+      // ---- Scene 1 — Title (0–4.5 s) ----
+      show("#s1-inner", 0.0, 0.01);
+      show("#t-eyebrow", 0.25);
+      show("#t-line1", 0.6);
+      show("#t-line2", 1.0);
+      show("#t-sub", 1.9);
+      hide("#s1-inner", 4.15);
+
+      // ---- Scene 2 — Problem (4.5–8.5 s) ----
+      show("#s2-inner", 4.5, 0.01);
+      show("#p-head", 4.75);
+      show("#p-card1", 5.2, 0.5);
+      show("#p-card2", 5.4, 0.5);
+      show("#p-card3", 5.6, 0.5);
+      show("#p-badge", 6.2, 0.5);
+      hide("#s2-inner", 8.15);
+
+      // ---- Scene 3 — Face tracking (8.5–13 s) ----
+      show("#s3-inner", 8.5, 0.01);
+      show("#tr-label", 8.9, 0.4);
+      show("#tr-box", 9.1, 0.5);
+      show("#tr-variants", 9.6, 0.5);
+      // Smooth two-axis path: x and y ease independently so the box curves.
+      tl.fromTo(
+        "#tr-box",
+        { x: -200, y: 60 },
+        { x: 90, y: -30, duration: 1.3, ease: "sine.inOut" },
+        9.3,
+      );
+      tl.to("#tr-box", { x: 230, y: 55, duration: 1.1, ease: "sine.inOut" }, 10.6);
+      tl.to("#tr-box", { x: -60, y: -45, duration: 1.2, ease: "sine.inOut" }, 11.7);
+      tl.to("#tr-box", { x: 40, y: 10, duration: 0.9, ease: "sine.inOut" }, 12.9 - 0.9);
+      // Confidence readout ticks along the path.
+      const trConf = { v: 96 };
+      tl.to(
+        trConf,
+        {
+          v: 99,
+          duration: 2.8,
+          ease: "sine.inOut",
+          onUpdate: () => {
+            document.getElementById("tr-box-label").textContent =
+              "face " + Math.round(trConf.v) + "%";
+          },
+        },
+        9.5,
+      );
+      hide("#s3-inner", 12.65);
+
+      // ---- Scene 4 — Privacy shutter (13–17 s) ----
+      show("#s4-inner", 13, 0.01);
+      show("#pv-label", 13.3, 0.4);
+      // Iris closes: the cover circle scales up while blade seams appear.
+      tl.fromTo(
+        "#pv-cover",
+        { scale: 0 },
+        { scale: 1.18, duration: 1.3, ease: "sine.inOut" },
+        13.55,
+      );
+      ["#pv-seam0", "#pv-seam1", "#pv-seam2", "#pv-seam3"].forEach((sel, i) => {
+        tl.fromTo(
+          sel,
+          { opacity: 0 },
+          { opacity: 0.5, duration: 0.5, ease: "power1.out" },
+          13.65 + i * 0.08,
+        );
+        tl.to(sel, { opacity: 0.18, duration: 0.7, ease: "power1.inOut" }, 14.6);
+      });
+      // The privacy state is the REAL panel placeholder copy.
+      show("#pv-state", 15.25, 0.5);
+      hide("#s4-inner", 16.65);
+
+      // ---- Scene 5 — Web panel (17–24.5 s) ----
+      show("#s5-inner", 17, 0.01);
+      tl.fromTo(
+        "#ui-panel",
+        { autoAlpha: 0, scale: 0.965 },
+        { autoAlpha: 1, scale: 1, duration: 0.6, ease: "power2.out" },
+        17.15,
+      );
+      show("#ui-mode1", 17.55, 0.4);
+      show("#ui-mode2", 17.7, 0.4);
+      show("#ui-mode3", 17.85, 0.4);
+      show("#ui-variants", 18.1, 0.4);
+      show("#ui-audio-card", 18.3, 0.4);
+      show("#ui-settings-card", 18.5, 0.4);
+      show("#ui-pos-card", 18.7, 0.4);
+      show("#ui-presets", 18.95, 0.4);
+      show("#ui-footer", 19.15, 0.4);
+      // Gesture Control flips on — the knob slides, the track turns green.
+      tl.to("#ui-gesture-knob", { x: 20, duration: 0.35, ease: "power2.inOut" }, 19.6);
+      tl.to(
+        "#ui-gesture-toggle",
+        { backgroundColor: "#4cc88a", borderColor: "#4cc88a", duration: 0.35 },
+        19.6,
+      );
+      // Live dot + face core pulse (finite repeats).
+      tl.fromTo(
+        "#ui-live-dot",
+        { opacity: 1 },
+        { opacity: 0.35, duration: 0.7, ease: "sine.inOut", yoyo: true, repeat: 7 },
+        19.2,
+      );
+      tl.fromTo(
+        "#ui-face-core",
+        { scale: 0.85 },
+        { scale: 1.1, duration: 0.8, ease: "sine.inOut", yoyo: true, repeat: 5 },
+        19.2,
+      );
+      // PTZ readouts tick while the radar dot drifts with them.
+      const pan = { v: 42 };
+      tl.to(
+        pan,
+        {
+          v: 45,
+          duration: 1.1,
+          ease: "sine.inOut",
+          onUpdate: () => {
+            document.getElementById("ui-pan-val").textContent =
+              Math.round(pan.v) + "°";
+          },
+        },
+        20.9,
+      );
+      tl.fromTo("#ui-pan-fill", { scaleX: 0.64 }, { scaleX: 0.65, duration: 1.1, ease: "sine.inOut" }, 20.9);
+      tl.to("#ui-pan-thumb", { x: 3, duration: 1.1, ease: "sine.inOut" }, 20.9);
+      const tilt = { v: 18 };
+      tl.to(
+        tilt,
+        {
+          v: 16,
+          duration: 1.1,
+          ease: "sine.inOut",
+          onUpdate: () => {
+            document.getElementById("ui-tilt-val").textContent =
+              Math.round(tilt.v) + "°";
+          },
+        },
+        21.3,
+      );
+      tl.fromTo("#ui-tilt-fill", { scaleX: 0.6 }, { scaleX: 0.589, duration: 1.1, ease: "sine.inOut" }, 21.3);
+      tl.to("#ui-radar-dot", { x: 5, y: -3, duration: 1.1, ease: "sine.inOut" }, 20.9);
+      const zoom = { v: 120 };
+      tl.to(
+        zoom,
+        {
+          v: 132,
+          duration: 1.2,
+          ease: "sine.inOut",
+          onUpdate: () => {
+            document.getElementById("ui-zoom-val").textContent =
+              Math.round(zoom.v) + "%";
+          },
+        },
+        22.2,
+      );
+      tl.fromTo("#ui-zoom-fill", { scaleX: 0.4 }, { scaleX: 0.64, duration: 1.2, ease: "sine.inOut" }, 22.2);
+      tl.to("#ui-zoom-thumb", { x: 72, duration: 1.2, ease: "sine.inOut" }, 22.2);
+      tl.fromTo(
+        "#ui-zoom-ring",
+        { scale: 1 },
+        { scale: 1.24, duration: 1.2, ease: "sine.inOut" },
+        22.2,
+      );
+      hide("#s5-inner", 24.15);
+
+      // ---- Scene 6 — Waybar (24.5–28.5 s) ----
+      show("#s6-inner", 24.5, 0.01);
+      tl.fromTo(
+        "#wb-bar",
+        { y: -74 },
+        { y: 0, duration: 0.55, ease: "power2.out" },
+        24.65,
+      );
+      show("#wb-widget", 24.95, 0.45);
+      show("#wb-tooltip", 25.35, 0.45);
+      // The widget really emits: tracking → " CAM", privacy → " OFF" (waybar.go).
+      hide("#wb-word-track", 26.55, 0.3);
+      tl.fromTo(
+        "#wb-word-privacy",
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.3 },
+        26.55,
+      );
+      tl.to(
+        "#wb-widget",
+        {
+          backgroundColor: "rgba(232,93,93,0.13)",
+          borderColor: "rgba(232,93,93,0.5)",
+          duration: 0.4,
+        },
+        26.55,
+      );
+      hide("#wb-tt-tracking", 26.55, 0.3);
+      tl.fromTo(
+        "#wb-tt-privacy",
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.35 },
+        26.7,
+      );
+      hide("#s6-inner", 28.15);
+
+      // ---- Scene 7 — Terminal (28.5–34 s) ----
+      show("#s7-inner", 28.5, 0.01);
+      tl.fromTo(
+        "#term-card",
+        { autoAlpha: 0, y: 34 },
+        { autoAlpha: 1, y: 0, duration: 0.5, ease: "power2.out" },
+        28.65,
+      );
+      const type = (sel, text, at, cps = 30) => {
+        const el = document.getElementById(sel);
+        const state = { n: 0 };
+        tl.to(
+          state,
+          {
+            n: text.length,
+            duration: text.length / cps,
+            ease: "none",
+            onUpdate: () => {
+              el.textContent = text.slice(0, Math.round(state.n));
+            },
+          },
+          at,
+        );
+        return at + text.length / cps;
+      };
+      // REAL commands, exactly as commands.go accepts them; REAL responses.
+      const t1end = type("term-c1", "emeet-pixyd track", 29.0);
+      tl.set("#term-caret1", { autoAlpha: 0 }, t1end);
+      tl.fromTo("#term-o1", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2 }, t1end + 0.15);
+
+      const t2at = t1end + 0.6;
+      const t2end = type("term-c2", "emeet-pixyd preset load desk", t2at);
+      tl.set("#term-caret2", { autoAlpha: 0 }, t2end);
+      tl.set("#term-caret1", { autoAlpha: 0 }, t2at);
+      tl.fromTo("#term-o2", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2 }, t2end + 0.15);
+
+      const t3at = t2end + 0.6;
+      const t3end = type("term-c3", "emeet-pixyd waybar", t3at);
+      tl.set("#term-caret3", { autoAlpha: 0 }, t3end);
+      tl.set("#term-caret2", { autoAlpha: 0 }, t3at);
+      tl.fromTo("#term-o3", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, t3end + 0.15);
+      hide("#s7-inner", 33.65);
+
+      // ---- Scene 8 — Outro (34–38 s) ----
+      show("#s8-inner", 34, 0.01);
+      show("#o-line1", 34.2);
+      show("#o-line2", 34.55);
+      show("#o-chip", 35.1, 0.6);
 
       window.__timelines["main"] = tl;
       tl.seek(0);
