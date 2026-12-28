@@ -58,6 +58,7 @@ test.describe("showcase", () => {
         }
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      });
     });
   }
 });
