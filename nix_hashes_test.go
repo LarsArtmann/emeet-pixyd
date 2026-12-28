@@ -159,7 +159,8 @@ func assertFlakeHashLiteralsArePinned(t *testing.T) {
 
 	for line := range strings.SplitSeq(content, "\n") {
 		if legacyHashLiteral.MatchString(line) {
-			t.Fatalf("%s carries a legacy base32 hash literal, write it as SRI (sha256-...): %s", flakePath, strings.TrimSpace(line))
+			t.Fatalf("%s carries a legacy base32 hash literal, write it as SRI: %s",
+				flakePath, strings.TrimSpace(line))
 		}
 
 		if !strings.Contains(line, "sha256-") {
@@ -167,7 +168,8 @@ func assertFlakeHashLiteralsArePinned(t *testing.T) {
 		}
 
 		if !slices.ContainsFunc(allowed, func(h string) bool { return strings.Contains(line, h) }) {
-			t.Fatalf("%s carries a sha256- literal outside templPinned and dprintPluginHashes: %s", flakePath, strings.TrimSpace(line))
+			t.Fatalf("%s carries a sha256- literal outside templPinned and dprintPluginHashes: %s",
+				flakePath, strings.TrimSpace(line))
 		}
 	}
 
