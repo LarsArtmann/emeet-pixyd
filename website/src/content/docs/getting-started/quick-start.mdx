@@ -3,6 +3,20 @@ title: Quick Start
 description: Get emeet-pixyd running and managing your PIXY webcam in 5 minutes
 ---
 
+## No install yet? The three-command fast path
+
+Grab the stable binary, verify it against the release checksums, and run it from the unpacked directory:
+
+```bash
+base="https://github.com/LarsArtmann/emeet-pixyd/releases/latest/download"
+curl -fLO "$base/emeet-pixyd_linux_amd64.tar.gz" -O "$base/checksums.txt"
+sha256sum -c checksums.txt --ignore-missing
+tar -xzf emeet-pixyd_linux_amd64.tar.gz
+./emeet-pixyd
+```
+
+On aarch64 swap in `emeet-pixyd_linux_arm64.tar.gz`; on 32-bit ARM use `emeet-pixyd_linux_armv7.tar.gz`. The daemon needs `v4l2-ctl` (from `v4l-utils`) for pan/tilt/zoom and `ffmpeg` for the live preview, plus a udev rule for hidraw access — a missing tool is reported at startup and only disables its feature. For the signed-checksum verification, the udev rule, the systemd user unit, and native `.deb`/`.rpm`/Arch packages, see [Installation](/getting-started/installation/).
+
 ## 1. Start the Daemon
 
 ```bash
