@@ -141,6 +141,17 @@ jobs:
           test "$(wc -l < want.txt)" -eq 4
           sha256sum -c want.txt
 
+      # The tag build is a second build of the same package config, so a
+      # lintian regression must surface on the published asset too, even
+      # though this job runs after publication and cannot unpublish.
+      - name: Lintian the published Debian package
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y appstream lintian man-db
+          work="${RUNNER_TEMP}/emeet-pixyd-smoke"
+          lintian --no-cfg --fail-on warning --display-info \
+            "${work}/emeet-pixyd_linux_amd64.deb"
+
       - name: Run the published linux amd64 artifact
         run: |
           set -euo pipefail
