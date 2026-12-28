@@ -25,7 +25,10 @@ func TestNixFlake_OutputsPatternNamesEveryInput(t *testing.T) {
 	patternStart := strings.Index(content, patternMarker)
 
 	if inputsStart < 0 || patternStart < inputsStart {
-		t.Fatalf("%s no longer declares `inputs = {` before `outputs = inputs@{`: update this pin", flakePath)
+		t.Fatalf(
+			"%s no longer declares `inputs = {` before `outputs = inputs@{`: update this pin",
+			flakePath,
+		)
 	}
 
 	patternEnd := strings.Index(content[patternStart:], "}:")
@@ -47,7 +50,11 @@ func TestNixFlake_OutputsPatternNamesEveryInput(t *testing.T) {
 	}
 
 	if !slices.Contains(inputNames, "nixpkgs") {
-		t.Fatalf("%s: the inputs block yields %v, which has no nixpkgs: update this pin", flakePath, inputNames)
+		t.Fatalf(
+			"%s: the inputs block yields %v, which has no nixpkgs: update this pin",
+			flakePath,
+			inputNames,
+		)
 	}
 
 	patternNames := strings.FieldsFunc(pattern, func(r rune) bool {
@@ -58,7 +65,10 @@ func TestNixFlake_OutputsPatternNamesEveryInput(t *testing.T) {
 		if !takesEllipsis && !slices.Contains(patternNames, name) {
 			t.Fatalf(
 				"%s: the outputs pattern does not name the input %q (it lists %v): every flake command then fails with \"function 'outputs' called with unexpected argument\"; add %q to the pattern",
-				flakePath, name, patternNames, name,
+				flakePath,
+				name,
+				patternNames,
+				name,
 			)
 		}
 	}
@@ -69,7 +79,12 @@ func TestNixFlake_OutputsPatternNamesEveryInput(t *testing.T) {
 		}
 
 		if !slices.Contains(inputNames, name) {
-			t.Fatalf("%s: the outputs pattern names %q, which the inputs block does not declare: %v", flakePath, name, inputNames)
+			t.Fatalf(
+				"%s: the outputs pattern names %q, which the inputs block does not declare: %v",
+				flakePath,
+				name,
+				inputNames,
+			)
 		}
 	}
 }
