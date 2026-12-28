@@ -24,40 +24,73 @@ import (
 func TestTestFilesNeverWriteGlobalFuncSeams(t *testing.T) {
 	t.Parallel()
 
-	fset := token.NewFileSet()
+	files := parseRootPackageFiles(t)
+	seamVars := collectSeamVars(files, collectFuncTypeNames(files))
+
+	var offenders []string
+
+	for _, parsed := range files {
+		if parsed.isTest {
+			offenders = append(offenders, findSeamAssignments(parsed, seamVars)...)
+		}
+	}
+
+	if len(offenders) > 0 {
+		t.Fatalf(
+			"%d test-file assignments to package-level function-type globals "+
+				"(the seam shape behind the 2026-12-28 hidrawOpen data race); "+
+				"the opener is per-daemon state (Daemon.hidrawOpenFn / withHIDRawOpener):\n%s",
+			len(offenders),
+			strings.Join(offenders, "\n"),
+		)
+	}
+}
+
+type parsedRootFile struct {
+	name   string
+	isTest bool
+	fset   *token.FileSet
+	file   *ast.File
+}
+
+// parseRootPackageFiles parses every .go file of the flat root package.
+func parseRootPackageFiles(t *testing.T) []parsedRootFile {
+	t.Helper()
 
 	entries, readErr := os.ReadDir(".")
 	if readErr != nil {
 		t.Fatalf("reading the package directory failed: %v", readErr)
 	}
 
-	type parsedFile struct {
-		name   string
-		isTest bool
-		file   *ast.File
-	}
-
-	var files []parsedFile
+	var files []parsedRootFile
 
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".go") {
 			continue
 		}
 
+		fset := token.NewFileSet()
+
 		file, parseErr := parser.ParseFile(fset, entry.Name(), nil, 0)
 		if parseErr != nil {
 			t.Fatalf("parsing %s failed: %v", entry.Name(), parseErr)
 		}
 
-		files = append(files, parsedFile{
+		files = append(files, parsedRootFile{
 			name:   entry.Name(),
 			isTest: strings.HasSuffix(entry.Name(), "_test.go"),
+			fset:   fset,
 			file:   file,
 		})
 	}
 
-	// Pass 1: the names of the function types declared by non-test files, so a
-	// var typed with one (`var opener hidrawOpenFunc`) is recognized.
+	return files
+}
+
+// collectFuncTypeNames gathers the names of the function types declared by
+// non-test files, so a var typed with one (`var opener hidrawOpenFunc`) is
+// recognized as seam-shaped.
+func collectFuncTypeNames(files []parsedRootFile) map[string]bool {
 	funcTypeNames := make(map[string]bool)
 
 	for _, parsed := range files {
@@ -84,10 +117,14 @@ func TestTestFilesNeverWriteGlobalFuncSeams(t *testing.T) {
 		}
 	}
 
-	// Pass 2: the package-level vars of non-test files whose type is a
-	// function type (the seam shape): an explicit FuncType, a named in-package
-	// func type, a function-literal initializer, or a bare function reference
-	// such as the deleted `var hidrawOpen = os.OpenFile`.
+	return funcTypeNames
+}
+
+// collectSeamVars gathers the package-level vars of non-test files whose type
+// is a function type (the seam shape): an explicit FuncType, a named
+// in-package func type, a function-literal initializer, or a bare function
+// reference such as the deleted `var hidrawOpen = os.OpenFile`.
+func collectSeamVars(files []parsedRootFile, funcTypeNames map[string]bool) map[string]string {
 	seamVars := make(map[string]string)
 
 	for _, parsed := range files {
@@ -116,39 +153,33 @@ func TestTestFilesNeverWriteGlobalFuncSeams(t *testing.T) {
 		}
 	}
 
-	// Pass 3: every test-file assignment to one of those vars.
+	return seamVars
+}
+
+// findSeamAssignments walks one test file for assignments to seam-shaped
+// package vars; := is skipped because it declares a shadowing local, not a
+// global write.
+func findSeamAssignments(parsed parsedRootFile, seamVars map[string]string) []string {
 	var offenders []string
 
-	for _, parsed := range files {
-		if !parsed.isTest {
-			continue
+	ast.Inspect(parsed.file, func(node ast.Node) bool {
+		switch stmt := node.(type) {
+		case *ast.AssignStmt:
+			if stmt.Tok != token.DEFINE {
+				line := parsed.fset.Position(stmt.Pos()).Line
+
+				offenders = append(offenders, seamAssignments(stmt.Lhs, seamVars, parsed.name, line)...)
+			}
+		case *ast.IncDecStmt:
+			line := parsed.fset.Position(stmt.Pos()).Line
+
+			offenders = append(offenders, seamAssignments([]ast.Expr{stmt.X}, seamVars, parsed.name, line)...)
 		}
 
-		ast.Inspect(parsed.file, func(node ast.Node) bool {
-			switch stmt := node.(type) {
-			case *ast.AssignStmt:
-				if stmt.Tok == token.DEFINE {
-					return true // := declares a shadowing local, not a global write
-				}
+		return true
+	})
 
-				offenders = append(offenders, seamAssignments(stmt.Lhs, seamVars, parsed.name, fset.Position(stmt.Pos()).Line)...)
-			case *ast.IncDecStmt:
-				offenders = append(offenders, seamAssignments([]ast.Expr{stmt.X}, seamVars, parsed.name, fset.Position(stmt.Pos()).Line)...)
-			}
-
-			return true
-		})
-	}
-
-	if len(offenders) > 0 {
-		t.Fatalf(
-			"%d test-file assignments to package-level function-type globals "+
-				"(the seam shape behind the 2026-12-28 hidrawOpen data race); "+
-				"the opener is per-daemon state (Daemon.hidrawOpenFn / withHIDRawOpener):\n%s",
-			len(offenders),
-			strings.Join(offenders, "\n"),
-		)
-	}
+	return offenders
 }
 
 func seamAssignments(
