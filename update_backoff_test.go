@@ -143,8 +143,8 @@ func TestUpdateRetryAfter_DeltaSecondsHonored(t *testing.T) {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 429, got nil")
 	}
 
-	var limited updateRateLimitedError
-	if !errors.As(err, &limited) {
+	limited, ok := errors.AsType[updateRateLimitedError](err)
+	if !ok {
 		t.Fatalf("error = %v, want it to carry the Retry-After not-before", err)
 	}
 
@@ -167,8 +167,8 @@ func TestUpdateRetryAfter_HTTPDateHonored(t *testing.T) {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 403, got nil")
 	}
 
-	var limited updateRateLimitedError
-	if !errors.As(err, &limited) {
+	limited, ok := errors.AsType[updateRateLimitedError](err)
+	if !ok {
 		t.Fatalf("error = %v, want it to carry the Retry-After not-before", err)
 	}
 
@@ -190,8 +190,8 @@ func TestUpdateRetryAfter_MissingHeaderFallsBackToDefault(t *testing.T) {
 			t.Fatalf("fetchLatestReleaseFeed status %d: expected error, got nil", status)
 		}
 
-		var limited updateRateLimitedError
-		if !errors.As(err, &limited) {
+		limited, ok := errors.AsType[updateRateLimitedError](err)
+		if !ok {
 			t.Fatalf("status %d: error = %v, want the default-backoff not-before", status, err)
 		}
 

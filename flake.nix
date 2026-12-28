@@ -23,7 +23,6 @@
       nixpkgs,
       flake-parts,
       treefmt-nix,
-      home-manager,
     }:
     let
       version = self.rev or self.dirtyRev or "dev";
@@ -199,7 +198,6 @@
           # and update this line to exactly what it reports. The drift guard is
           # scripts/check-goreleaser-version.sh, which compares the goreleaser
           # on PATH against release.yml's version: input.
-          goreleaserVersion = "v2.20.7";
         in
         {
           treefmt = {
