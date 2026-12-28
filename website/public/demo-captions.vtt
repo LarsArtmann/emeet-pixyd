@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.500
+emeet-pixyd — every EMEET PIXY feature, on Linux
+
+2
+00:00:04.500 --> 00:00:08.500
+Face tracking, privacy shutter, noise cancelling — locked on Linux
+
+3
+00:00:08.500 --> 00:00:13.000
+Face tracking on Linux — face, halfbody and fullbody variants
+
+4
+00:00:13.000 --> 00:00:17.000
+Hardware privacy shutter — the lens physically closes
+
+5
+00:00:17.000 --> 00:00:24.500
+The web panel at 127.0.0.1:8090 — modes, audio, PTZ, presets
+
+6
+00:00:24.500 --> 00:00:28.500
+A Waybar module — the camera state in your status bar
+
+7
+00:00:28.500 --> 00:00:34.000
+The CLI — track, presets and the waybar feed
+
+8
+00:00:34.000 --> 00:00:38.000
+Free and open source — emeet-pixyd.lars.software

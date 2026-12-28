@@ -39,8 +39,10 @@ const crops: { src: string; avif: string; alt: string; caption: string; width: n
   <SectionHeader title="The panel the daemon serves" subtitle="Open 127.0.0.1:8090 in a browser. No account, no cloud, no port forward." />
 
   <div class="max-w-3xl mx-auto mb-10">
-    <video controls preload="metadata" playsinline poster="/screenshots/demo-poster.webp" width="1920" height="1080" class="w-full block rounded-xl border border-border bg-bg-card-solid" aria-label="Product tour, 25 seconds">
+    <video controls preload="metadata" playsinline poster="/screenshots/demo-poster.webp" width="1920" height="1080" class="w-full block rounded-xl border border-border bg-bg-card-solid" aria-label="Product tour, 38 seconds">
       <source src="/demo.mp4" type="video/mp4" />
+      <track kind="captions" src="/demo-captions.vtt" srclang="en" label="English" />
+      <track kind="chapters" src="/demo-chapters.vtt" label="Chapters" />
       Your browser does not support the video tag. <a href="/demo.mp4">Download the tour</a>.
     </video>
   </div>
