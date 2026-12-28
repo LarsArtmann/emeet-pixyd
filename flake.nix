@@ -133,7 +133,7 @@
           # templPinned and rejects a legacy base32 one anywhere. Bump
           # protocol: bump the URL in dprint.json, run
           #   nix store prefetch-file --hash-type sha256 <new-url>
-          # and paste the printed sha256-... here under the new URL.
+          # and paste the printed hash here under the new URL (SRI form).
           dprintUrls = (builtins.fromJSON (builtins.readFile ./dprint.json)).plugins;
           dprintPluginHashes = {
             "https://plugins.dprint.dev/json-0.23.0.wasm" =
