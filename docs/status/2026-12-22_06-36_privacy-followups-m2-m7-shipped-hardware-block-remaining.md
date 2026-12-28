@@ -179,7 +179,7 @@ The privacy split-brain follow-up set is implemented, tested, documented, pushed
 44. Add arm64 release smoke under qemu/binfmt #305.
 45. ~~Pin goreleaser in the devShell to the CI version #309.~~ done: flake.nix goreleaserVersion fact + scripts/check-goreleaser-version.sh (CI floats `~> v2` by design per RELEASING.md §8, so no pin; the devShell version is recorded and drift-guarded; TODO #309 closed 2026-12-27 with local nix proofs)
 46. Exercise the prerelease path and verify the dependabot actions PR #344/#345.
-47. Complete website UX/content follow-through #230/#234/#236/#238/#239/#241/#343. **→ routed to TODO_LIST.md, the "Website M15: showcase without hardware" row**
+47. Complete website UX/content follow-through #230/#234/#236/#238/#239/#241/#343. **→ routed to TODO_LIST.md, the "Website M11: hero demo" row (owner sign-off; the shipped halves of this bundle are in `CHANGELOG.md`)**
 48. Add website accessibility/browser/quality gates #200/#244/#257/#268/#334.
 49. Finish website media/docs cleanup and demo video #235/#245/#253/#263/#271/#353.
 50. Resolve owner/cross-repo decisions #156/#210/#280/#307/#337/#342/#355/#356/#357. **→ routed to TODO_LIST.md, the "CSRF protection on the unauthenticated" row**
