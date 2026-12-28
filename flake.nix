@@ -135,9 +135,9 @@
           # fresh digests only `nix build` can compute) — and this line records
           # the version the LOCKED flake.lock nixpkgs revision provides:
           # 2.20.7, measured 2026-12-28 (nixpkgs build, `GitVersion: 2.20.7`;
-          # also the version the current .goreleaser.yaml was proven against,
-          # nfpm v2.49.1). CONFIRM inside the devShell when this lands, and
-          # re-measure WITH every flake.lock nixpkgs bump (never alone):
+          # also the version the current .goreleaser.yaml was proven against
+          # by a full snapshot the same day). Re-measure WITH every flake.lock
+          # nixpkgs bump (never alone):
           #   nix develop --command goreleaser --version
           # and update this line to exactly what it reports. The drift guard is
           # scripts/check-goreleaser-version.sh, which compares the goreleaser

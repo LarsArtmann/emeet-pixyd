@@ -274,7 +274,8 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   `changelog:` key is the `nfpms` one, and it names `packaging/changelog.yaml`:
   the per-release history inside the packages.
 - **`packaging/changelog.yaml` is a top-level list** — nfpm (v2.49.1 in
-  GoReleaser 2.20.6) parses the file as entries directly; a `name:`/`entries:`
+  GoReleaser 2.20.6; the config still builds on 2.20.7, snapshot-verified
+  2026-12-28) parses the file as entries directly; a `name:`/`entries:`
   map fails the build with `cannot unmarshal !!map into
   chglog.ChangeLogEntries`. nfpm writes no changelog into the Arch package
   (`.CHANGELOG` is never produced), so the rpm and Arch packages ship
