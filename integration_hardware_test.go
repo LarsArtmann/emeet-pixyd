@@ -169,7 +169,7 @@ func TestIntegration_BatteryProbe(t *testing.T) {
 	}
 
 	d := newTestDaemon(t, pixy.DesiredPrivacy, probeResult.VideoDev, probeResult.HidrawDev)
-	dev := newHIDRawDevice(probeResult.HidrawDev)
+	dev := newHIDRawDevice(probeResult.HidrawDev, os.OpenFile)
 
 	// name → head; motor heads get a second entry with the 0x63 iface byte.
 	probes := []struct {

@@ -226,6 +226,20 @@ func withAudioState(mode pixy.AudioMode) testDaemonOption {
 	return func(d *Daemon) { d.state.Audio = mode }
 }
 
+// withHIDRawOpener injects the daemon's hidraw opener (the per-daemon seam
+// that replaced the package-level hidrawOpen global). It rebuilds the HID
+// device the builder already constructed so the injection reaches the first
+// write; applyProbeResultLocked picks it up on every later re-probe.
+func withHIDRawOpener(open hidrawOpenFunc) testDaemonOption {
+	return func(d *Daemon) {
+		d.hidrawOpenFn = open
+
+		if d.hidrawDev != "" {
+			d.hidDev = newHIDRawDevice(d.hidrawDev, open)
+		}
+	}
+}
+
 func noopFindSourceFn(context.Context) (pixy.SourceID, error) { return pixy.SourceID{}, nil }
 
 func noopSetSourceFn(context.Context, pixy.SourceID) {}
@@ -320,6 +334,7 @@ func newTestDaemon(
 		},
 		videoDev:      videoDev,
 		hidrawDev:     hidrawDev,
+		hidrawOpenFn:  os.OpenFile,
 		debounceInUse: 0,
 		debounceIdle:  0,
 		streamSema:    make(chan struct{}, 1),
@@ -342,7 +357,7 @@ func newTestDaemon(
 
 	d.deps.parsePTZ = d.parsePTZValues
 	if hidrawDev != "" {
-		d.hidDev = newHIDRawDevice(hidrawDev)
+		d.hidDev = newHIDRawDevice(hidrawDev, d.hidrawOpenFn)
 	}
 
 	registerMetrics()
@@ -352,10 +367,10 @@ func newTestDaemon(
 	}
 
 	// A daemon that scheduled a privacy-trap re-assert leaves a goroutine
-	// that fires past the test's end and reads the package-level hidrawOpen
-	// seam right when the next test swaps it. Drain before the
+	// that fires past the test's end and drives the daemon's per-daemon HID
+	// opener against fixtures this test already tore down. Drain before the
 	// test ends; a goroutine still pending past delay+margin fails here by
-	// name instead of racing the next test's seam write.
+	// name instead of writing into the next test's teardown window.
 	tb.Cleanup(func() { waitForTrapReasserts(tb, d) })
 
 	return d

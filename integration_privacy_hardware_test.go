@@ -104,7 +104,7 @@ func runDaemonCommand(t *testing.T, d *Daemon, cmd string) {
 
 func TestIntegration_TiltPrivacyTrap(t *testing.T) {
 	d, probeResult := requireHardwareDaemon(t)
-	dev := newHIDRawDevice(probeResult.HidrawDev)
+	dev := newHIDRawDevice(probeResult.HidrawDev, os.OpenFile)
 
 	// Baseline: known mode and position.
 	runDaemonCommand(t, d, "track")
