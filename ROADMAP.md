@@ -50,7 +50,7 @@ go-error-family is adopted at the boundaries that matter (HTTP status derivation
 
 ### Web presence
 
-- Demo-video refresh (HyperFrames): tracking, shutter, Waybar and terminal scenes, captions, a product poster; real camera footage waits for a hardware session (TODO #129).
+- Real camera footage in the demo video, once a hardware session allows recording: the 38 s tour rendered on 2026-12-28 is all HTML (tracking, shutter, web panel, Waybar and terminal scenes with captions, chapters and a poster); only live footage is missing (TODO #129).
 - Performance (timing) budgets for the site, once a quiet baseline exists: the shared GitHub runner's Lighthouse timings swing run to run, so `website/lighthouserc.json` (shipped 2026-12-28) budgets only what the build fixes (console errors, DOM size, per-type transfer sizes); a timing budget needs a quiet self-hosted runner first. axe already runs on the built pages as part of the website checks.
 - Real screenshots in the web UI, quick-start and Waybar guides once a camera is online (the current crops come from an offline capture).
 - A first report from a non-NixOS distribution for the native packages or the systemd install path (G1; Raspberry Pi users asked for the packages on 2026-12-19, no report back yet).
