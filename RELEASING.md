@@ -351,7 +351,7 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   job ever proves insufficient.
 - **Local GoReleaser: the devShell's.** `nix develop` ships `pkgs.goreleaser` (the
   `goreleaserVersion` fact in `flake.nix` records what the locked nixpkgs
-  provides, 2.20.6 at the 2026-12-26 lock), and `scripts/pre-tag-check.sh`
+  provides, 2.20.7 at the 2026-12-28 lock), and `scripts/pre-tag-check.sh`
   starts with the `goreleaser-version` gate, which runs
   `scripts/check-goreleaser-version.sh`: it reads `release.yml`'s `version:`
   input and proves the GoReleaser on PATH satisfies it before any other

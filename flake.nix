@@ -134,7 +134,7 @@
           # pkgs.goreleaser — no override (a buildGoModule pin would need two
           # fresh digests only `nix build` can compute) — and this line records
           # the version the LOCKED flake.lock nixpkgs revision provides:
-          # 2.20.6, measured 2026-12-26 (nixpkgs build, `GitVersion: 2.20.6`;
+          # 2.20.7, measured 2026-12-28 (nixpkgs build, `GitVersion: 2.20.7`;
           # also the version the current .goreleaser.yaml was proven against,
           # nfpm v2.49.1). CONFIRM inside the devShell when this lands, and
           # re-measure WITH every flake.lock nixpkgs bump (never alone):
@@ -142,7 +142,7 @@
           # and update this line to exactly what it reports. The drift guard is
           # scripts/check-goreleaser-version.sh, which compares the goreleaser
           # on PATH against release.yml's version: input.
-          goreleaserVersion = "v2.20.6";
+          goreleaserVersion = "v2.20.7";
         in
         {
           treefmt = {
