@@ -158,6 +158,7 @@ export default defineConfig({
           items: [
             { label: "Start here", slug: "getting-started" },
             { label: "Installation", slug: "getting-started/installation" },
+            { label: "Distribution Packages", slug: "guides/distribution-packages" },
             { label: "Quick Start", slug: "getting-started/quick-start" },
             { label: "Supported Devices", slug: "getting-started/supported-devices" },
             { label: "Troubleshooting", slug: "troubleshooting" },

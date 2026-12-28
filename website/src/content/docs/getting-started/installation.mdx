@@ -34,7 +34,7 @@ uname -m
 | `aarch64`  | `emeet-pixyd_linux_arm64` | Raspberry Pi 3 (64-bit OS), Pi 4, Pi 5, Zero 2 W (64-bit OS), ARM laptops |
 | `armv7l`   | `emeet-pixyd_linux_armv7` | Raspberry Pi 2, Pi 3, Zero 2 W on a 32-bit OS                             |
 
-Each comes in three formats: `.deb` (Debian family), `.rpm` (Fedora family), and `.pkg.tar.zst` (Arch family). Arch Linux itself is 64-bit; the armv7 Arch package exists for 32-bit Arch derivatives and is untested. A Raspberry Pi 1 or the original Zero (ARMv6) has no prebuilt file: [build from source](#build-from-source) with `GOARM=6`.
+Each comes in three formats: `.deb` (Debian family), `.rpm` (Fedora family), and `.pkg.tar.zst` (Arch family). The [Distribution packages](/guides/distribution-packages/) page has the full file list, download verification, and uninstall steps. Arch Linux itself is 64-bit; the armv7 Arch package exists for 32-bit Arch derivatives and is untested. A Raspberry Pi 1 or the original Zero (ARMv6) has no prebuilt file: [build from source](#build-from-source) with `GOARM=6`.
 
 Download and install with your package manager (the arm64 Raspberry Pi serves as the example; use your own file name):
 
