@@ -1,0 +1,41 @@
+{
+  "//": [
+    "Deterministic-only Lighthouse budgets. The build job runs on a shared GitHub runner",
+    "where every timing metric (LCP, TBT, speed index, CLS, the performance score) fluctuates",
+    "run to run, so a budget on any of them would make the deploy pipeline flaky. Everything",
+    "asserted below is fixed by the build output itself: the DOM node count, the per-type",
+    "transfer sizes and console errors. Timing budgets are deliberately ABSENT.",
+    "",
+    "Baseline 2026-12-28, measured over the three collected URLs (landing, Quick Start, HTTP",
+    "API), budget = worst URL x 1.25, rounded up:",
+    "  dom-size-insight  462 / 705 / 2196       -> 2745",
+    "  document bytes    15348 / 11363 / 19291  -> 24114",
+    "  script bytes      7691 / 33682 / 33682   -> 42103",
+    "  stylesheet bytes  7188 / 18509 / 18509   -> 23137",
+    "  total bytes       79922 / 64926 / 72854  -> 99903",
+    "",
+    "aggregationMethod pessimistic makes each numeric budget bind on EVERY collected URL",
+    "(the worst URL must pass; the default 'optimistic' would only check the smallest page).",
+    "dom-size was renamed dom-size-insight in Lighthouse 13, which @lhci/cli 0.18.0 bundles.",
+    "",
+    "No ci.upload section on purpose: the site is static and self-hosted, and the CI run has",
+    "nothing to store anywhere."
+  ],
+  "ci": {
+    "collect": {
+      "staticDistDir": "./dist",
+      "numberOfRuns": 1,
+      "url": ["/", "/getting-started/quick-start/", "/reference/http-api/"]
+    },
+    "assert": {
+      "assertions": {
+        "errors-in-console": ["error", { "minScore": 1 }],
+        "dom-size-insight": ["error", { "aggregationMethod": "pessimistic", "maxNumericValue": 2745 }],
+        "resource-summary:document:size": ["error", { "aggregationMethod": "pessimistic", "maxNumericValue": 24114 }],
+        "resource-summary:script:size": ["error", { "aggregationMethod": "pessimistic", "maxNumericValue": 42103 }],
+        "resource-summary:stylesheet:size": ["error", { "aggregationMethod": "pessimistic", "maxNumericValue": 23137 }],
+        "resource-summary:total:size": ["error", { "aggregationMethod": "pessimistic", "maxNumericValue": 99903 }]
+      }
+    }
+  }
+}
