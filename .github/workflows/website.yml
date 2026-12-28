@@ -119,6 +119,22 @@ jobs:
           pnpm exec playwright install --with-deps chromium firefox webkit
           pnpm exec playwright test
 
+      # Lighthouse CI over the freshly built dist/ (website/lighthouserc.json).
+      # The budgets there are deterministic-only: DOM size, per-type transfer
+      # sizes and console errors are fixed by the build output, while every
+      # timing metric (LCP, TBT, speed index, the performance score) swings
+      # run to run on a shared runner and is deliberately NOT budgeted — a
+      # timing budget here would flap the deploy pipeline without saying
+      # anything about the code. This step must stay BLOCKING: a budget that
+      # cannot fail is no budget. ubuntu-latest ships Google Chrome at
+      # /usr/bin/google-chrome; the Playwright step above installs only
+      # Playwright's own engines, so CHROME_PATH hands the runner's Chrome to
+      # lhci's chrome-launcher and no second browser is downloaded.
+      - name: Lighthouse CI (deterministic budgets)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm exec lhci autorun
+
   # Lints the workflow files themselves (all of .github/workflows, not just
   # this one). Pinned tool + checksum so the lint gate is supply-chain safe.
   lint-workflows:
