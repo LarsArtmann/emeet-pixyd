@@ -132,28 +132,47 @@ func collectSeamVars(files []parsedRootFile, funcTypeNames map[string]bool) map[
 			continue
 		}
 
-		for _, decl := range parsed.file.Decls {
-			genDecl, ok := decl.(*ast.GenDecl)
-			if !ok || genDecl.Tok != token.VAR {
-				continue
-			}
-
-			for _, spec := range genDecl.Specs {
-				valueSpec, ok := spec.(*ast.ValueSpec)
-				if !ok {
-					continue
-				}
-
-				for _, name := range valueSpec.Names {
-					if name.Name != "_" && seamShapedVar(valueSpec, funcTypeNames) {
-						seamVars[name.Name] = parsed.name
-					}
-				}
-			}
-		}
+		collectFileSeamVars(parsed.file, parsed.name, funcTypeNames, seamVars)
 	}
 
 	return seamVars
+}
+
+// collectFileSeamVars adds the seam-shaped package vars of one non-test file.
+func collectFileSeamVars(
+	file *ast.File,
+	declFile string,
+	funcTypeNames map[string]bool,
+	seamVars map[string]string,
+) {
+	for _, decl := range file.Decls {
+		genDecl, ok := decl.(*ast.GenDecl)
+		if !ok || genDecl.Tok != token.VAR {
+			continue
+		}
+
+		for _, spec := range genDecl.Specs {
+			collectSpecSeamVars(spec, declFile, funcTypeNames, seamVars)
+		}
+	}
+}
+
+func collectSpecSeamVars(
+	spec ast.Spec,
+	declFile string,
+	funcTypeNames map[string]bool,
+	seamVars map[string]string,
+) {
+	valueSpec, ok := spec.(*ast.ValueSpec)
+	if !ok {
+		return
+	}
+
+	for _, name := range valueSpec.Names {
+		if name.Name != "_" && seamShapedVar(valueSpec, funcTypeNames) {
+			seamVars[name.Name] = declFile
+		}
+	}
 }
 
 // findSeamAssignments walks one test file for assignments to seam-shaped
