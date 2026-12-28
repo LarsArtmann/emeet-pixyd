@@ -204,7 +204,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | 30 | `internal/pixy/errors_spec_test.go` for `Wrap`/`Wrapf` | Low | S | Quality |
 | 31 | Add `e2e` to `.golangci.yml` build tags, or lint the browser runner in `webui.yml` | Medium | S | CI |
 | 32 | Align the CI lint pin (v2.14.0) with the dev shell (v2.15.0) | Low | S | CI |
-| 33 | Isolate `TestBreakerStateMetric_MirrorsAccounting` from global OTel gauges | Low | M | Quality |
+~~| 33 | Isolate `TestBreakerStateMetric_MirrorsAccounting` from global OTel gauges | Low | M | Quality |~~ done: resolved with TODO #275 on 2026-12-28, the test is serial and writes the gauge before it reads it (`tickBreakerGauge` in `observability_test.go`), so no other test can leave registry residue in between
 | 34 | Add a second panel browser spec: keyboard shortcuts and the offline and reconnect flows in a real browser | Medium | M | Quality |
 | 35 | Website unit tests for the 404 page, the OpenGraph route and the release info refresh | Medium | M | Quality |
 | 36 | Triage the 27 `oxlint` errors in `static/app.js` (`block-scoped-var` on `label` and `fallback`, `no-underscore-dangle` on `__showToast`); decide whether oxlint is a gate | Low | S | Quality |
@@ -214,7 +214,7 @@ After `eventLoop` returns, `Run` closes nothing: the Unix listener stays open, `
 | 40 | Add Firefox and WebKit projects to the website browser suite | Low | M | Quality |
 | 41 | Document the rule "one worker builds `website/dist` at a time" in `AGENTS.md` | Low | S | Documentation |
 | 42 | Add the terms "spec", "journey spec", "browser runner" to `docs/DOMAIN_LANGUAGE.md` | Low | S | Documentation |
-| 43 | Default `ueventListener: noopUeventListener{}` in `newTestDaemon` (part of item 2) **→ routed to TODO_LIST.md, the "Default the test builder's uevent listener to the no-op" row** | Low | S | Quality |
+~~| 43 | Default `ueventListener: noopUeventListener{}` in `newTestDaemon` (part of item 2) **→ routed to TODO_LIST.md, the "Default the test builder's uevent listener to the no-op" row** | Low | S | Quality |~~ done at `357fd41`
 | 44 | Check `journalctl -u projects-management-automation` for the push gap (23 commits ahead after six hours) | Medium | S | Process |
 | 45 | Move `erraudit` into CI or into a weekly gate so `AGENTS.md` cannot drift again | Medium | S | Process |
 | 46 | Re-run the full gate set on the final tree: whole-module lint with a fresh cache, `go vet ./...`, `nix build .#emeet-pixyd --no-link`, the format check, `dprint check`, `html-validate`, `check:drift` | High | M | Quality |

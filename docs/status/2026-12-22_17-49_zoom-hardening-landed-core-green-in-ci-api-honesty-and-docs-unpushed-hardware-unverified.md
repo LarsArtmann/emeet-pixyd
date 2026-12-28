@@ -164,7 +164,7 @@ Ranked by impact. Effort: S under 30 min, M 30 min to 2 h, L over 2 h. "Owner" m
 | 15 | OTel counter for failed position reads and a gauge for the unknown-position state | Medium | S | Feature |
 | 16 | Degraded reason "camera position unreadable" in panel and health after N seconds | Medium | M | Feature |
 | 17 | Protect sliders from the settle-broadcast morph while being dragged; add a browser spec | Medium | M | Bug risk |
-| 18 | Fuzz target for the `v4l2-ctl` output parser; update the CI fuzz list **→ routed to TODO_LIST.md, the "Add a fuzz target for the" row** | Medium | S | Quality |
+~~| 18 | Fuzz target for the `v4l2-ctl` output parser; update the CI fuzz list **→ routed to TODO_LIST.md, the "Add a fuzz target for the" row** | Medium | S | Quality |~~ done at `0b34c64`
 | 19 | Playwright panel spec: keyboard zoom at the limit sends nothing, held key steps, `aria-valuetext` is `120%` | Medium | S | Quality |
 | 20 | Run `pnpm test:e2e` and `html-validate dist` on the final tree | Medium | S | Verification |
 | 21 | Run `goreleaser release --snapshot` on the final tree | Medium | S | Verification |

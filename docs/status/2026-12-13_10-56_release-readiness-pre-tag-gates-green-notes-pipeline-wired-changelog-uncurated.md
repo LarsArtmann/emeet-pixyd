@@ -113,7 +113,7 @@
 ~~| 37 | Add `-shuffle` to the local gate command in `AGENTS.md` (#291) **→ routed to TODO_LIST.md, the "Add `-shuffle` to the local go-test gate command in AGENTS.md" row** | Low | S | Documentation |~~ done at `9e382ec`
 | 38 | Website screenshots against a live daemon (#129) — needs the hardware session **→ routed to TODO_LIST.md, the "Retake online web UI screenshots" row** | Low | S | Documentation |
 | ~~39~~ | ~~Watch CI after the lint-pin bump: if `Lint` goes red under go1.27.5, revert to v2.14.0 in one line~~ done — CI `Lint` was green at `480a480` on 2026-12-13 with the v2.16.0 pin under go1.27.5 (run 49157701755) | ~~Medium~~ | ~~S~~ | ~~Quality~~ |
-| 40 | Watch nixpkgs for `go_1_27` 1.27.5 (#256) — the nix-built binary is the remaining 1.27.4 surface **→ routed to TODO_LIST.md, the "Watch nixpkgs for `go_1_27` 1.27.5" row** | Medium | S | Dependencies |
+~~| 40 | Watch nixpkgs for `go_1_27` 1.27.5 (#256) — the nix-built binary is the remaining 1.27.4 surface **→ routed to TODO_LIST.md, the "Watch nixpkgs for `go_1_27` 1.27.5" row** | Medium | S | Dependencies |~~ done at `266a8c7`
 
 ## g) Questions I cannot answer myself
 

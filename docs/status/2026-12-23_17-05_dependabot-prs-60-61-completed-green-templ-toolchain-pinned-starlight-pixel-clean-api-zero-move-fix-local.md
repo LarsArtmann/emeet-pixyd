@@ -135,7 +135,7 @@
 | 16 | Read Starlight 0.43.0's release notes for breaking changes beyond `scopedStyleStrategy` (rendering and tsc were covered, nothing else) | Medium | S | Quality |
 | 17 | Cross-project lessons into crush-config `references/lessons.md` | Medium | S | Documentation |
 | 18 | Scheduled non-blocking `pnpm audit` workflow | Medium | S | Quality |
-| 19 | Positive control in `TestAPI_ABodiedCommandNeedsItsExactProperty` **→ routed to TODO_LIST.md, the "Port the exact-name fix from the unmerged local branch" row** | Low | S | Quality |
+~~| 19 | Positive control in `TestAPI_ABodiedCommandNeedsItsExactProperty` **→ routed to TODO_LIST.md, the "Port the exact-name fix from the unmerged local branch" row** | Low | S | Quality |~~ done at `6d32fe7`
 | 20 | `tests/webui/pnpm-workspace.yaml`: prune the four dead entries with a frozen install as proof | Low | S | Cleanup |
 | 21 | `website/src/styles/global.out.css`: confirm it is unused, then delete | Low | S | Cleanup |
 | 22 | Check whether Starlight 0.43.3 still has the exempted axe finding; drop the exemption if fixed | Low | S | Quality |
