@@ -125,6 +125,59 @@
             ];
           };
 
+          # TODO #301: the devShell dprint wrapper (dprintWrapped) resolves the
+          # plugin URLs of the root dprint.json (its single source, parsed
+          # below) to store files, so fmt/check never download. The hashes use
+          # fetchurl's base32 `sha256` attr because nix_hashes_test.go forbids
+          # sha256- SRI literals in flake.nix outside templPinned. Bump
+          # protocol: bump the URL in dprint.json, then
+          #   nix store prefetch-file --hash-type sha256 <new-url>
+          # and paste the hash here converted with nix hash convert.
+          dprintUrls = (builtins.fromJSON (builtins.readFile ./dprint.json)).plugins;
+          dprintPluginHashes = {
+            "https://plugins.dprint.dev/json-0.23.0.wasm" = "0g24762lac11cm6dx7ay278yizb6qjial48sk3c6ppr72iy1n7ry";
+            "https://plugins.dprint.dev/g-plane/pretty_yaml-v0.6.0.wasm" = "1bh1pbpbkhbmj75c8jdhxlg5g9b90yhg681mnaqpwca0f3dgv8j0";
+            "https://plugins.dprint.dev/dockerfile-0.4.1.wasm" = "155pgi4y1q410zzhcvcz7wa65wzqa7sj21ixml9pv2a4syqkd5fw";
+          };
+          dprintPlugins = map (
+            url:
+            pkgs.fetchurl {
+              inherit url;
+              sha256 =
+                dprintPluginHashes.${url}
+                or (throw "no hash for dprint plugin ${url}; add one to dprintPluginHashes in flake.nix (nix store prefetch-file --hash-type sha256)");
+            }
+          ) dprintUrls;
+
+          # The wrapper hands fmt/check the store plugin files through dprint's
+          # documented --plugins override and leaves config discovery alone:
+          # the root dprint.json keeps resolving includes/excludes
+          # repo-relatively (a --config store copy silently checks nothing,
+          # because file discovery is relative to the config file).
+          dprintWrapped = pkgs.writeShellApplication {
+            name = "dprint";
+            runtimeInputs = [ pkgs.dprint ];
+            text = ''
+              for arg in "$@"; do
+                case "$arg" in
+                  --plugins | --plugins=* | --config | --config=* | -c)
+                    exec dprint "$@"
+                    ;;
+                esac
+              done
+              case ''${1:-} in
+                fmt | check)
+                  sub="$1"
+                  shift
+                  exec dprint "$sub" --plugins ${toString dprintPlugins} "$@"
+                  ;;
+                *)
+                  exec dprint "$@"
+                  ;;
+              esac
+            '';
+          };
+
           # GoReleaser version fact (TODO #309) — the ONE local GoReleaser fact.
           # CI does NOT pin GoReleaser: both goreleaser-action steps (release.yml
           # "Run GoReleaser", go-test.yml "validate") float `version: "~> v2"` on
@@ -446,7 +499,8 @@
               # unavailable-never-ran failure). Usage note: a stray
               # `result` symlink in the tree poisons its scan.
               pkgs.vulnix
-              pkgs.dprint
+              # store-resolved plugins, no plugin download (see dprintWrapped)
+              dprintWrapped
               pkgs.git
               pkgs.v4l-utils
             ];
