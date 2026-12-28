@@ -129,7 +129,7 @@
           # plugin URLs of the root dprint.json (its single source, parsed
           # below) to store files, so fmt/check never download. The hashes use
           # fetchurl's base32 `sha256` attr because nix_hashes_test.go forbids
-          # sha256- SRI literals in flake.nix outside templPinned. Bump
+          # new SRI hash literals in flake.nix outside templPinned. Bump
           # protocol: bump the URL in dprint.json, then
           #   nix store prefetch-file --hash-type sha256 <new-url>
           # and paste the hash here converted with nix hash convert.
