@@ -23,6 +23,7 @@
       nixpkgs,
       flake-parts,
       treefmt-nix,
+      home-manager,
     }:
     let
       version = self.rev or self.dirtyRev or "dev";
@@ -198,6 +199,12 @@
           # and update this line to exactly what it reports. The drift guard is
           # scripts/check-goreleaser-version.sh, which compares the goreleaser
           # on PATH against release.yml's version: input.
+          # The devShell evaluates this fact (goreleaser below): a locked
+          # nixpkgs whose GoReleaser differs fails `nix develop` and `nix flake
+          # check` with a throw naming the measured version, so a lock bump
+          # cannot leave the fact stale, and an "unused binding" cleanup cannot
+          # delete it (a BuildFlow fix run did exactly that on 2026-12-28).
+          goreleaserVersion = "v2.20.7";
         in
         {
           treefmt = {
@@ -487,12 +494,17 @@
               pkgs.golangci-lint
               templPinned
               # GoReleaser from the locked nixpkgs (version fact:
-              # goreleaserVersion above) — CI floats `~> v2` and
+              # goreleaserVersion above, enforced here) — CI floats `~> v2` and
               # scripts/pre-tag-check.sh runs goreleaser from PATH, so the
               # devShell carries it; before this entry the pre-tag script's
               # goreleaser/snapshot gates SKIPped under `nix develop`
               # (tool not found).
-              pkgs.goreleaser
+              (
+                if "v${pkgs.goreleaser.version}" != goreleaserVersion then
+                  throw "goreleaserVersion in flake.nix (${goreleaserVersion}) is stale: the locked nixpkgs provides GoReleaser v${pkgs.goreleaser.version}. Set goreleaserVersion to v${pkgs.goreleaser.version}, re-run the GoReleaser snapshot (RELEASING.md) and update the version mentions it lists."
+                else
+                  pkgs.goreleaser
+              )
               # Lychee for BuildFlow's link-check step: it reports lychee
               # "unavailable" when the tool is missing from PATH, so the
               # check silently never ran for this repo.
