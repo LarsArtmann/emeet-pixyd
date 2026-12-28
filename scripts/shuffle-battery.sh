@@ -25,6 +25,12 @@ export GOWORK=off
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# Load context for the verdict: on this shared box a load average above the
+# core count starves goroutines for seconds, and timing-deadline tests fail
+# without any order dependence (AGENTS.md, the benchmark/load gotcha).
+LOAD_START="$(cut -d' ' -f1 /proc/loadavg)"
+CORES="$(nproc)"
+
 # Fixed seed list: deterministic, so seed k means the same shuffle on every
 # machine and every run. Extend this list if you need more than 10 seeds.
 FIXED_SEEDS=(1723 4021 7 88 3141 555 90210 606 121 271828)
@@ -240,13 +246,19 @@ for pkg in "${PACKAGES[@]}"; do
 	fi
 done
 
+LOAD_END="$(cut -d' ' -f1 /proc/loadavg)"
 echo
 echo "summary: $PKG_PASS/$PKG_TOTAL packages passed the battery ($SEEDS seeds each)"
+echo "load average: ${CORES} cores; $LOAD_START when the battery started, $LOAD_END when it ended"
 if [ "$PKG_FAIL" -gt 0 ]; then
 	echo "failed seeds:"
 	for entry in "${FAIL_PACKAGE_SEEDS[@]}"; do
 		echo "  $entry"
 	done
+	if awk -v a="$LOAD_START" -v b="$LOAD_END" -v c="$CORES" 'BEGIN { exit !((a > c) || (b > c)) }'; then
+		echo "NOTE: the box was oversubscribed (load above ${CORES} cores): a timing-deadline test"
+		echo "failing here is not evidence of order dependence; reproduce the seed below a load of ${CORES}."
+	fi
 	exit 1
 fi
 exit 0
