@@ -156,7 +156,12 @@ A tag push triggers, in order:
    and the amd64 `.deb`, `sha256sum -c` verifies them, runs the amd64
    tarball's `--version`, installs the `.deb` with apt and checks the installed
    `emeet-pixy --version`, and runs both arm binaries under qemu-user, each
-   asserted equal to the tag. (A smoke failure is a red X *after* a completed
+   asserted equal to the tag. It also runs lintian (`--fail-on warning`) on
+   the published amd64 `.deb`, the same check the `validate` job applies to
+   the snapshot: the tag build is a second build of the same package config,
+   so a lintian regression must surface on the published asset too, even
+   though the smoke job runs after publication and cannot unpublish. (A
+   smoke failure is a red X *after* a completed
    publish — benign, fix-forward.)
 4. **`Nix`** — nix.yml also triggers on `v*` tags, proving the flake builds at
    the exact release commit.
