@@ -32,14 +32,19 @@ type HIDDevice interface {
 	fmt.Stringer
 }
 
+// hidrawOpenFunc opens a hidraw device node. It is per-daemon state
+// (Daemon.hidrawOpenFn, wired through newHIDRawDevice): the former
+// package-level `var hidrawOpen` seam was written by parallel Ginkgo specs
+// while production code read it — the 2026-12-28 CI data race, which also
+// handed one spec's socketpair opener to another spec's daemon.
+type hidrawOpenFunc func(name string, flag int, perm os.FileMode) (*os.File, error)
+
 type hidrawDevice struct {
 	path string
+	open hidrawOpenFunc
 }
 
 func (h *hidrawDevice) String() string { return h.path }
-
-//nolint:gochecknoglobals // spec seam: the hidraw transport specs stand in a socketpair fd for the hidraw node
-var hidrawOpen = os.OpenFile
 
 const (
 	hidByteTracking = 0x01
@@ -113,8 +118,8 @@ func audioHIDByte(m pixy.AudioMode) byte {
 	return hidByteNC
 }
 
-func newHIDRawDevice(path string) HIDDevice {
-	return &hidrawDevice{path: path}
+func newHIDRawDevice(path string, open hidrawOpenFunc) HIDDevice {
+	return &hidrawDevice{path: path, open: open}
 }
 
 func (h *hidrawDevice) Send(
@@ -131,7 +136,7 @@ func (h *hidrawDevice) Send(
 	buf := make([]byte, hidBufSize)
 	copy(buf, report)
 
-	hidFile, err := hidrawOpen(h.path, os.O_WRONLY, 0)
+	hidFile, err := h.open(h.path, os.O_WRONLY, 0)
 	if err != nil {
 		return errorfamily.Wrapf(err, errorfamily.Classify(err), "hid.send_open", "hidSend open %s", h.path).
 			WithContext("device", h.String()).
@@ -172,7 +177,7 @@ func (h *hidrawDevice) SendRecv(
 	buf := make([]byte, hidBufSize)
 	copy(buf, report)
 
-	hidFile, openErr := hidrawOpen(h.path, os.O_RDWR, 0)
+	hidFile, openErr := h.open(h.path, os.O_RDWR, 0)
 	if openErr != nil {
 		return nil, errorfamily.Wrapf(openErr, errorfamily.Classify(openErr), "hid.recv_open", "open hidraw %s", h.path).
 			WithContext("device", h.String()).

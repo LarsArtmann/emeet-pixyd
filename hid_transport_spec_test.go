@@ -43,16 +43,14 @@ func newHidPair() (HIDDevice, *os.File) {
 	devEnd := os.NewFile(uintptr(fds[0]), "hidraw-spec-device")
 	testEnd := os.NewFile(uintptr(fds[1]), "hidraw-spec-test")
 
-	previous := hidrawOpen
-	hidrawOpen = func(_ string, _ int, _ os.FileMode) (*os.File, error) { return devEnd, nil }
-
 	DeferCleanup(func() {
-		hidrawOpen = previous
 		_ = devEnd.Close()
 		_ = testEnd.Close()
 	})
 
-	return newHIDRawDevice(path), testEnd
+	return newHIDRawDevice(path, func(_ string, _ int, _ os.FileMode) (*os.File, error) {
+		return devEnd, nil
+	}), testEnd
 }
 
 func hidPairPadded(report []byte) []byte {

@@ -406,7 +406,7 @@ func (d *Daemon) applyProbeResultLocked(r probeResult) bool {
 	d.firmwareWord = r.FirmwareWord
 
 	if r.HidrawDev != "" {
-		d.hidDev = newHIDRawDevice(r.HidrawDev)
+		d.hidDev = newHIDRawDevice(r.HidrawDev, d.hidrawOpenFn)
 	} else {
 		d.hidDev = nil
 	}

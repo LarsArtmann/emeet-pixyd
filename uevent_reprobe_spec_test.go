@@ -136,14 +136,17 @@ func (s *scriptedUevents) fire() {
 // on return: a shared wrapper would be closed by the first config write and
 // the commit write would hit an already-closed file. The reports arrive at
 // the spec's end as 32-byte messages and no /dev/hidraw* node is ever
-// touched. The seam is the package variable hidrawOpen, the same spec seam
-// the hidraw transport specs use, and it is restored on cleanup.
+// touched. The opener is the seam's own per-daemon hidrawOpenFunc: the daemon
+// receives it through withHIDRawOpener before it starts, so no package global
+// is written and parallel specs cannot hand this socketpair to another
+// daemon.
 type ueventHIDSeam struct {
 	videoPath  string
 	hidrawPath string
 
 	hidrawFd  int
 	testEnd   *os.File
+	open      hidrawOpenFunc
 	failOpens atomic.Bool
 
 	framesMu sync.Mutex
@@ -172,9 +175,7 @@ func newUeventHIDSeam() *ueventHIDSeam {
 
 	testEnd := seam.testEnd
 
-	previousOpen := hidrawOpen
-
-	hidrawOpen = func(_ string, _ int, _ os.FileMode) (*os.File, error) {
+	seam.open = func(_ string, _ int, _ os.FileMode) (*os.File, error) {
 		if seam.failOpens.Load() {
 			return nil, errUeventSpecOpenFailed
 		}
@@ -214,8 +215,6 @@ func newUeventHIDSeam() *ueventHIDSeam {
 			BeClosed(),
 			"the frame collector goroutine must exit with the seam",
 		)
-
-		hidrawOpen = previousOpen
 
 		Expect(unix.Close(seam.hidrawFd)).NotTo(HaveOccurred())
 	})
@@ -271,7 +270,8 @@ func ueventBranchDaemon(
 ) *Daemon {
 	GinkgoHelper()
 
-	daemon := newSpecDaemon(camera, "", "", withAutoOff(), withConfig(specShortDir()))
+	daemon := newSpecDaemon(camera, "", "", withAutoOff(), withConfig(specShortDir()),
+		withHIDRawOpener(seam.open))
 	daemon.config.PollInterval = ueventBranchParkedPollInterval
 
 	daemon.deps.ueventListener = events

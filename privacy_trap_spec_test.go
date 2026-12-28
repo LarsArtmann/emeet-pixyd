@@ -14,10 +14,9 @@ import (
 // The suite specs build their daemons on suiteTB, whose Cleanup only runs
 // after the whole suite, so newSpecDaemon registers the re-assert drain as a
 // DeferCleanup instead. This spec proves the drain collects a goroutine a
-// spec deliberately leaves pending: without it the goroutine would read the
-// package-level hidrawOpen seam right when a later spec swaps it (the
-// order-dependent seam race). A failure here names the drain bound that
-// lapsed.
+// spec deliberately leaves pending: without it the goroutine would drive the
+// daemon's per-daemon HID opener into the next spec's teardown window. A
+// failure here names the drain bound that lapsed.
 var _ = Describe("privacy trap re-assert drain", func() {
 	It("collects a re-assert goroutine the spec leaves pending", func() {
 		original := privacyTrapReassertDelay

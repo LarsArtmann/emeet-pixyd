@@ -57,6 +57,12 @@ type Daemon struct {
 
 	hidDev HIDDevice
 
+	// hidrawOpenFn opens hidraw nodes for this daemon's HID transport.
+	// Per-daemon since the old package-level `var hidrawOpen` seam was
+	// written by parallel specs while production code read it (the
+	// 2026-12-28 CI data race); tests inject fakes via withHIDRawOpener.
+	hidrawOpenFn hidrawOpenFunc
+
 	// Debounce counters: number of consecutive polls observing a stable
 	// in-use or idle state. Both clamp to config.DebounceCount so the
 	// >= check below is the trigger boundary, not unbounded growth.
@@ -167,10 +173,11 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	}
 
 	d := &Daemon{
-		config:      cfg,
-		state:       pixy.DefaultState(),
-		streamSema:  make(chan struct{}, 1),
-		broadcaster: NewBroadcaster(),
+		config:       cfg,
+		state:        pixy.DefaultState(),
+		hidrawOpenFn: os.OpenFile,
+		streamSema:   make(chan struct{}, 1),
+		broadcaster:  NewBroadcaster(),
 	}
 	d.deps = Dependencies{
 		commander:        realCommandRunner{},

@@ -63,8 +63,8 @@ const trapReassertDrainMargin = 2 * time.Second
 // waitTrapReassertsDone blocks until every scheduled privacy-trap re-assert
 // goroutine for this daemon has finished, bounded by the re-assert delay plus
 // margin. It reports false when a goroutine is still pending at the bound:
-// such a goroutine would read the package-level hidrawOpen seam right when
-// the next test or spec swaps it (the order-dependent seam race).
+// such a goroutine would drive the daemon's per-daemon HID opener against
+// fixtures the test has already torn down.
 func waitTrapReassertsDone(d *Daemon) bool {
 	done := make(chan struct{})
 
@@ -91,7 +91,7 @@ func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 
 	if !waitTrapReassertsDone(d) {
 		tb.Errorf("privacy-trap re-assert goroutine still pending after %v: "+
-			"a leaked goroutine reads the hidrawOpen seam in the next test (the seam race)",
+			"a leaked goroutine drives the per-daemon HID opener into the next test (cross-test interference)",
 			privacyTrapReassertDelay+trapReassertDrainMargin)
 	}
 }

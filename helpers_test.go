@@ -47,16 +47,15 @@ func newSpecDaemon(camera pixy.DesiredCameraMode, videoDev, hidrawDev string, op
 // deferTrapReassertDrain drains the daemon's privacy-trap re-assert
 // goroutines at spec end. The suite builders pass suiteTB, whose Cleanup only
 // runs after the whole suite, so the drain must be registered as a
-// DeferCleanup: a goroutine pending past spec end would read the
-// package-level hidrawOpen seam right when a later spec swaps it (the
-// order-dependent seam race).
+// DeferCleanup: a goroutine pending past spec end would drive the daemon's
+// per-daemon HID opener against fixtures the spec already tore down.
 func deferTrapReassertDrain(daemon *Daemon) {
 	GinkgoHelper()
 
 	DeferCleanup(func() {
 		Expect(waitTrapReassertsDone(daemon)).To(BeTrue(),
 			"privacy-trap re-assert goroutine still pending past delay+margin: "+
-				"a leaked goroutine reads the hidrawOpen seam in the next spec (the seam race)")
+				"a leaked goroutine drives the per-daemon HID opener into the next spec's teardown window")
 	})
 }
 
