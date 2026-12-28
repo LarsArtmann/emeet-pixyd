@@ -24,7 +24,9 @@ can control the camera. Do not expose the port directly; see
 ## Conventions
 
 - Requests with a body send JSON with `Content-Type: application/json`. Any
-  other content type is refused with `415`.
+  other content type is refused with `415`. A body property must carry its
+  exact name (`pan`, not `Pan`): a case variant is a schema violation
+  (422 `api.validation_failed`) and moves nothing.
 - Every command answers `200` with an Action: the command's message and the
   daemon state after it ran, so one call is enough to update a view. A failed
   command never answers `2xx`.
