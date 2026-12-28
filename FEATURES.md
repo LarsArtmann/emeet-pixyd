@@ -248,11 +248,12 @@
 | Uevent Re-Probe Specs | 🟢 `FULLY_FUNCTIONAL` | Seven Ginkgo specs drive the real `eventLoop` through add and remove events: one re-assert of the believed mode on appear for each intent, zero writes on removal, the pending re-assert after a failed appear write, and the v4l2 to HID lock order under concurrent sync, center and status. Verified 2026-12-26. |
 | PTZ Output Fuzz Target | 🟢 `FULLY_FUNCTIONAL` | `FuzzParsePTZOutput` feeds captured and corrupt `v4l2-ctl` outputs to the position parser: never a panic, every error `ptz.read_failed` or `ptz.read_incomplete`, every parsed axis set and clamped; in the CI fuzz loop and its target list (seven targets). |
 | Generated-File Contract Pin | 🟢 `FULLY_FUNCTIONAL` | `generated_files_contract_test.go` pins the two treefmt globs that keep gofumpt off `*_templ.go` (a crossing `**/*_templ.go` is rejected), every generated file's `.templ` sibling and DO-NOT-EDIT header, and that golangci carries no hand-maintained templ path exclusion. Verified 2026-12-26. |
+| Global Seam Pin | 🟢 `FULLY_FUNCTIONAL` | `global_seam_pin_test.go` parses every Go file of the root package and fails when a test file assigns to a package-level variable of a function type: the seam shape behind the 2026-12-28 CI data race, where the parallel Ginkgo suite swapped the hidraw opener while other parallel tests read it. The opener is per-daemon state (`Daemon.hidrawOpenFn`, injected with `withHIDRawOpener`). Verified 2026-12-28. |
 
 ## Summary
 
-- **Total features:** 133
-- 🟢 Fully functional: 129
+- **Total features:** 134
+- 🟢 Fully functional: 130
 - 🟡 Partially functional: 3 (Mobile-Responsive Layout — untested on real devices; WCAG 2.1 AA — the screen-reader and mobile checklists are open; Camera Firmware Update Check — no real update to compare against yet)
 - 🔴 Broken: 0
 - ⚪ Planned: 1 (CSRF / Origin Check — owner-blocked, TODO_LIST #210)
