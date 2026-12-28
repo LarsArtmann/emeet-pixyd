@@ -77,7 +77,7 @@ describe("lighthouserc.json determinism guard", () => {
       expect(assertion, `${id} is missing from the assertions`).toBeDefined();
 
       const [severity, options] = assertion as [string, Record<string, unknown>];
-      expect(`${id} severity`).toBe(severity === "error" ? id : `${id} not error`);
+      expect(severity).toBe("error");
 
       if (id === "errors-in-console") {
         expect(options.minScore).toBe(1);
