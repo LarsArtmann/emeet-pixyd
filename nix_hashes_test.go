@@ -64,7 +64,7 @@ func TestNixDaemonVendorHash_IsShared(t *testing.T) {
 		}
 	}
 
-	assertFlakeHasOnlyTemplHashLiterals(t)
+	assertFlakeHashLiteralsArePinned(t)
 	assertSourceFileIsListedInSourceFiles(t)
 }
 
@@ -98,10 +98,21 @@ func assertValidHash(t *testing.T, path, value string) {
 	}
 }
 
-// assertFlakeHasOnlyTemplHashLiterals pins that the only `sha256-` literals
-// left in flake.nix are templPinned's own src hash and vendorHash: any other
-// literal would be a daemon hash that can drift from the single source.
-func assertFlakeHasOnlyTemplHashLiterals(t *testing.T) {
+// dprintPluginHashes are the three SRI fetch hashes of the devShell's dprint
+// plugins (the `dprintPluginHashes` block of flake.nix): beside templPinned's
+// two, the only SRI literals flake.nix may carry.
+var dprintPluginHashes = []string{
+	"sha256-Ph8bfBQn32vYmBoRqqLEZv3o0RFend5MZSEwRYU5RDw=", // json-0.23.0.wasm
+	"sha256-QKL92nBAMX6xsjUg86AHaaVXHu2wScTKkXXBue66Aa4=", // pretty_yaml-v0.6.0.wasm
+	"sha256-3JU2sddEiX0TrT0GIfVR+PNiFD+fbQb/B4Hg4El8t5Q=", // dockerfile-0.4.1.wasm
+}
+
+// assertFlakeHashLiteralsArePinned pins every hash literal flake.nix carries:
+// templPinned's src hash and vendorHash, the three dprint plugin hashes
+// inside their own block, nothing else as SRI and nothing in the legacy
+// base32 form. Any other literal would be a daemon hash that can drift from
+// its single source, or a hash dodging this pin through another notation.
+func assertFlakeHashLiteralsArePinned(t *testing.T) {
 	t.Helper()
 
 	content := readRegistryFile(t, flakePath)
@@ -126,19 +137,43 @@ func assertFlakeHasOnlyTemplHashLiterals(t *testing.T) {
 		}
 	}
 
+	dprintMarker := strings.Index(content, "dprintPluginHashes = {")
+	if dprintMarker < 0 {
+		t.Fatalf("%s no longer declares dprintPluginHashes: update this pin", flakePath)
+	}
+
+	dprintBlockEnd := strings.Index(content[dprintMarker:], "\n          };")
+	if dprintBlockEnd < 0 {
+		t.Fatalf("the dprintPluginHashes block of %s is not closed: update this pin", flakePath)
+	}
+
+	for _, hash := range dprintPluginHashes {
+		position := strings.Index(content, hash)
+		if position < dprintMarker || position > dprintMarker+dprintBlockEnd {
+			t.Fatalf("dprint plugin hash %s sits outside the dprintPluginHashes block of %s", hash, flakePath)
+		}
+	}
+
+	allowed := append(slices.Clone(templHashes), dprintPluginHashes...)
+	legacyHashLiteral := regexp.MustCompile(`(sha256|hash)\s*=\s*"[0-9a-z]{52}"`)
+
 	for line := range strings.SplitSeq(content, "\n") {
+		if legacyHashLiteral.MatchString(line) {
+			t.Fatalf("%s carries a legacy base32 hash literal, write it as SRI (sha256-...): %s", flakePath, strings.TrimSpace(line))
+		}
+
 		if !strings.Contains(line, "sha256-") {
 			continue
 		}
 
-		if !slices.ContainsFunc(templHashes, func(h string) bool { return strings.Contains(line, h) }) {
-			t.Fatalf("%s carries a sha256- literal outside templPinned: %s", flakePath, strings.TrimSpace(line))
+		if !slices.ContainsFunc(allowed, func(h string) bool { return strings.Contains(line, h) }) {
+			t.Fatalf("%s carries a sha256- literal outside templPinned and dprintPluginHashes: %s", flakePath, strings.TrimSpace(line))
 		}
 	}
 
-	if strings.Contains(readRegistryFile(t, packagePath), "sha256-") {
-		t.Fatalf("%s still carries a literal sha256- hash: the daemon vendorHash lives only in %s",
-			packagePath, vendorHashSourcePath)
+	packageContent := readRegistryFile(t, packagePath)
+	if legacyHashLiteral.MatchString(packageContent) || strings.Contains(packageContent, "sha256-") {
+		t.Fatalf("%s carries a literal hash: the daemon vendorHash lives only in %s", packagePath, vendorHashSourcePath)
 	}
 }
 
