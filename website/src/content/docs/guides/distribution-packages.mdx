@@ -5,7 +5,7 @@ description: What the .deb, .rpm and Arch packages contain, how to install and r
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-Since v0.7.0 every release ships native packages next to the tarballs. One install brings the daemon, the udev rules, and the systemd user service, and the package manager knows how to remove all of it again. The [Installation](/getting-started/installation/) guide's native package tab is the short path; this page has the details.
+Since v0.8.0 every release ships native packages next to the tarballs. One install brings the daemon, the udev rules, and the systemd user service, and the package manager knows how to remove all of it again. The [Installation](/getting-started/installation/) guide's native package tab is the short path; this page has the details.
 
 ## What ships
 
@@ -109,7 +109,7 @@ The removal script reloads the udev rules so the camera access rules the package
 Every release publishes a `checksums.txt` and signs it. To check a downloaded package:
 
 ```bash
-curl -fsSL -O https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.7.0/checksums.txt
+curl -fsSL -O https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.8.0/checksums.txt
 sha256sum -c checksums.txt --ignore-missing
 ```
 
@@ -122,7 +122,7 @@ The release also carries two kinds of cryptographic proof, both produced by the 
 ```bash
 gh attestation verify emeet-pixyd_linux_amd64.deb --repo LarsArtmann/emeet-pixyd \
   --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.7.0
+  --source-ref refs/tags/v0.8.0
 ```
 
 **Signature of the checksums file** (cosign, keyless via GitHub OIDC):
