@@ -46,6 +46,12 @@ type hidrawDevice struct {
 
 func (h *hidrawDevice) String() string { return h.path }
 
+var probeCount int
+
+type probeStateStub struct{ field int }
+
+var probeState = probeStateStub{}
+
 const (
 	hidByteTracking = 0x01
 	hidBytePrivacy  = 0x02
