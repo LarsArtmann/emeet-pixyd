@@ -137,6 +137,8 @@ linters:
         - github.com/LarsArtmann/emeet-pixyd\.uevent
         - github.com/LarsArtmann/emeet-pixyd\.warnLimiter
         - github.com/LarsArtmann/emeet-pixyd\.Broadcaster
+        # daemonMetrics registers its firmware gauge pair after construction
+        # (registerFirmwareGauges), so its literal is partial by design.
         - github.com/LarsArtmann/emeet-pixyd\.daemonMetrics
         - github.com/LarsArtmann/emeet-pixyd\.firmwareVerdict
         - github.com/LarsArtmann/emeet-pixyd/internal/pixy\.Config
@@ -151,6 +153,7 @@ linters:
         - net/http\.Server
         - net/http\.Client
         - golang.org/x/sys/unix\.SockaddrNetlink
+        # Third-party option structs: every field is optional by design.
         - github.com/danielgtaylor/huma/v2\.\w+
     funlen:
       lines: 100
@@ -310,7 +313,6 @@ linters:
     paths:
       - \./
       - \.gen\.go$
-      - _templ\.go$
       - fake_.*\.go$
       - vendor/
 formatters:
@@ -326,7 +328,6 @@ formatters:
     generated: lax
     paths:
       - \./
-      - _templ\.go$
       - fake_.*\.go$
 issues:
   max-issues-per-linter: 0
