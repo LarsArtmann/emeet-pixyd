@@ -50,7 +50,7 @@ func runFlag(t *testing.T, args ...string) (string, bool) {
 
 	t.Cleanup(func() { os.Args = origArgs })
 
-	out := captureStdout(t, func() { handled = handleFlag() })
+	out := captureStdout(t, func() { handled = handleFlag(buildVersion) })
 
 	return out, handled
 }

@@ -267,7 +267,7 @@ func lensOpen(luma, baseline float64) bool { return luma >= baseline*lensOpenRat
 func requireHardwareDaemon(t *testing.T) (*Daemon, probeResult) {
 	t.Helper()
 
-	result := probeDevices(nil)
+	result := probeDevices(nil, nil)
 	if result.VideoDev == "" || result.HidrawDev == "" {
 		t.Skip("no PIXY device found — connect hardware to run this test")
 	}

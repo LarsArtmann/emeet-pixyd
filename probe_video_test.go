@@ -36,7 +36,7 @@ func TestProbeVideo4linux_PIXYFamilyFound(t *testing.T) {
 				{name: testVideoDev2, product: product, index: "1"},
 			})
 
-			result, model, unsupported, gotWord := probeVideo4linux(root, nil)
+			result, model, unsupported, gotWord := probeVideo4linux(root, nil, nil)
 
 			want := "/dev/" + testVideoDev0
 			if result != want {
@@ -116,7 +116,7 @@ func TestProbeVideo4linux_NonPIXYSources(t *testing.T) {
 func TestProbeVideo4linux_NonexistentDir(t *testing.T) {
 	t.Parallel()
 
-	result, _, _, gotWord := probeVideo4linux("/nonexistent/path/video4linux", nil)
+	result, _, _, gotWord := probeVideo4linux("/nonexistent/path/video4linux", nil, nil)
 	if result != "" {
 		t.Errorf("expected empty, got %s", result)
 	}
@@ -136,7 +136,7 @@ func TestProbeVideo4linux_FixedEMEETRecognizedNotControllable(t *testing.T) {
 	})
 
 	// When probing
-	result, model, unsupported, _ := probeVideo4linux(root, nil)
+	result, model, unsupported, _ := probeVideo4linux(root, nil, nil)
 
 	// Then the C960 is NOT treated as a controllable device
 	if result != "" {
@@ -165,7 +165,7 @@ func TestProbeVideo4linux_UnknownEMEETVendorHint(t *testing.T) {
 	})
 
 	// When probing
-	_, _, unsupported, gotWord := probeVideo4linux(root, nil)
+	_, _, unsupported, gotWord := probeVideo4linux(root, nil, nil)
 
 	// An unknown-variant device yields no firmware word.
 	if gotWord != 0 {
@@ -190,7 +190,7 @@ func TestProbeVideo4linux_ExtraProductIDTreatedAsPIXY(t *testing.T) {
 	})
 
 	// When probing with the PID explicitly opted in
-	result, model, unsupported, _ := probeVideo4linux(root, []pixy.USBProductID{0x0119})
+	result, model, unsupported, _ := probeVideo4linux(root, []pixy.USBProductID{0x0119}, nil)
 
 	// Then the device is controllable under a visible custom model name
 	if result != "/dev/"+testVideoDev0 {
@@ -217,7 +217,7 @@ func TestProbeVideo4linux_PIXYWinsOverFixedEMEET(t *testing.T) {
 	})
 
 	// When probing
-	result, model, unsupported, _ := probeVideo4linux(root, nil)
+	result, model, unsupported, _ := probeVideo4linux(root, nil, nil)
 
 	// Then the PIXY wins and no unsupported hint leaks
 	if result != "/dev/"+testVideoDev2 {
@@ -287,7 +287,7 @@ func TestProbeVideo4linux_MultipleCamerasPIXYSecond(t *testing.T) {
 	})
 
 	// When probing
-	result, _, _, gotWord := probeVideo4linux(root, nil)
+	result, _, _, gotWord := probeVideo4linux(root, nil, nil)
 
 	// Then the PIXY is found even though it's not the first device
 	if result != "/dev/"+testVideoDev2 {

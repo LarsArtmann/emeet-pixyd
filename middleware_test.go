@@ -138,8 +138,8 @@ func okHandler() http.HandlerFunc {
 // TestStaticCacheControl pins the Cache-Control decision for static assets:
 // release builds may cache immutably (the assets are version-pinned), while
 // the "dev" build keeps plain max-age so edited assets are re-fetched. The
-// helper takes the version explicitly because flipping the package-level
-// buildVersion in a parallel test would race with handlers that read it.
+// helper takes the version explicitly because the caller owns the build
+// identity (the daemon's buildVersion field; "dev" in tests).
 func TestStaticCacheControl(t *testing.T) {
 	t.Parallel()
 
@@ -167,15 +167,14 @@ func TestStaticCacheControl(t *testing.T) {
 func TestCachingFS(t *testing.T) {
 	t.Parallel()
 
-	cfs := cachingFS{handler: okHandler()}
+	cfs := cachingFS{handler: okHandler(), version: buildVersion}
 
 	req := httptest.NewRequestWithContext(context.Background(), "GET", "/static/test.js", nil)
 	rec := httptest.NewRecorder()
 	cfs.ServeHTTP(rec, req)
 
-	// Tests run as the "dev" build (buildVersion == "dev"), so the end-to-end
-	// header is the dev variant; both build variants are pinned by
-	// TestStaticCacheControl above.
+	// Tests run as the "dev" build, so the end-to-end header is the dev
+	// variant; both build variants are pinned by TestStaticCacheControl above.
 	cc := rec.Header().Get("Cache-Control")
 	if cc != staticCacheControl(buildVersion) {
 		t.Errorf("Cache-Control = %q, want %q", cc, staticCacheControl(buildVersion))
