@@ -125,7 +125,7 @@ All 52 remaining rows. None is implementable without the owner, the hardware or 
 | 3 | Answer whether the 12-28 15:20 BuildFlow run was yours, and when it next runs (question 3) | High | S | Decision |
 | 4 | Kill or keep the eight-day-old headless Chromium, PID 70087 (question 1) | Medium | S | Decision |
 | 5 | Cut the next release (TODO #374): exercises the lintian smoke step, publishes armv7 and the packages the site advertises | High | M | Release |
-| 6 | One wired hardware session: #138 #139 #140 #141 #150 and #129 (row #166) | High | L | Hardware |
+| 6 | Hardware-verification bundle: the one wired session that closes #138, #139, #140, #141 and #150 (TODO #166), then the online screenshots of TODO #129 | High | L | Hardware |
 | 7 | Sign off the five website milestones: #230 #236 #238 #239, then #245 once screenshots exist | Medium | S | Decision |
 | 8 | Extend the pma auto-commit gate with the cheap pins and a nix eval (TODO #356, #203) | High | M | Cross-repo |
 | 9 | File the buildflow drafts (#299) with the "unused binding breaks a Nix pattern" finding and the fixer-skip proposal | Medium | S | Upstream |
@@ -155,7 +155,7 @@ All 52 remaining rows. None is implementable without the owner, the hardware or 
 | 33 | Rebuild the buildflow binary (TODO #330) so the freshness advisory stops | Low | S | Tooling |
 | 34 | Run the ten-library review across the other Go services (TODO #298) | Low | L | Fleet |
 | 35 | `repo`-ify `mkdrafts.py` so enumeration PRs get distinct subjects (TODO #326) | Low | S | Tooling |
-| 36 | Follow up on the EMEET link request (TODO #367) | Low | S | Outreach |
+| 36 | Follow up on the EMEET link request if it stays unanswered (TODO #367) | Low | S | Email |
 | 37 | Execute the accessibility and real-device checklists (TODO #200) | Medium | M | Quality |
 | 38 | Make `sync` reconcile speeds and track mode once #166 pins the readback (TODO #182) | Medium | S | Daemon |
 | 39 | Device owners: Piko Dual (#206), fixed-lens models (#216), Piko labels (#217), issue #6 (#154) | Medium | S | Hardware |
