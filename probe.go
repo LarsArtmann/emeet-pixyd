@@ -25,13 +25,6 @@ const (
 	ueventWarnInterval = time.Hour
 )
 
-// ueventWarnLimiter rate-limits the video4linux uevent-read warning; see
-// warnLimiter for the rationale. Package-level because probes are plain
-// functions on sysfs state.
-//
-//nolint:gochecknoglobals // package-level by design: probes are plain functions
-var ueventWarnLimiter = newWarnLimiter(ueventWarnInterval)
-
 func isPixyName(name string) bool {
 	return strings.Contains(name, "EMEET") ||
 		strings.Contains(name, "Pixy") ||
@@ -175,7 +168,11 @@ func readBCDDevice(deviceDir string) uint16 {
 	return 0
 }
 
-func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (string, pixy.Model, string, uint16) {
+func probeVideo4linux(
+	sysfsPath string,
+	extraProductIDs []pixy.USBProductID,
+	ueventWarns *warnLimiter,
+) (string, pixy.Model, string, uint16) {
 	entries, err := os.ReadDir(sysfsPath)
 	if err != nil {
 		return "", "", "", 0
@@ -199,7 +196,7 @@ func probeVideo4linux(sysfsPath string, extraProductIDs []pixy.USBProductID) (st
 
 		ueventData, uErr := os.ReadFile(ueventFile)
 		if uErr != nil {
-			if ueventWarnLimiter.allow(ueventFile) {
+			if ueventWarns != nil && ueventWarns.allow(ueventFile) {
 				slog.Warn("video4linux probe: failed to read uevent", "path", ueventFile, "error", uErr)
 			}
 
@@ -281,10 +278,10 @@ const unsupportedWarnInterval = time.Hour
 //nolint:gochecknoglobals // package-level by design: probes are plain functions
 var unsupportedWarnLimiter = newWarnLimiter(unsupportedWarnInterval)
 
-func probeDevices(extraProductIDs []pixy.USBProductID) probeResult {
+func probeDevices(extraProductIDs []pixy.USBProductID, ueventWarns *warnLimiter) probeResult {
 	recordProbe()
 
-	videoDev, videoModel, unsupported, videoWord := probeVideo4linux("/sys/class/video4linux", extraProductIDs)
+	videoDev, videoModel, unsupported, videoWord := probeVideo4linux("/sys/class/video4linux", extraProductIDs, ueventWarns)
 	hidrawDev, hidrawModel, hidrawWord := probeHidraw("/sys/class/hidraw", extraProductIDs)
 
 	firmwareWord := hidrawWord
