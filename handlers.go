@@ -137,7 +137,7 @@ func (s *webServer) getWebStatus(ctx context.Context) webStatus {
 		Error:           snap.Error,
 		LastSynced:      formatLastSynced(snap.LastSynced),
 		LastSyncedAt:    snap.LastSynced,
-		Version:         buildVersion,
+		Version:         s.daemon.buildVersion,
 		PresetNames:     snap.Presets,
 		TrackMode:       snap.TrackMode,
 		Speeds:          snap.Speeds,
@@ -506,9 +506,9 @@ func (s *webServer) handlePresetPull(responseWriter http.ResponseWriter, request
 	s.patchPresetResult(responseWriter, request, cmdPreset+" "+presetPull)
 }
 
-func serveDatastarJS(responseWriter http.ResponseWriter, _ *http.Request) {
+func (s *webServer) serveDatastarJS(responseWriter http.ResponseWriter, _ *http.Request) {
 	responseWriter.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	responseWriter.Header().Set("Cache-Control", staticCacheControl(buildVersion))
+	responseWriter.Header().Set("Cache-Control", staticCacheControl(s.daemon.buildVersion))
 
 	if _, writeErr := responseWriter.Write(static.Bytes()); writeErr != nil {
 		slog.Debug("datastar.js write failed (client likely gone)", "error", writeErr)
@@ -527,8 +527,8 @@ func newWebMux(server *webServer) *http.ServeMux {
 func buildWebRoutes(server *webServer) *webRoutes {
 	routes := &webRoutes{mux: http.NewServeMux()}
 
-	routes.handleFunc("GET /static/datastar.js", serveDatastarJS)
-	routes.handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS))})
+	routes.handleFunc("GET /static/datastar.js", server.serveDatastarJS)
+	routes.handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS)), version: server.daemon.buildVersion})
 	routes.handleFunc("GET /{$}", server.handleIndex)
 	routes.handleFunc("GET /panel", server.handleStatusPanel)
 	routes.handleFunc("GET /ui/events", server.handleEvents)

@@ -100,7 +100,7 @@ func registerAPI(routes *webRoutes, server *webServer) {
 	installProblemModel()
 	requireExactPropertyNames()
 
-	api := humago.New(routes.mux, apiConfig())
+	api := humago.New(routes.mux, apiConfig(server.daemon.buildVersion))
 	routes.api = api
 	routes.spec = openAPISpec{document: api.OpenAPI()}
 
@@ -128,7 +128,7 @@ var jsonFormat = huma.Format{ //nolint:gochecknoglobals // the immutable codec s
 	},
 }
 
-func apiConfig() huma.Config {
+func apiConfig(version string) huma.Config {
 	return huma.Config{
 		OpenAPI: &huma.OpenAPI{
 			OpenAPI: openAPIVersion,
@@ -137,7 +137,7 @@ func apiConfig() huma.Config {
 				Description: apiDescription,
 				Contact:     &huma.Contact{Name: "emeet-pixyd", URL: apiDocsURL},
 				License:     &huma.License{Name: "MIT"},
-				Version:     buildVersion,
+				Version:     version,
 			},
 			ExternalDocs: &huma.ExternalDocs{URL: apiDocsURL, Description: "HTTP API reference"},
 			Servers: []*huma.Server{{
@@ -1055,7 +1055,7 @@ func (s *webServer) health() *healthOutput {
 	body := Health{
 		Status:   boolStr(snap.Online, "ok", "offline"),
 		Camera:   snap.Camera.CameraState(),
-		Version:  buildVersion,
+		Version:  s.daemon.buildVersion,
 		Degraded: len(snap.DegradedReasons) > 0,
 		Reasons:  snap.DegradedReasons,
 

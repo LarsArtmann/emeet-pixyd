@@ -9,6 +9,10 @@ import (
 
 type cachingFS struct {
 	handler http.Handler
+
+	// version is the build identity the served Cache-Control headers carry;
+	// each daemon's route table passes its own (buildVersion).
+	version string
 }
 
 // staticCacheControl returns the Cache-Control header for static assets.
@@ -24,6 +28,6 @@ func staticCacheControl(buildVersion string) string {
 }
 
 func (c cachingFS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", staticCacheControl(buildVersion))
+	w.Header().Set("Cache-Control", staticCacheControl(c.version))
 	c.handler.ServeHTTP(w, r)
 }
