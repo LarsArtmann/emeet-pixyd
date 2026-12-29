@@ -160,7 +160,7 @@ All 52 remaining rows. None is implementable without the owner, the hardware or 
 | 38 | Make `sync` reconcile speeds and track mode once #166 pins the readback (TODO #182) | Medium | S | Daemon |
 | 39 | Device owners: Piko Dual (#206), fixed-lens models (#216), Piko labels (#217), issue #6 (#154) | Medium | S | Hardware |
 | 40 | Re-run the library utilization reviews whose re-review triggers fired (the lists at the end of `docs/review/libs/*.md`) | Low | M | Fleet |
-| 41 | Harvest this section into `TODO_LIST.md` / `ROADMAP.md` (docs-health HARVEST), or strike what you decline | Medium | S | Documentation |
+| 41 | Section (f) is harvested by construction: `docs-gates freshness` binds every item to a living `TODO_LIST.md` / `ROADMAP.md` row (PASS at 16:25 CET), so there is nothing new to route; strike what you decline | Low | S | Documentation |
 | 42 | Annotate this report's open items inline when they close (the docs ritual) | Low | S | Documentation |
 
 ## g) Questions I can not answer myself
@@ -169,4 +169,4 @@ All 52 remaining rows. None is implementable without the owner, the hardware or 
 2. **The load-sensitive SSE test.** `TestSSEEndpoint_BurstCoalescesIntoOnePanelPatch` reads its initial patch and its three-event burst under one 3 s request deadline. It is the only test that fails when this box's load exceeds its 32 cores (3 of 10 seeds in the last battery), and your local BuildFlow coverage step runs shuffled tests here. Your `AGENTS.md` rule says never to widen such a deadline. Do you want it kept strict (a loaded box is not evidence, as documented now), or may its deadline scale with the load-to-core ratio so local runs stop going red for the environment?
 3. **The foreign BuildFlow run.** On 2026-12-28 at about 15:20 CET a `buildflow --fix --build-mode=full` ran in this repo from another session: it deleted the `home-manager,` argument of the flake's `outputs` pattern and the `goreleaserVersion` fact, regenerated `.golangci.yml` and `templates_templ.go`, and bumped the `home-manager` input. Was that you (manually or scheduled), and when does it run again? If it is scheduled, should its fixers be told to leave `flake.nix`, `.golangci.yml` and `templates_templ.go` alone in this repo, or should I add a post-run guard script?
 
-**Waiting for instructions.** Not done on purpose: the harvest of section (f) into `TODO_LIST.md` / `ROADMAP.md`, any push, any release, any kill, and the archive of older reports.
+**Waiting for instructions.** Not done on purpose: any push, any release, any kill, the archive of older reports, and the three decisions of section (g). Section (f) needs no harvest: `docs-gates run .` is PASS at 16:25 CET with every item bound to a living row.
