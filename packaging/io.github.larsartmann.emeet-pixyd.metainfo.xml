@@ -24,6 +24,7 @@
     <modalias type="usb">usb:v328Fp0101d*</modalias>
   </provides>
   <releases>
+    <release version="0.8.0" date="2026-12-30"/>
     <release version="0.7.0" date="2026-12-14"/>
   </releases>
 </component>

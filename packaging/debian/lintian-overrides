@@ -1,10 +1,6 @@
 # The daemon is one static Go binary on purpose: no runtime libraries, the same
 # file on every distribution and architecture.
 emeet-pixyd: statically-linked-binary
-# The packages are published on GitHub, never uploaded to Debian, so there is
-# no intent-to-package bug for the first entry to close. Remove this line with
-# the second entry of packaging/changelog.yaml, or lintian reports it unused.
-emeet-pixyd: initial-upload-closes-no-bugs
 # The postinst prints the installation guide's next steps, so its text names
 # systemctl. The script never invokes it; lintian reads the hint line as a
 # call. Without the hint naming systemctl the override is unused, so the two

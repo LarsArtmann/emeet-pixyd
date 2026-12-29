@@ -1,3 +1,35 @@
+- semver: 0.8.0-1
+  date: 2026-12-30T00:40:00+01:00
+  packager: Lars Artmann <git@lars.software>
+  deb:
+    distributions: [unstable]
+    urgency: medium
+  changes:
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Publish a JSON API with an OpenAPI 3.1 contract (/openapi.json)
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Answer every API error as an RFC 9457 problem body with a code
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Move the web panel's own transport from /api to /ui (breaking)
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Ship .deb, .rpm and Arch packages for amd64, arm64 and armv7
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Add a Home Manager module beside the NixOS module
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Exit non-zero when a command fails; preset errors carry their code
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Re-assert the camera mode after a replug (privacy split-brain fix)
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Pair each HID answer with its request; fix the gesture readback
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Report the PTZ position as a belief instead of a guessed zero
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Add an opt-in camera firmware update check (EMEET_PIXYD_FIRMWARE_CHECK)
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Make the daily update check polite: Retry-After, jitter, kept verdict
+    - commit: 6318af94401844567c8300af04aa1eacedd391d9
+      note: Show a degraded or pending camera state on every status surface
+
 - semver: 0.7.0-1
   date: 2026-12-14T05:03:24Z
   packager: Lars Artmann <git@lars.software>
