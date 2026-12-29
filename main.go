@@ -63,6 +63,27 @@ type Daemon struct {
 	// 2026-12-28 CI data race); tests inject fakes via withHIDRawOpener.
 	hidrawOpenFn hidrawOpenFunc
 
+	// buildVersion is this daemon's build identity, copied from the
+	// ldflags-target package var at construction. Per-daemon since tests
+	// wrote the var while parallel daemons and goroutines read it.
+	buildVersion string
+
+	// updateHTTPClient and firmwareHTTPClient are the daemon's own feed
+	// clients: the former package-level clients were swapped by tests while
+	// parallel checkers read them.
+	updateHTTPClient *http.Client
+
+	firmwareHTTPClient *http.Client
+
+	// trapReassertDelay is how long after a camera write the privacy-trap
+	// re-assert fires (default defaultTrapReassertDelay); the former
+	// package-level var was written by parallel tests.
+	trapReassertDelay time.Duration
+
+	// ueventWarnLimiter rate-limits the v4l2 uevent-read warning; each
+	// daemon owns its limiter (the former package var was swapped by a test).
+	ueventWarnLimiter *warnLimiter
+
 	// Debounce counters: number of consecutive polls observing a stable
 	// in-use or idle state. Both clamp to config.DebounceCount so the
 	// >= check below is the trigger boundary, not unbounded growth.
@@ -173,23 +194,36 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	}
 
 	d := &Daemon{
-		config:       cfg,
-		state:        pixy.DefaultState(),
-		hidrawOpenFn: os.OpenFile,
-		streamSema:   make(chan struct{}, 1),
-		broadcaster:  NewBroadcaster(),
+		config:             cfg,
+		state:              pixy.DefaultState(),
+		hidrawOpenFn:       os.OpenFile,
+		buildVersion:       buildVersion,
+		updateHTTPClient:   newUpdateHTTPClient(),
+		firmwareHTTPClient: newFirmwareHTTPClient(),
+		trapReassertDelay:  defaultTrapReassertDelay,
+		ueventWarnLimiter:  newWarnLimiter(ueventWarnInterval),
+		streamSema:         make(chan struct{}, 1),
+		broadcaster:        NewBroadcaster(),
 	}
 	d.deps = Dependencies{
-		commander:        realCommandRunner{},
-		ueventListener:   netlinkUeventListener{},
-		probeDevices:     probeDevices,
-		isCameraInUse:    isCameraInUse,
-		findSource:       d.findPixySource,
-		setSource:        d.setDefaultSource,
-		notify:           d.notifyCmd,
-		latestRelease:    fetchLatestReleaseFeed,
-		compareRelease:   fetchReleaseCompare,
-		firmwareManifest: fetchLatestFirmwareManifest,
+		commander:      realCommandRunner{},
+		ueventListener: netlinkUeventListener{},
+		probeDevices: func(extras []pixy.USBProductID) probeResult {
+			return probeDevices(extras, d.ueventWarnLimiter)
+		},
+		isCameraInUse: isCameraInUse,
+		findSource:    d.findPixySource,
+		setSource:     d.setDefaultSource,
+		notify:        d.notifyCmd,
+		latestRelease: func(ctx context.Context) (githubRelease, error) {
+			return fetchLatestReleaseFeed(ctx, d.updateHTTPClient)
+		},
+		compareRelease: func(ctx context.Context, tag, sha string) (githubCompare, error) {
+			return fetchReleaseCompare(ctx, d.updateHTTPClient, tag, sha)
+		},
+		firmwareManifest: func(ctx context.Context, model pixy.Model) (pixy.FirmwareManifest, error) {
+			return fetchLatestFirmwareManifest(ctx, d.firmwareHTTPClient, model)
+		},
 	}
 	d.deps.setTracking = d.setTracking
 	d.deps.setAudio = d.setAudio
@@ -574,14 +608,14 @@ Commands:
   preset delete <name>  Delete a saved preset
   preset list           List all saved presets`
 
-func handleFlag() bool {
+func handleFlag(version string) bool {
 	if len(os.Args) < 2 {
 		return false
 	}
 
 	switch os.Args[1] {
 	case "--version", "-v":
-		_, printErr := fmt.Fprintln(os.Stdout, "emeet-pixyd", buildVersion)
+		_, printErr := fmt.Fprintln(os.Stdout, "emeet-pixyd", version)
 		if printErr != nil {
 			slog.Debug("failed to print version", "error", printErr)
 		}
@@ -605,7 +639,7 @@ func main() {
 		slog.SetLogLoggerLevel(slog.LevelDebug)
 	}
 
-	if handleFlag() {
+	if handleFlag(buildVersion) {
 		return
 	}
 

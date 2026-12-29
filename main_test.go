@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"sync"
 	"syscall"
@@ -226,6 +227,28 @@ func withAudioState(mode pixy.AudioMode) testDaemonOption {
 	return func(d *Daemon) { d.state.Audio = mode }
 }
 
+// withBuildVersion injects the daemon's build identity: the per-daemon
+// replacement for writing the ldflags-target package var.
+func withBuildVersion(version string) testDaemonOption {
+	return func(d *Daemon) { d.buildVersion = version }
+}
+
+// withUpdateHTTPClient injects the daemon's release-feed client.
+func withUpdateHTTPClient(client *http.Client) testDaemonOption {
+	return func(d *Daemon) { d.updateHTTPClient = client }
+}
+
+// withFirmwareHTTPClient injects the daemon's firmware-manifest client.
+func withFirmwareHTTPClient(client *http.Client) testDaemonOption {
+	return func(d *Daemon) { d.firmwareHTTPClient = client }
+}
+
+// withTrapReassertDelay shortens the privacy-trap re-assert delay for this
+// daemon only: the per-daemon replacement for the package-level var swap.
+func withTrapReassertDelay(delay time.Duration) testDaemonOption {
+	return func(d *Daemon) { d.trapReassertDelay = delay }
+}
+
 // withHIDRawOpener injects the daemon's hidraw opener (the per-daemon seam
 // that replaced the package-level hidrawOpen global). It rebuilds the HID
 // device the builder already constructed so the injection reaches the first
@@ -332,17 +355,21 @@ func newTestDaemon(
 			DefaultAudio:  pixy.AudioNC,
 			Debug:         false,
 		},
-		videoDev:      videoDev,
-		hidrawDev:     hidrawDev,
-		hidrawOpenFn:  os.OpenFile,
-		debounceInUse: 0,
-		debounceIdle:  0,
-		streamSema:    make(chan struct{}, 1),
-		broadcaster:   NewBroadcaster(),
+		videoDev:           videoDev,
+		hidrawDev:          hidrawDev,
+		hidrawOpenFn:       os.OpenFile,
+		buildVersion:       buildVersion,
+		updateHTTPClient:   newUpdateHTTPClient(),
+		firmwareHTTPClient: newFirmwareHTTPClient(),
+		trapReassertDelay:  defaultTrapReassertDelay,
+		ueventWarnLimiter:  newWarnLimiter(ueventWarnInterval),
+		debounceInUse:      0,
+		debounceIdle:       0,
+		streamSema:         make(chan struct{}, 1),
+		broadcaster:        NewBroadcaster(),
 		deps: Dependencies{
 			commander:      realCommandRunner{},
 			ueventListener: noopUeventListener{},
-			probeDevices:   probeDevices,
 			isCameraInUse:  func(string) bool { return false },
 			findSource:     noopFindSourceFn,
 			setSource:      noopSetSourceFn,
@@ -356,6 +383,18 @@ func newTestDaemon(
 	d.deps.v4l2Set = d.v4l2Set
 
 	d.deps.parsePTZ = d.parsePTZValues
+	d.deps.probeDevices = func(extras []pixy.USBProductID) probeResult {
+		return probeDevices(extras, d.ueventWarnLimiter)
+	}
+	d.deps.latestRelease = func(ctx context.Context) (githubRelease, error) {
+		return fetchLatestReleaseFeed(ctx, d.updateHTTPClient)
+	}
+	d.deps.compareRelease = func(ctx context.Context, tag, sha string) (githubCompare, error) {
+		return fetchReleaseCompare(ctx, d.updateHTTPClient, tag, sha)
+	}
+	d.deps.firmwareManifest = func(ctx context.Context, model pixy.Model) (pixy.FirmwareManifest, error) {
+		return fetchLatestFirmwareManifest(ctx, d.firmwareHTTPClient, model)
+	}
 	if hidrawDev != "" {
 		d.hidDev = newHIDRawDevice(hidrawDev, d.hidrawOpenFn)
 	}
@@ -487,7 +526,7 @@ func testV4L2ProbesPIXY(t *testing.T, devices []fakeVideoDev) {
 	root := t.TempDir()
 	createFakeVideo4linux(t, root, devices)
 
-	result, _, _, gotWord := probeVideo4linux(root, nil)
+	result, _, _, gotWord := probeVideo4linux(root, nil, nil)
 	if want := "/dev/" + testVideoDev0; result != want {
 		t.Errorf("expected %s, got %s", want, result)
 	}
