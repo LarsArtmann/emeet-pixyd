@@ -144,7 +144,11 @@ func fetchFirmwareManifest(ctx context.Context, client *http.Client, url string)
 // fetches it. A model without a public manifest answers a rejection WITHOUT
 // any network use, so the caller cannot be tricked into probing vendor
 // endpoints that do not exist.
-func fetchLatestFirmwareManifest(ctx context.Context, client *http.Client, model pixy.Model) (pixy.FirmwareManifest, error) {
+func fetchLatestFirmwareManifest(
+	ctx context.Context,
+	client *http.Client,
+	model pixy.Model,
+) (pixy.FirmwareManifest, error) {
 	url, ok := firmwareManifestURL(model)
 	if !ok {
 		return pixy.FirmwareManifest{}, errorfamily.NewRejection(

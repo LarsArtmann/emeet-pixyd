@@ -146,7 +146,13 @@ func TestCompareFromAPI(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 
-		compare, err := compareFromAPI(context.Background(), newUpdateHTTPClient(), server.URL+"/compare", "v0.6.0", "0c3a1b2")
+		compare, err := compareFromAPI(
+			context.Background(),
+			newUpdateHTTPClient(),
+			server.URL+"/compare",
+			"v0.6.0",
+			"0c3a1b2",
+		)
 		if err != nil {
 			t.Fatalf("compareFromAPI: unexpected error: %v", err)
 		}
@@ -168,7 +174,13 @@ func TestCompareFromAPI(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 
-		if _, err := compareFromAPI(context.Background(), newUpdateHTTPClient(), server.URL, "v0.6.0", "0c3a1b2"); err == nil {
+		if _, err := compareFromAPI(
+			context.Background(),
+			newUpdateHTTPClient(),
+			server.URL,
+			"v0.6.0",
+			"0c3a1b2",
+		); err == nil {
 			t.Fatal("compareFromAPI: expected error for 500, got nil")
 		}
 	})

@@ -281,7 +281,11 @@ var unsupportedWarnLimiter = newWarnLimiter(unsupportedWarnInterval)
 func probeDevices(extraProductIDs []pixy.USBProductID, ueventWarns *warnLimiter) probeResult {
 	recordProbe()
 
-	videoDev, videoModel, unsupported, videoWord := probeVideo4linux("/sys/class/video4linux", extraProductIDs, ueventWarns)
+	videoDev, videoModel, unsupported, videoWord := probeVideo4linux(
+		"/sys/class/video4linux",
+		extraProductIDs,
+		ueventWarns,
+	)
 	hidrawDev, hidrawModel, hidrawWord := probeHidraw("/sys/class/hidraw", extraProductIDs)
 
 	firmwareWord := hidrawWord

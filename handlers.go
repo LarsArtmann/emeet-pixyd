@@ -528,7 +528,10 @@ func buildWebRoutes(server *webServer) *webRoutes {
 	routes := &webRoutes{mux: http.NewServeMux()}
 
 	routes.handleFunc("GET /static/datastar.js", server.serveDatastarJS)
-	routes.handle("GET /static/", cachingFS{handler: http.FileServer(http.FS(staticFS)), version: server.daemon.buildVersion})
+	routes.handle(
+		"GET /static/",
+		cachingFS{handler: http.FileServer(http.FS(staticFS)), version: server.daemon.buildVersion},
+	)
 	routes.handleFunc("GET /{$}", server.handleIndex)
 	routes.handleFunc("GET /panel", server.handleStatusPanel)
 	routes.handleFunc("GET /ui/events", server.handleEvents)
