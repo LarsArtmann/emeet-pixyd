@@ -37,8 +37,10 @@ func TestProbeVideo4linux_UeventWarnRateLimited(t *testing.T) { //nolint:paralle
 		t.Fatal(err)
 	}
 
+	limiter := newWarnLimiter(time.Hour)
+
 	for range 3 {
-		if got, _, _, _ := probeVideo4linux(root, nil, newWarnLimiter(time.Hour)); got != "" {
+		if got, _, _, _ := probeVideo4linux(root, nil, limiter); got != "" {
 			t.Fatalf("expected empty probe result, got %q", got)
 		}
 	}
