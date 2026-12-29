@@ -195,9 +195,9 @@ func (d *Daemon) handleQueryCommand(ctx context.Context, parts []string) Command
 	case cmdVersion:
 		snap := d.snapshot()
 
-		line := "emeet-pixyd " + buildVersion
+		line := "emeet-pixyd " + d.buildVersion
 		if u := snap.Update; u != nil {
-			line = fmt.Sprintf("emeet-pixyd %s (update available: %s, %s)", buildVersion, u.Version, u.URL)
+			line = fmt.Sprintf("emeet-pixyd %s (update available: %s, %s)", d.buildVersion, u.Version, u.URL)
 		}
 
 		// The camera-firmware hint rides the same rule as the daemon-update

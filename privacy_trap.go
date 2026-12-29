@@ -32,12 +32,11 @@ const (
 	privacyTrapDangerWindow = 3 * time.Second
 )
 
-// privacyTrapReassertDelay re-sends the commanded camera mode this long after
-// the original write, safely past the measured ~1.5-3s transition window.
-// A var (not const) purely so unit tests can shorten it.
-//
-//nolint:gochecknoglobals
-var privacyTrapReassertDelay = 3 * time.Second
+// defaultTrapReassertDelay re-sends the commanded camera mode this long
+// after the original write, safely past the measured ~1.5-3s transition
+// window. Each daemon carries it as trapReassertDelay, so tests shorten it
+// per daemon instead of swapping a package-level var.
+const defaultTrapReassertDelay = 3 * time.Second
 
 // privacyTrapArmWindow is how long a tilt command into the trap zone keeps
 // the race protection armed. It is derived from the daemon's own travel
@@ -74,9 +73,9 @@ func (d *Daemon) privacyTrapArmed() bool {
 func (d *Daemon) schedulePrivacyTrapReassert(ctx context.Context, mode pixy.CameraState) {
 	reassertCtx := context.WithoutCancel(ctx)
 
-	// Captured before the goroutine starts: unit tests shorten the delay
-	// and restore it at cleanup, so the goroutine must not read the var late.
-	delay := privacyTrapReassertDelay
+	// Captured before the goroutine starts, so the timer reads one stable
+	// value even while a newer construction replaces the daemon's state.
+	delay := d.trapReassertDelay
 
 	d.trapReasserts.Go(func() {
 		timer := time.NewTimer(delay)

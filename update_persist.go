@@ -111,7 +111,7 @@ func (d *Daemon) persistUpdateCheck(checkedAt time.Time) {
 }
 
 func (d *Daemon) updateCheckFirstFetchDelay(ctx context.Context, cadence updateCadence) time.Duration {
-	if !comparableBuildVersion(buildVersion) {
+	if !comparableBuildVersion(d.buildVersion) {
 		return cadence.firstFetchDelay
 	}
 

@@ -218,8 +218,11 @@ type githubCompare struct {
 	BehindBy int    `json:"behind_by"` //nolint:tagliatelle
 }
 
-//nolint:gochecknoglobals // shared HTTP client, safe for concurrent use
-var updateHTTPClient = &http.Client{Timeout: updateFetchTimeout}
+// newUpdateHTTPClient builds a fresh feed client for one daemon: the same
+// timeout everywhere, no shared transport state between daemons or tests.
+func newUpdateHTTPClient() *http.Client {
+	return &http.Client{Timeout: updateFetchTimeout}
+}
 
 // updateRateLimitedError is the transient status error of a 403/429 answer
 // plus the not-before time that answer imposed: parsed from the Retry-After
@@ -288,7 +291,7 @@ func cappedRetryNotBefore(notBefore, now time.Time) time.Time {
 // fetchJSON GETs a GitHub API endpoint and decodes its JSON body into
 // target. Non-2xx answers (rate limits, missing releases) are Transient —
 // the checker just retries on its next cadence tick.
-func fetchJSON(ctx context.Context, url string, target any) error {
+func fetchJSON(ctx context.Context, client *http.Client, url string, target any) error {
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if reqErr != nil {
 		return errorfamily.WrapTransientf(reqErr, "update.build_request", "build request for %s", url)
@@ -296,7 +299,7 @@ func fetchJSON(ctx context.Context, url string, target any) error {
 
 	req.Header.Set("Accept", "application/vnd.github+json")
 
-	resp, getErr := updateHTTPClient.Do(req)
+	resp, getErr := client.Do(req)
 	if getErr != nil {
 		return errorfamily.WrapTransientf(getErr, "update.fetch", "fetch %s", url)
 	}
@@ -332,13 +335,13 @@ func fetchJSON(ctx context.Context, url string, target any) error {
 // fetchLatestReleaseFeed reads the newest published release. A release
 // without a tag or page URL is treated as an error so a malformed feed can
 // never surface an unusable notice.
-func fetchLatestReleaseFeed(ctx context.Context) (githubRelease, error) {
-	return releaseFromFeed(ctx, updateFeedURL)
+func fetchLatestReleaseFeed(ctx context.Context, client *http.Client) (githubRelease, error) {
+	return releaseFromFeed(ctx, client, updateFeedURL)
 }
 
-func releaseFromFeed(ctx context.Context, feedURL string) (githubRelease, error) {
+func releaseFromFeed(ctx context.Context, client *http.Client, feedURL string) (githubRelease, error) {
 	var release githubRelease
-	if err := fetchJSON(ctx, feedURL, &release); err != nil {
+	if err := fetchJSON(ctx, client, feedURL, &release); err != nil {
 		return githubRelease{}, err
 	}
 
@@ -353,15 +356,15 @@ func releaseFromFeed(ctx context.Context, feedURL string) (githubRelease, error)
 // fetchReleaseCompare asks whether headSHA sits strictly behind baseTag on
 // the default branch history (the flake-build channel: buildVersion is a
 // commit SHA, not a tag).
-func fetchReleaseCompare(ctx context.Context, baseTag, headSHA string) (githubCompare, error) {
-	return compareFromAPI(ctx, updateCompareBaseURL, baseTag, headSHA)
+func fetchReleaseCompare(ctx context.Context, client *http.Client, baseTag, headSHA string) (githubCompare, error) {
+	return compareFromAPI(ctx, client, updateCompareBaseURL, baseTag, headSHA)
 }
 
-func compareFromAPI(ctx context.Context, baseURL, baseTag, headSHA string) (githubCompare, error) {
+func compareFromAPI(ctx context.Context, client *http.Client, baseURL, baseTag, headSHA string) (githubCompare, error) {
 	var result githubCompare
 
 	url := fmt.Sprintf("%s/%s...%s", baseURL, baseTag, headSHA)
-	if err := fetchJSON(ctx, url, &result); err != nil {
+	if err := fetchJSON(ctx, client, url, &result); err != nil {
 		return githubCompare{}, err
 	}
 
@@ -620,7 +623,7 @@ func (d *Daemon) runUpdateChecker(ctx context.Context) {
 	}
 
 	for {
-		d.checkForUpdate(ctx, buildVersion)
+		d.checkForUpdate(ctx, d.buildVersion)
 
 		select {
 		case <-ctx.Done():

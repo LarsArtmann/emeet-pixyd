@@ -74,15 +74,18 @@ func firmwareDevicePID(model pixy.Model) (pixy.USBProductID, bool) {
 	return target.pid, ok
 }
 
-//nolint:gochecknoglobals // shared HTTP client, safe for concurrent use
-var firmwareHTTPClient = &http.Client{Timeout: firmwareFetchTimeout}
+// newFirmwareHTTPClient builds a fresh manifest client for one daemon: the
+// same timeout everywhere, no shared transport state between daemons or tests.
+func newFirmwareHTTPClient() *http.Client {
+	return &http.Client{Timeout: firmwareFetchTimeout}
+}
 
 // fetchFirmwareManifest GETs the vendor manifest and decodes it strictly:
 // unknown keys are tolerated (the vendor adds fields freely), a body over
 // firmwareMaxBodyBytes is rejected before decode, and a manifest without a
 // parseable ap_version is an error so a malformed feed can never surface a
 // verdict. Non-2xx answers are Transient — the checker retries next tick.
-func fetchFirmwareManifest(ctx context.Context, url string) (pixy.FirmwareManifest, error) {
+func fetchFirmwareManifest(ctx context.Context, client *http.Client, url string) (pixy.FirmwareManifest, error) {
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if reqErr != nil {
 		return pixy.FirmwareManifest{}, errorfamily.WrapTransientf(
@@ -93,7 +96,7 @@ func fetchFirmwareManifest(ctx context.Context, url string) (pixy.FirmwareManife
 		)
 	}
 
-	resp, getErr := firmwareHTTPClient.Do(req)
+	resp, getErr := client.Do(req)
 	if getErr != nil {
 		return pixy.FirmwareManifest{}, errorfamily.WrapTransientf(getErr, "firmware.fetch", "fetch %s", url)
 	}
@@ -141,7 +144,7 @@ func fetchFirmwareManifest(ctx context.Context, url string) (pixy.FirmwareManife
 // fetches it. A model without a public manifest answers a rejection WITHOUT
 // any network use, so the caller cannot be tricked into probing vendor
 // endpoints that do not exist.
-func fetchLatestFirmwareManifest(ctx context.Context, model pixy.Model) (pixy.FirmwareManifest, error) {
+func fetchLatestFirmwareManifest(ctx context.Context, client *http.Client, model pixy.Model) (pixy.FirmwareManifest, error) {
 	url, ok := firmwareManifestURL(model)
 	if !ok {
 		return pixy.FirmwareManifest{}, errorfamily.NewRejection(
@@ -150,7 +153,7 @@ func fetchLatestFirmwareManifest(ctx context.Context, model pixy.Model) (pixy.Fi
 		)
 	}
 
-	return fetchFirmwareManifest(ctx, url)
+	return fetchFirmwareManifest(ctx, client, url)
 }
 
 // firmwareVerdict is the firmware checker's result for the attached device:
