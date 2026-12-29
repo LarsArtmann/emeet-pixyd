@@ -19,13 +19,9 @@ import (
 // failure here names the drain bound that lapsed.
 var _ = Describe("privacy trap re-assert drain", func() {
 	It("collects a re-assert goroutine the spec leaves pending", func() {
-		original := privacyTrapReassertDelay
-		privacyTrapReassertDelay = 50 * time.Millisecond
-
-		DeferCleanup(func() { privacyTrapReassertDelay = original })
-
 		simulator, simulatorOption := withPixySimulator()
-		daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev, simulatorOption)
+		daemon := newSpecDaemon(pixy.DesiredIdle, testVideoDev, testHIDDev,
+			simulatorOption, withTrapReassertDelay(50*time.Millisecond))
 		daemon.armPrivacyTrap()
 
 		Expect(daemon.setTracking(context.Background(), pixy.StateTracking)).To(Succeed())

@@ -10,18 +10,6 @@ import (
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
 )
 
-// withShortReassertDelay shortens the privacy-trap re-assert delay for the
-// duration of one test and restores it after. Tests touching it run serially
-// (no t.Parallel) because the delay is package state.
-func withShortReassertDelay(tb testing.TB, delay time.Duration) {
-	tb.Helper()
-
-	original := privacyTrapReassertDelay
-	privacyTrapReassertDelay = delay
-
-	tb.Cleanup(func() { privacyTrapReassertDelay = original })
-}
-
 // countTrackingConfigs counts 9-byte config reports for the tracking
 // interface carrying the given mode byte (commits are 4 bytes).
 func countTrackingConfigs(sim *pixySimulator, modeByte byte) int {
@@ -73,7 +61,7 @@ func waitTrapReassertsDone(d *Daemon) bool {
 		close(done)
 	}()
 
-	bound := privacyTrapReassertDelay + trapReassertDrainMargin
+	bound := d.trapReassertDelay + trapReassertDrainMargin
 
 	select {
 	case <-done:
@@ -92,7 +80,7 @@ func waitForTrapReasserts(tb testing.TB, d *Daemon) {
 	if !waitTrapReassertsDone(d) {
 		tb.Errorf("privacy-trap re-assert goroutine still pending after %v: "+
 			"a leaked goroutine drives the per-daemon HID opener into the next test (cross-test interference)",
-			privacyTrapReassertDelay+trapReassertDrainMargin)
+			d.trapReassertDelay+trapReassertDrainMargin)
 	}
 }
 
@@ -116,9 +104,9 @@ func lastTrackingConfigIndex(sim *pixySimulator, modeByte byte) int {
 // write issued while the privacy-trap window is armed gets ONE deferred
 // re-assert, and the re-assert bounces through idle — the sequence that
 // clears the firmware's poisoned mode state — before re-entering tracking.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_ReassertsModeAfterTrapRace(t *testing.T) {
+	t.Parallel()
+
 	d, sim := newArmedTrapDaemon(t, 30*time.Millisecond)
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
@@ -158,9 +146,9 @@ func TestSetTracking_ReassertsModeAfterTrapRace(t *testing.T) {
 // for a pending privacy-trap re-assert before saving state — by the time
 // handleShutdown returns, the idle bounce and the mode re-write have both
 // landed on the device, never been cut off mid-HID-write.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestHandleShutdown_DrainsInFlightTrapReassert(t *testing.T) {
+	t.Parallel()
+
 	d, sim := newArmedTrapDaemon(t, 30*time.Millisecond)
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
@@ -184,13 +172,12 @@ func TestHandleShutdown_DrainsInFlightTrapReassert(t *testing.T) {
 // TestSetTracking_NoReassertOutsideTrapWindow: without an armed trap window
 // a mode write goes out exactly once — the re-assert never fires for normal
 // clicks.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_NoReassertOutsideTrapWindow(t *testing.T) {
-	withShortReassertDelay(t, 30*time.Millisecond)
+	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev, withSim)
+	d := newTestDaemon(t, pixy.DesiredIdle, testVideoDev, testHIDDev,
+		withSim, withTrapReassertDelay(30*time.Millisecond))
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
 		t.Fatalf("setTracking: %v", err)
@@ -206,9 +193,9 @@ func TestSetTracking_NoReassertOutsideTrapWindow(t *testing.T) {
 // TestSetTracking_ReassertSkippedAfterIntentChange: when the user's intent
 // moves on before the re-assert fires (privacy clicked meanwhile), the stale
 // re-assert is dropped instead of fighting the newer command.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_ReassertSkippedAfterIntentChange(t *testing.T) {
+	t.Parallel()
+
 	d, sim := newArmedTrapDaemon(t, 250*time.Millisecond)
 
 	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
@@ -243,13 +230,12 @@ func TestSetTracking_ReassertSkippedAfterIntentChange(t *testing.T) {
 // TestSetTracking_PrivacyWriteNeverReasserts: entering privacy is never
 // racing the trap cover — the deferred re-assert applies to uncovering
 // writes only.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_IdleReassertSkipsBounce(t *testing.T) {
-	withShortReassertDelay(t, 30*time.Millisecond)
+	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withSim)
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev,
+		withSim, withTrapReassertDelay(30*time.Millisecond))
 
 	d.armPrivacyTrap()
 
@@ -268,12 +254,12 @@ func TestSetTracking_IdleReassertSkipsBounce(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestSetTracking_PrivacyWriteNeverReasserts(t *testing.T) {
-	withShortReassertDelay(t, 30*time.Millisecond)
+	t.Parallel()
 
 	sim, withSim := withPixySimulator()
-	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withSim)
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev,
+		withSim, withTrapReassertDelay(30*time.Millisecond))
 
 	d.armPrivacyTrap()
 
@@ -292,9 +278,9 @@ func TestSetTracking_PrivacyWriteNeverReasserts(t *testing.T) {
 // routing: the web UI's POST /ui/track lands in handleCommand, whose
 // hidMu-scoped write must not deadlock against the re-assert goroutine taking
 // hidMu afterwards.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestHandleCommand_TrackDuringTrapSchedulesReassert(t *testing.T) {
+	t.Parallel()
+
 	d, sim := newArmedTrapDaemon(t, 500*time.Millisecond)
 
 	result := d.handleCommand(context.Background(), cmdTrack)
@@ -431,10 +417,8 @@ func TestPrivacyTrapArmWindowCoversWorstCase(t *testing.T) {
 // a re-assert goroutine that never finishes reports false instead of blocking
 // forever. Runs on a bare daemon so the canonical builder's drain cleanup
 // cannot interfere with the deliberately stuck WaitGroup.
-//
-//nolint:paralleltest // mutates the package-level re-assert delay
 func TestWaitTrapReassertsDone_FalseWhileGoroutinePending(t *testing.T) {
-	withShortReassertDelay(t, time.Millisecond)
+	t.Parallel()
 
 	d := &Daemon{}
 	d.trapReasserts.Add(1)
