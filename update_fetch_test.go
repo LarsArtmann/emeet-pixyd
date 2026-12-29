@@ -15,14 +15,11 @@ import (
 	"github.com/larsartmann/go-error-family/errorfamilytest"
 )
 
-// These tests exercise the wrapper functions fetchLatestReleaseFeed and
-// fetchReleaseCompare through their only test-reachable seam: the package
-// level updateHTTPClient. Overriding a package var is process-global state,
-// so none of them may run in parallel.
-
-// overrideUpdateHTTPClient points the wrappers at server: every request is
-// retargeted to the test server's URL regardless of the original host.
-func overrideUpdateHTTPClient(t *testing.T, server *httptest.Server) {
+// retargetClient builds a client whose transport retargets every request to
+// server regardless of the original host: the tests hit the local server
+// while the fetch functions keep their production URLs. Nothing global is
+// swapped — the client is passed to the fetch functions explicitly.
+func retargetClient(t *testing.T, server *httptest.Server) *http.Client {
 	t.Helper()
 
 	serverURL, err := url.Parse(server.URL)
@@ -31,10 +28,8 @@ func overrideUpdateHTTPClient(t *testing.T, server *httptest.Server) {
 	}
 
 	transport := &retargetTransport{base: server.Client().Transport, target: serverURL}
-	previous := updateHTTPClient
-	updateHTTPClient = &http.Client{Transport: transport, Timeout: updateFetchTimeout}
 
-	t.Cleanup(func() { updateHTTPClient = previous })
+	return &http.Client{Transport: transport, Timeout: updateFetchTimeout}
 }
 
 type retargetTransport struct {
@@ -57,12 +52,13 @@ func newFeedJSONServer(t *testing.T, status int, body string) *httptest.Server {
 	return newJSONServer(t, status, body)
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_Success(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusOK, `{"tag_name":"v0.8.0","html_url":"https://example.com/v0.8.0"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	release, err := fetchLatestReleaseFeed(context.Background())
+	server := newFeedJSONServer(t, http.StatusOK, `{"tag_name":"v0.8.0","html_url":"https://example.com/v0.8.0"}`)
+	client := retargetClient(t, server)
+
+	release, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err != nil {
 		t.Fatalf("fetchLatestReleaseFeed: unexpected error: %v", err)
 	}
@@ -72,12 +68,13 @@ func TestFetchLatestReleaseFeed_Success(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP403(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusForbidden, `{"message":"forbidden"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	server := newFeedJSONServer(t, http.StatusForbidden, `{"message":"forbidden"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 403, got nil")
 	}
@@ -86,12 +83,13 @@ func TestFetchLatestReleaseFeed_HTTP403(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP404(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	server := newFeedJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 404, got nil")
 	}
@@ -100,12 +98,13 @@ func TestFetchLatestReleaseFeed_HTTP404(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP429(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusTooManyRequests, `{"message":"rate limited"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	server := newFeedJSONServer(t, http.StatusTooManyRequests, `{"message":"rate limited"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 429, got nil")
 	}
@@ -114,12 +113,13 @@ func TestFetchLatestReleaseFeed_HTTP429(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_HTTP500(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusInternalServerError, `{"message":"boom"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	server := newFeedJSONServer(t, http.StatusInternalServerError, `{"message":"boom"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 500, got nil")
 	}
@@ -128,12 +128,13 @@ func TestFetchLatestReleaseFeed_HTTP500(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_MalformedJSON(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusOK, `not-json{`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	server := newFeedJSONServer(t, http.StatusOK, `not-json{`)
+	client := retargetClient(t, server)
+
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected decode error, got nil")
 	}
@@ -142,13 +143,14 @@ func TestFetchLatestReleaseFeed_MalformedJSON(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.decode")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_TransportError(t *testing.T) {
+	t.Parallel()
+
 	server := newFeedJSONServer(t, http.StatusOK, `{}`)
-	overrideUpdateHTTPClient(t, server)
+	client := retargetClient(t, server)
 	server.Close()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected transport error for a closed listener, got nil")
 	}
@@ -157,15 +159,16 @@ func TestFetchLatestReleaseFeed_TransportError(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.fetch")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchLatestReleaseFeed_ContextCancelled(t *testing.T) {
+	t.Parallel()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	server := newFeedJSONServer(t, http.StatusOK, `{}`)
-	overrideUpdateHTTPClient(t, server)
+	client := retargetClient(t, server)
 
-	_, err := fetchLatestReleaseFeed(ctx)
+	_, err := fetchLatestReleaseFeed(ctx, client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for a cancelled context, got nil")
 	}
@@ -174,12 +177,13 @@ func TestFetchLatestReleaseFeed_ContextCancelled(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.fetch")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_Success(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusOK, `{"status":"behind","behind_by":5}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	compare, err := fetchReleaseCompare(context.Background(), "v0.6.0", strings.Repeat("ab12", 10))
+	server := newFeedJSONServer(t, http.StatusOK, `{"status":"behind","behind_by":5}`)
+	client := retargetClient(t, server)
+
+	compare, err := fetchReleaseCompare(context.Background(), client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err != nil {
 		t.Fatalf("fetchReleaseCompare: unexpected error: %v", err)
 	}
@@ -189,12 +193,13 @@ func TestFetchReleaseCompare_Success(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_HTTP403(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusForbidden, `{"message":"rate limited"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchReleaseCompare(context.Background(), "v0.6.0", strings.Repeat("ab12", 10))
+	server := newFeedJSONServer(t, http.StatusForbidden, `{"message":"rate limited"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchReleaseCompare(context.Background(), client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err == nil {
 		t.Fatal("fetchReleaseCompare: expected error for 403, got nil")
 	}
@@ -203,12 +208,13 @@ func TestFetchReleaseCompare_HTTP403(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_HTTP404(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchReleaseCompare(context.Background(), "v0.6.0", strings.Repeat("ab12", 10))
+	server := newFeedJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchReleaseCompare(context.Background(), client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err == nil {
 		t.Fatal("fetchReleaseCompare: expected error for 404, got nil")
 	}
@@ -217,12 +223,13 @@ func TestFetchReleaseCompare_HTTP404(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_HTTP500(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusInternalServerError, `{"message":"boom"}`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchReleaseCompare(context.Background(), "v0.6.0", strings.Repeat("ab12", 10))
+	server := newFeedJSONServer(t, http.StatusInternalServerError, `{"message":"boom"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchReleaseCompare(context.Background(), client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err == nil {
 		t.Fatal("fetchReleaseCompare: expected error for 500, got nil")
 	}
@@ -231,12 +238,13 @@ func TestFetchReleaseCompare_HTTP500(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.http_status")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_MalformedJSON(t *testing.T) {
-	server := newFeedJSONServer(t, http.StatusOK, `{invalid`)
-	overrideUpdateHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchReleaseCompare(context.Background(), "v0.6.0", strings.Repeat("ab12", 10))
+	server := newFeedJSONServer(t, http.StatusOK, `{invalid`)
+	client := retargetClient(t, server)
+
+	_, err := fetchReleaseCompare(context.Background(), client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err == nil {
 		t.Fatal("fetchReleaseCompare: expected decode error, got nil")
 	}
@@ -245,13 +253,14 @@ func TestFetchReleaseCompare_MalformedJSON(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.decode")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_TransportError(t *testing.T) {
+	t.Parallel()
+
 	server := newFeedJSONServer(t, http.StatusOK, `{}`)
-	overrideUpdateHTTPClient(t, server)
+	client := retargetClient(t, server)
 	server.Close()
 
-	_, err := fetchReleaseCompare(context.Background(), "v0.6.0", strings.Repeat("ab12", 10))
+	_, err := fetchReleaseCompare(context.Background(), client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err == nil {
 		t.Fatal("fetchReleaseCompare: expected transport error for a closed listener, got nil")
 	}
@@ -260,18 +269,20 @@ func TestFetchReleaseCompare_TransportError(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "update.fetch")
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestFetchReleaseCompare_ContextDeadlineExceeded(t *testing.T) {
+	t.Parallel()
+
 	blocked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))
 	t.Cleanup(blocked.Close)
-	overrideUpdateHTTPClient(t, blocked)
+
+	client := retargetClient(t, blocked)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	t.Cleanup(cancel)
 
-	_, err := fetchReleaseCompare(ctx, "v0.6.0", strings.Repeat("ab12", 10))
+	_, err := fetchReleaseCompare(ctx, client, "v0.6.0", strings.Repeat("ab12", 10))
 	if err == nil {
 		t.Fatal("fetchReleaseCompare: expected error for an expired deadline, got nil")
 	}
