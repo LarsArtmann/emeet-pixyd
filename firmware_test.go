@@ -6,8 +6,6 @@ import (
 	"context"
 	"encoding/json/v2"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,7 +20,7 @@ import (
 
 // firmware2KManifestTestURL is the vendor manifest URL the checker fetches
 // for the PIXY 2K (teardown 2026-12-22); the fetch tests retarget it to an
-// httptest server through the firmwareHTTPClient seam.
+// httptest server through their own per-test client.
 const firmware2KManifestTestURL = "https://www.emeet.ai/device_software" +
 	"/EMEET_STUDIO/pixy_2k/device_upgrade_pixy_2k.json"
 
@@ -261,31 +259,19 @@ func TestFirmwareVerdictFor(t *testing.T) {
 	})
 }
 
-// overrideFirmwareHTTPClient points the fetcher at server: every request is
-// retargeted to the test server's URL regardless of the original host. It
-// reuses the retargetTransport of the update-check tests. Overriding a
-// package var is process-global state, so none of these tests run parallel.
-func overrideFirmwareHTTPClient(t *testing.T, server *httptest.Server) {
-	t.Helper()
-
-	serverURL, err := url.Parse(server.URL)
-	if err != nil {
-		t.Fatalf("parse server URL: %v", err)
-	}
-
-	transport := &retargetTransport{base: server.Client().Transport, target: serverURL}
-	previous := firmwareHTTPClient
-	firmwareHTTPClient = &http.Client{Transport: transport, Timeout: firmwareFetchTimeout}
-
-	t.Cleanup(func() { firmwareHTTPClient = previous })
-}
-
-//nolint:paralleltest // overrides the package-level firmwareHTTPClient
+// TestFetchFirmwareManifest_VendorShape pins the vendor manifest shape
+// through the daemon's own fetch path: the builder wires the real manifest
+// closure, and withFirmwareHTTPClient points that per-daemon client at the
+// local server, so the production vendor URL never leaves the machine.
 func TestFetchFirmwareManifest_VendorShape(t *testing.T) {
-	server := newJSONServer(t, http.StatusOK, firmwareManifestFixtureJSON)
-	overrideFirmwareHTTPClient(t, server)
+	t.Parallel()
 
-	manifest, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
+	server := newJSONServer(t, http.StatusOK, firmwareManifestFixtureJSON)
+	client := retargetClient(t, server)
+
+	d := newTestDaemon(t, "privacy", "", "", withFirmwareHTTPClient(client))
+
+	manifest, err := d.deps.firmwareManifest(context.Background(), pixy.Model2K)
 	if err != nil {
 		t.Fatalf("fetchFirmwareManifest: unexpected error: %v", err)
 	}
@@ -299,8 +285,9 @@ func TestFetchFirmwareManifest_VendorShape(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level firmwareHTTPClient
 func TestFetchFirmwareManifest_UnknownKeysTolerated(t *testing.T) {
+	t.Parallel()
+
 	body := strings.Replace(
 		firmwareManifestFixtureJSON,
 		`"device_pid": "0x0118",`,
@@ -309,9 +296,9 @@ func TestFetchFirmwareManifest_UnknownKeysTolerated(t *testing.T) {
 	)
 
 	server := newJSONServer(t, http.StatusOK, body)
-	overrideFirmwareHTTPClient(t, server)
+	client := retargetClient(t, server)
 
-	manifest, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
+	manifest, err := fetchFirmwareManifest(context.Background(), client, firmware2KManifestTestURL)
 	if err != nil {
 		t.Fatalf("fetchFirmwareManifest: unexpected error for an unknown key: %v", err)
 	}
@@ -321,16 +308,17 @@ func TestFetchFirmwareManifest_UnknownKeysTolerated(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level firmwareHTTPClient
 func TestFetchFirmwareManifest_MissingVersionRejected(t *testing.T) {
+	t.Parallel()
+
 	server := newJSONServer(
 		t,
 		http.StatusOK,
 		`{"ap_url": "https://www.emeet.ai/yuntai_ap.bin", "device_pid": "0x0118"}`,
 	)
-	overrideFirmwareHTTPClient(t, server)
+	client := retargetClient(t, server)
 
-	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
+	_, err := fetchFirmwareManifest(context.Background(), client, firmware2KManifestTestURL)
 	if err == nil {
 		t.Fatal("fetchFirmwareManifest: expected an error for a missing ap_version, got nil")
 	}
@@ -339,14 +327,15 @@ func TestFetchFirmwareManifest_MissingVersionRejected(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "firmware.manifest_incomplete")
 }
 
-//nolint:paralleltest // overrides the package-level firmwareHTTPClient
 func TestFetchFirmwareManifest_OversizeRejected(t *testing.T) {
+	t.Parallel()
+
 	oversize := strings.Repeat("a", firmwareMaxBodyBytes+1)
 
 	server := newJSONServer(t, http.StatusOK, oversize)
-	overrideFirmwareHTTPClient(t, server)
+	client := retargetClient(t, server)
 
-	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
+	_, err := fetchFirmwareManifest(context.Background(), client, firmware2KManifestTestURL)
 	if err == nil {
 		t.Fatal("fetchFirmwareManifest: expected an error for an oversize body, got nil")
 	}
@@ -354,12 +343,13 @@ func TestFetchFirmwareManifest_OversizeRejected(t *testing.T) {
 	errorfamilytest.AssertCode(t, err, "firmware.manifest_too_large")
 }
 
-//nolint:paralleltest // overrides the package-level firmwareHTTPClient
 func TestFetchFirmwareManifest_HTTP404Transient(t *testing.T) {
-	server := newJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
-	overrideFirmwareHTTPClient(t, server)
+	t.Parallel()
 
-	_, err := fetchFirmwareManifest(context.Background(), firmware2KManifestTestURL)
+	server := newJSONServer(t, http.StatusNotFound, `{"message":"not found"}`)
+	client := retargetClient(t, server)
+
+	_, err := fetchFirmwareManifest(context.Background(), client, firmware2KManifestTestURL)
 	if err == nil {
 		t.Fatal("fetchFirmwareManifest: expected an error for a 404, got nil")
 	}
@@ -371,9 +361,9 @@ func TestFetchFirmwareManifest_HTTP404Transient(t *testing.T) {
 func TestFetchLatestFirmwareManifest_UnsupportedModelAnswersWithoutNetwork(t *testing.T) {
 	t.Parallel()
 
-	// No server, no client override: the rejection must come from the model
-	// table alone, before any request is built.
-	_, err := fetchLatestFirmwareManifest(context.Background(), pixy.ModelOriginal)
+	// No server and no client: the rejection must come from the model table
+	// alone, before any request is built, so the client stays nil.
+	_, err := fetchLatestFirmwareManifest(context.Background(), nil, pixy.ModelOriginal)
 	if err == nil {
 		t.Fatal("fetchLatestFirmwareManifest: expected a rejection without a public manifest, got nil")
 	}
@@ -391,7 +381,7 @@ func TestProbeVideo4linux_CarriesFirmwareWord(t *testing.T) {
 	})
 	writeFakeFile(t, filepath.Join(root, testVideoDev0, "bcdDevice"), "2004")
 
-	result, _, _, word := probeVideo4linux(root, nil)
+	result, _, _, word := probeVideo4linux(root, nil, nil)
 
 	if want := "/dev/" + testVideoDev0; result != want {
 		t.Fatalf("device = %s, want %s", result, want)
@@ -414,7 +404,7 @@ func TestProbeVideo4linux_FirmwareWordUnknownWithoutBCDDevice(t *testing.T) {
 		{name: testVideoDev0, product: pixyUeventProduct, index: "0"},
 	})
 
-	if _, _, _, word := probeVideo4linux(root, nil); word != 0 {
+	if _, _, _, word := probeVideo4linux(root, nil, nil); word != 0 {
 		t.Errorf("firmware word = 0x%04x, want 0 without a bcdDevice file", word)
 	}
 }
@@ -428,7 +418,7 @@ func TestProbeVideo4linux_FirmwareWordIgnoresGarbageAndBeyondCap(t *testing.T) {
 	})
 	writeFakeFile(t, filepath.Join(root, testVideoDev0, "bcdDevice"), "zzzz")
 
-	if _, _, _, word := probeVideo4linux(root, nil); word != 0 {
+	if _, _, _, word := probeVideo4linux(root, nil, nil); word != 0 {
 		t.Errorf("firmware word = 0x%04x, want 0 for an unparseable bcdDevice", word)
 	}
 
@@ -439,7 +429,7 @@ func TestProbeVideo4linux_FirmwareWordIgnoresGarbageAndBeyondCap(t *testing.T) {
 		t.Fatalf("mkdir deep tree: %v", err)
 	}
 
-	if _, _, _, word := probeVideo4linux(deep, nil); word != 0 {
+	if _, _, _, word := probeVideo4linux(deep, nil, nil); word != 0 {
 		t.Errorf("firmware word = 0x%04x, want 0 for a nonexistent sysfs path", word)
 	}
 }
