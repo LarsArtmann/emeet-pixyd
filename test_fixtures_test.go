@@ -178,9 +178,7 @@ func newHangingDaemon(t *testing.T) *Daemon {
 func newArmedTrapDaemon(t *testing.T, delay time.Duration) (*Daemon, *pixySimulator) {
 	t.Helper()
 
-	withShortReassertDelay(t, delay)
-
-	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
+	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle, withTrapReassertDelay(delay))
 	d.armPrivacyTrap()
 
 	return d, sim
