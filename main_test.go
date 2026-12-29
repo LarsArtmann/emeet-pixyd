@@ -395,6 +395,7 @@ func newTestDaemon(
 	d.deps.firmwareManifest = func(ctx context.Context, model pixy.Model) (pixy.FirmwareManifest, error) {
 		return fetchLatestFirmwareManifest(ctx, d.firmwareHTTPClient, model)
 	}
+
 	if hidrawDev != "" {
 		d.hidDev = newHIDRawDevice(hidrawDev, d.hidrawOpenFn)
 	}
