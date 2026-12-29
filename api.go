@@ -100,7 +100,15 @@ func registerAPI(routes *webRoutes, server *webServer) {
 	installProblemModel()
 	requireExactPropertyNames()
 
-	api := humago.New(routes.mux, apiConfig(server.daemon.buildVersion))
+	// openAPIDocument registers the operations for documentation only, with a
+	// nil server; its document must stay byte-identical to the committed spec,
+	// so it falls back to the ldflags-target var (never written by Go code).
+	version := buildVersion
+	if server != nil {
+		version = server.daemon.buildVersion
+	}
+
+	api := humago.New(routes.mux, apiConfig(version))
 	routes.api = api
 	routes.spec = openAPISpec{document: api.OpenAPI()}
 
