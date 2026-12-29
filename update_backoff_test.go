@@ -131,14 +131,15 @@ func TestUpdateRetryAfterParsing(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestUpdateRetryAfter_DeltaSecondsHonored(t *testing.T) {
+	t.Parallel()
+
 	server := newRateLimitServer(t, http.StatusTooManyRequests, "7200")
-	overrideUpdateHTTPClient(t, server)
+	client := retargetClient(t, server)
 
 	fetchStart := time.Now()
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 429, got nil")
 	}
@@ -156,13 +157,14 @@ func TestUpdateRetryAfter_DeltaSecondsHonored(t *testing.T) {
 	assertNotBeforeNear(t, limited.notBefore, want)
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestUpdateRetryAfter_HTTPDateHonored(t *testing.T) {
+	t.Parallel()
+
 	when := time.Now().Add(2 * time.Hour).UTC().Truncate(time.Second)
 	server := newRateLimitServer(t, http.StatusForbidden, when.Format(http.TimeFormat))
-	overrideUpdateHTTPClient(t, server)
+	client := retargetClient(t, server)
 
-	_, err := fetchLatestReleaseFeed(context.Background())
+	_, err := fetchLatestReleaseFeed(context.Background(), client)
 	if err == nil {
 		t.Fatal("fetchLatestReleaseFeed: expected error for 403, got nil")
 	}
@@ -177,15 +179,16 @@ func TestUpdateRetryAfter_HTTPDateHonored(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient
 func TestUpdateRetryAfter_MissingHeaderFallsBackToDefault(t *testing.T) {
+	t.Parallel()
+
 	for _, status := range []int{http.StatusForbidden, http.StatusTooManyRequests} {
 		server := newRateLimitServer(t, status, "")
-		overrideUpdateHTTPClient(t, server)
+		client := retargetClient(t, server)
 
 		fetchStart := time.Now()
 
-		_, err := fetchLatestReleaseFeed(context.Background())
+		_, err := fetchLatestReleaseFeed(context.Background(), client)
 		if err == nil {
 			t.Fatalf("fetchLatestReleaseFeed status %d: expected error, got nil", status)
 		}
@@ -278,8 +281,9 @@ func TestUpdateLoopWait(t *testing.T) {
 	})
 }
 
-//nolint:paralleltest // overrides the package-level updateHTTPClient and buildVersion
 func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
+	t.Parallel()
+
 	var requests atomic.Int64
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -290,10 +294,8 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	overrideUpdateHTTPClient(t, server)
-
-	daemon := newTestDaemon(t, "privacy", testVideoDev, "")
-	overrideBuildVersion(t)
+	daemon := newTestDaemon(t, "privacy", testVideoDev, "",
+		withBuildVersion(testBuildVersion), withUpdateHTTPClient(retargetClient(t, server)))
 
 	daemon.config.UpdateCheck = true
 
@@ -318,10 +320,10 @@ func TestRunUpdateChecker_DoesNotFetchBeforeRetryAfter(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
+	t.Parallel()
+
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t)
 
 	fixture.config.UpdateCheck = true
 
@@ -360,10 +362,10 @@ func TestRunUpdateChecker_FetchesOnceRetryAfterElapses(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_FirstFetchAfterInjectedDelay(t *testing.T) {
+	t.Parallel()
+
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t)
 
 	fixture.config.UpdateCheck = true
 	fixture.updates.cadence = updateCadence{
@@ -402,10 +404,10 @@ func TestRunUpdateChecker_FirstFetchAfterInjectedDelay(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_SecondFetchAfterInjectedInterval(t *testing.T) {
+	t.Parallel()
+
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t)
 
 	fixture.config.UpdateCheck = true
 	fixture.updates.cadence = updateCadence{

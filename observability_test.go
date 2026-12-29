@@ -271,7 +271,7 @@ func TestUpdateMetrics_CheckOutcomeDrivesGauges(t *testing.T) {
 
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
-		return releaseFromFeed(context.Background(), releaseServer.URL)
+		return releaseFromFeed(context.Background(), newUpdateHTTPClient(), releaseServer.URL)
 	}
 
 	fixture.runCheck()
@@ -285,7 +285,7 @@ func TestUpdateMetrics_CheckOutcomeDrivesGauges(t *testing.T) {
 
 	downServer := newJSONServer(t, http.StatusForbidden, `{"message":"rate limited"}`)
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
-		return releaseFromFeed(context.Background(), downServer.URL)
+		return releaseFromFeed(context.Background(), newUpdateHTTPClient(), downServer.URL)
 	}
 
 	fixture.runCheck()
@@ -303,7 +303,7 @@ func TestUpdateMetrics_CheckOutcomeDrivesGauges(t *testing.T) {
 
 	newest := newUpdateCheckFixture(t, "v0.6.0")
 	newest.deps.latestRelease = func(context.Context) (githubRelease, error) {
-		return releaseFromFeed(context.Background(), releaseServer.URL)
+		return releaseFromFeed(context.Background(), newUpdateHTTPClient(), releaseServer.URL)
 	}
 
 	newest.runCheck()

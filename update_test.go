@@ -84,7 +84,7 @@ func TestReleaseFromFeed(t *testing.T) {
 
 		server := newJSONServer(t, http.StatusOK, `{"tag_name":"v0.6.0","html_url":"https://example.com/v0.6.0"}`)
 
-		release, err := releaseFromFeed(context.Background(), server.URL)
+		release, err := releaseFromFeed(context.Background(), newUpdateHTTPClient(), server.URL)
 		if err != nil {
 			t.Fatalf("releaseFromFeed: unexpected error: %v", err)
 		}
@@ -99,7 +99,7 @@ func TestReleaseFromFeed(t *testing.T) {
 
 		server := newJSONServer(t, http.StatusForbidden, `{"message":"rate limited"}`)
 
-		_, err := releaseFromFeed(context.Background(), server.URL)
+		_, err := releaseFromFeed(context.Background(), newUpdateHTTPClient(), server.URL)
 		if err == nil {
 			t.Fatal("releaseFromFeed: expected error for 403, got nil")
 		}
@@ -112,7 +112,7 @@ func TestReleaseFromFeed(t *testing.T) {
 
 		server := newJSONServer(t, http.StatusOK, `{"tag_name":"v0.6.0"}`)
 
-		_, err := releaseFromFeed(context.Background(), server.URL)
+		_, err := releaseFromFeed(context.Background(), newUpdateHTTPClient(), server.URL)
 		if err == nil {
 			t.Fatal("releaseFromFeed: expected error for missing html_url, got nil")
 		}
@@ -123,7 +123,7 @@ func TestReleaseFromFeed(t *testing.T) {
 
 		server := newJSONServer(t, http.StatusOK, `not-json`)
 
-		_, err := releaseFromFeed(context.Background(), server.URL)
+		_, err := releaseFromFeed(context.Background(), newUpdateHTTPClient(), server.URL)
 		if err == nil {
 			t.Fatal("releaseFromFeed: expected decode error, got nil")
 		}
@@ -146,7 +146,7 @@ func TestCompareFromAPI(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 
-		compare, err := compareFromAPI(context.Background(), server.URL+"/compare", "v0.6.0", "0c3a1b2")
+		compare, err := compareFromAPI(context.Background(), newUpdateHTTPClient(), server.URL+"/compare", "v0.6.0", "0c3a1b2")
 		if err != nil {
 			t.Fatalf("compareFromAPI: unexpected error: %v", err)
 		}
@@ -168,7 +168,7 @@ func TestCompareFromAPI(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 
-		if _, err := compareFromAPI(context.Background(), server.URL, "v0.6.0", "0c3a1b2"); err == nil {
+		if _, err := compareFromAPI(context.Background(), newUpdateHTTPClient(), server.URL, "v0.6.0", "0c3a1b2"); err == nil {
 			t.Fatal("compareFromAPI: expected error for 500, got nil")
 		}
 	})
@@ -197,12 +197,10 @@ func TestUpdateState_SetReportsChange(t *testing.T) {
 }
 
 // updateCheckFixture wires a daemon whose feed functions are fully fake: no
-// test ever touches the network. current is the buildVersion the check runs
-// as (buildVersion itself is "dev" in tests, so it is passed explicitly).
+// test ever touches the network. The daemon's buildVersion is injected at
+// construction (per-daemon state), so the checker runs as the given version.
 type updateCheckFixture struct {
 	*Daemon
-
-	current string
 
 	release githubRelease
 	err     error
@@ -218,7 +216,7 @@ func newUpdateCheckFixture(t *testing.T, current string) *updateCheckFixture {
 	t.Helper()
 
 	fixture := &updateCheckFixture{}
-	fixture.Daemon = newTestDaemon(t, "privacy", testVideoDev, "")
+	fixture.Daemon = newTestDaemon(t, "privacy", testVideoDev, "", withBuildVersion(current))
 	fixture.deps.latestRelease = func(context.Context) (githubRelease, error) {
 		fixture.releaseCalls++
 
@@ -230,13 +228,11 @@ func newUpdateCheckFixture(t *testing.T, current string) *updateCheckFixture {
 		return fixture.compareResult, fixture.compareErr
 	}
 
-	fixture.current = current
-
 	return fixture
 }
 
 func (f *updateCheckFixture) runCheck() {
-	f.checkForUpdate(context.Background(), f.current)
+	f.checkForUpdate(context.Background(), f.buildVersion)
 }
 
 func TestCheckForUpdate_TagChannelDetectsNewer(t *testing.T) {

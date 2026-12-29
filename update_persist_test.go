@@ -26,15 +26,6 @@ const (
 	roundTripRetryWait = 2 * time.Hour
 )
 
-func overrideBuildVersion(t *testing.T) {
-	t.Helper()
-
-	previous := buildVersion
-	buildVersion = testBuildVersion
-
-	t.Cleanup(func() { buildVersion = previous })
-}
-
 // productionUpdateCadence is the shipped timing, spelled out for tests that
 // drive the delay plumbing directly.
 func productionUpdateCadence() updateCadence {
@@ -239,10 +230,10 @@ func TestUpdateCheckState_DevBuildAndDisabledCheckLeaveFileUntouched(t *testing.
 	assertUpdateCheckStateAbsent(t, disabled.Daemon)
 }
 
-//nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_RecentPersistedCheckDefersFirstFetch(t *testing.T) {
+	t.Parallel()
+
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t)
 
 	fixture.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 	fixture.persistUpdateCheck(time.Now().Add(-freshCheckAge))
@@ -265,10 +256,10 @@ func TestRunUpdateChecker_RecentPersistedCheckDefersFirstFetch(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // overrides the package-level buildVersion
 func TestRunUpdateChecker_StalePersistedCheckKeepsInitialDelay(t *testing.T) {
+	t.Parallel()
+
 	fixture := newUpdateCheckFixture(t, "v0.5.0")
-	overrideBuildVersion(t)
 
 	fixture.updates.set(&UpdateInfo{Version: "v0.6.0", URL: "https://example.com/rel"})
 	fixture.persistUpdateCheck(time.Now().Add(-staleCheckAge))
