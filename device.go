@@ -116,18 +116,30 @@ func (d *Daemon) setAudio(ctx context.Context, mode pixy.AudioMode) error {
 	)
 }
 
+// setGesture switches the camera's palm gesture with the single framed
+// report pixy.GestureRecogSetReport (`09 04 02 00 | 00 02 00 02 | 02 <0|1>`).
+//
+// It does NOT ride setDeviceState: the legacy config+commit pair on iface
+// 0x04 (`09 04 01 00 ...` then `09 04 01 04`) names two GET heads
+// (CMD_GET_WB_FINE_TUNE, CMD_GET_OBJECT_TRACK), so the camera answered it and
+// changed nothing, and the next sync read gesture back as on (GitHub issue
+// #8, hardware-verified 2026-12-29). The camera persists the bit across mode
+// writes and a power cycle, so sync keeps adopting the read.
+//
+// LOCK CONTRACT: caller holds d.hidMu (sendV2Set).
 func (d *Daemon) setGesture(ctx context.Context, enabled bool) error {
-	var mark byte = hidByteIdle
-	if enabled {
-		mark = gestureEnabledByte
+	err := d.sendV2Set(ctx, "setGesture", pixy.GestureRecogSetReport(enabled))
+	if err != nil {
+		return err
 	}
 
-	return d.setDeviceState(
-		ctx,
-		pixyConfig(hidInterfaceGesture, mark),
-		pixyCommit(hidInterfaceGesture),
-		func(d *Daemon) { d.state.Gesture = enabled },
-	)
+	d.mu.Lock()
+	d.state.Gesture = enabled
+	d.saveStateOrLog("failed to save state")
+	d.mu.Unlock()
+	d.broadcastStateChanged()
+
+	return nil
 }
 
 func (d *Daemon) centerCamera(
@@ -298,16 +310,13 @@ func (d *Daemon) queryAudio(ctx context.Context) (pixy.AudioMode, error) {
 	)
 }
 
+// queryGesture reads the palm gesture bit through the framed read head
+// (`09 04 02 01 | 00 01 00 01 | 02`, answered `[type][enabled]`; the bit is
+// payload byte 1, offset 9).
 func (d *Daemon) queryGesture(ctx context.Context) (bool, error) {
 	return queryHIDState(
 		ctx, d.hidDevice(),
-		[]byte{
-			cameraConfigPrefix, hidInterfaceGesture,
-			gestureConfigMark1, gestureConfigMark2,
-			0x00, cameraConfigMarker,
-			0x00, cameraConfigMarker,
-			gestureConfigMark3,
-		},
+		pixy.V2FramedReport(pixy.V2GetGestureRecogSta, []byte{pixy.GestureTypePalm}),
 		func(p hidResponse) bool { return p.Gesture },
 	)
 }

@@ -270,7 +270,8 @@ privacy state:
 | `09 02 01 01`               | CMD_SET_PRIVACY_TRIGGER_TIME     | 4 zero bytes                           | Privacy timer off                                                 |
 | `09 02 02 00`               | CMD_GET_PRIVACY_TRIGGER_TIME     | `20`                                   | Constant                                                          |
 | `09 05 00 04`               | CMD_SET_MUSIC_MODE               | `02` = live                            | The audio readback (riding the SET head)                          |
-| `09 04 02 01`               | CMD_SET_GESTURE_RECOG_STA        | `02 01` = `[type 2][enabled]`        | Enabled bit at payload byte 1 (offset 9); unchanged by our config+commit write (#368) |
+| `09 04 02 01`               | CMD_SET_GESTURE_RECOG_STA        | `02 01` = `[type 2][enabled]`        | The gesture READ (queried framed with `[type]`; a 2-byte payload here changes nothing). Enabled bit at payload byte 1 (offset 9). Types 0, 1, 3 answer `[type][01]` too, undecoded |
+| `09 04 02 00` + `00 02 00 02` | CMD_GET_OBJECT_TRACK_REPORT (2.0.3 name) | ack `[type][20]`             | The gesture WRITE (2026-12-29, NNTin/emeet-pixyd#8): `[02 00]` off, `[02 01]` on; persists across mode writes and a USB power cycle; ignored without the length words. The old config+commit pair (`09 04 01 00` = GET_WB_FINE_TUNE, `09 04 01 04` = GET_OBJECT_TRACK) never changed it |
 | `09 04 01 01`               | CMD_SET_TARGET_TRACK             | 21 zero bytes                          | Variant 0 = none                                                  |
 | `09 01 00 03`               | CMD_GET_POWER_MANAGE_MODE        | 12 ASCII digits                        | A per-device identifier (deliberately not published)             |
 | `09 01 00 04`               | CMD_GET_SN                       | `04 20` = 0x2004                       | Version word, equal to USB `bcdDevice`                           |

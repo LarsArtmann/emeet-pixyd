@@ -214,8 +214,55 @@ func (s *pixyProtocolState) applyConfig(pending *pendingConfig) {
 	case hidInterfaceAudio:
 		s.audio = audioModeFromHIDByte(pending.modeByte)
 	case hidInterfaceGesture:
-		s.gesture = pending.modeByte == gestureEnabledByte
+		// Firmware-faithful (NNTin/emeet-pixyd#8, hardware-verified 2026-12-29):
+		// the legacy pair on iface 0x04 is `09 04 01 00 ...` (answered as
+		// CMD_GET_WB_FINE_TUNE) and `09 04 01 04` (CMD_GET_OBJECT_TRACK),
+		// two GET heads, so the wired PIXY accepts it and changes nothing.
+		// Only the framed pixy.V2SetGestureRecogSta report moves the bit.
 	}
+}
+
+// isGestureSetReport reports whether a Send report carries the gesture SET
+// head. Checked before the legacy shapes: `09 04 02 00` is neither a config
+// ([2] != 0x01) nor a commit.
+func isGestureSetReport(report []byte) bool {
+	return len(report) >= 4 && pixy.V2Head(report[:4]) == pixy.V2SetGestureRecogSta
+}
+
+// handleGestureSet applies a framed gesture SET the way the wired firmware
+// does: the length words at bytes 4..7 must declare the two-byte payload, the
+// payload is [type][enabled] at offset 8, and only the palm type (2) is
+// modeled. The camera acks an unframed report and ignores it; the simulator
+// rejects it so a regression to that shape fails loudly.
+func (s *pixyProtocolState) handleGestureSet(report []byte) error {
+	const payloadLen = 2
+
+	off := pixy.V2ResponsePayloadOffset
+	if len(report) < off+payloadLen {
+		return fmt.Errorf("SetGestureRecogSta: report too short (%d bytes, need %d)", len(report), off+payloadLen)
+	}
+
+	if report[4] != 0 || report[5] != payloadLen || report[6] != 0 || report[7] != payloadLen {
+		return fmt.Errorf(
+			"SetGestureRecogSta: length words % x, want 00 02 00 02 (unframed writes are ignored by the firmware)",
+			report[4:8],
+		)
+	}
+
+	if report[off] != pixy.GestureTypePalm {
+		return fmt.Errorf("SetGestureRecogSta: gesture type 0x%02x, want 0x%02x", report[off], pixy.GestureTypePalm)
+	}
+
+	switch report[off+1] {
+	case 0:
+		s.gesture = false
+	case 1:
+		s.gesture = true
+	default:
+		return fmt.Errorf("SetGestureRecogSta: enabled byte 0x%02x, want 0 or 1", report[off+1])
+	}
+
+	return nil
 }
 
 // buildResponse generates a 64-byte protocol-valid response for a query.
@@ -698,6 +745,10 @@ func (s *pixySimulator) Send(report []byte) error {
 
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
+
+	if isGestureSetReport(buf) {
+		return s.state.handleGestureSet(buf)
+	}
 
 	// V2 SETs are single-report commands; checked before the commit shape
 	// because motor SET heads collide with it (see isV2SetReport).

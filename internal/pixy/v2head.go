@@ -100,6 +100,24 @@ var (
 	V2SetTargetTrack = V2Head{V2ReportPrefix, V2DevOptics, 0x01, 0x01}
 	// V2GetTargetTrack: response [mode:u8][f32×3].
 	V2GetTargetTrack = V2Head{V2ReportPrefix, V2DevOptics, 0x01, 0x02}
+	// V2SetGestureRecogSta switches gesture recognition: payload
+	// [gestureType:u8][enabled:u8], sent as a FRAMED report (V2FramedReport:
+	// the payload length twice as a big-endian u16 at bytes 4..7, payload at
+	// offset 8). HARDWARE-VERIFIED 2026-12-29 on the wired PIXY 4K (version
+	// word 0x2004, NNTin/emeet-pixyd#8): `09 04 02 00 | 00 02 00 02 | 02 00`
+	// clears the bit the gesture read answers, `... | 02 01` sets it, the
+	// camera acks with [type][0x20], the bit survives idle/privacy mode
+	// writes and a USB power cycle, and the same payload WITHOUT the length
+	// words is acked but ignored. The 2.0.3 Mac cmdtable names this head
+	// CMD_GET_OBJECT_TRACK_REPORT and calls the read head below
+	// CMD_SET_GESTURE_RECOG_STA; EMEET STUDIO 2.0.4 x64 writes gesture
+	// through this head (TODO #368), and the firmware's behaviour decides.
+	V2SetGestureRecogSta = V2Head{V2ReportPrefix, V2DevOptics, 0x02, 0x00}
+	// V2GetGestureRecogSta reads gesture recognition: queried FRAMED with
+	// [gestureType:u8], answers [gestureType:u8][enabled:u8]. Read-only on
+	// the wired firmware (a two-byte payload sent here changes nothing,
+	// hardware-verified 2026-12-29).
+	V2GetGestureRecogSta = V2Head{V2ReportPrefix, V2DevOptics, 0x02, 0x01}
 	// V2GetBatteryLevel: response [level:u8] percent.
 	V2GetBatteryLevel = V2Head{V2ReportPrefix, V2DevPower, 0x00, 0x02}
 	// V2GetChargeSta: response [sta:u8] ChargeSta enum.
@@ -523,6 +541,38 @@ func TargetTrackPayload(mode TargetTrackMode) []byte {
 	out[0] = byte(mode)
 
 	return out
+}
+
+// GestureTypePalm is the gesture-type byte the official app queries and the
+// wired PIXY answers for its hand gesture (an open palm toggles the camera's
+// own tracking). Types 0, 1 and 3 also answer on the wired firmware; what they
+// mean is undecoded, so the daemon reads and writes type 2 only.
+const GestureTypePalm byte = 0x02
+
+// GestureRecogSetReport is the full report that switches the palm gesture on
+// or off: V2SetGestureRecogSta framed with [GestureTypePalm][enabled].
+func GestureRecogSetReport(enabled bool) []byte {
+	var flag byte
+	if enabled {
+		flag = 1
+	}
+
+	return V2FramedReport(V2SetGestureRecogSta, []byte{GestureTypePalm, flag})
+}
+
+// V2FramedReport builds a V2 request the way the camera frames its own
+// answers: the head, the payload length twice as a big-endian u16 (bytes
+// 4..7), then the payload at V2ResponsePayloadOffset. The gesture SET is
+// only honoured in this form (hardware-verified 2026-12-29).
+func V2FramedReport(head V2Head, payload []byte) []byte {
+	out := make([]byte, V2ResponsePayloadOffset, V2ResponsePayloadOffset+len(payload))
+	copy(out, head[:])
+
+	n := uint16(len(payload))
+	binary.BigEndian.PutUint16(out[4:], n)
+	binary.BigEndian.PutUint16(out[6:], n)
+
+	return append(out, payload...)
 }
 
 // ParseU16 reads a GetVer/GetDeviceVer response: [u16 LE] after the

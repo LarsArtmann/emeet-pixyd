@@ -248,13 +248,9 @@ func TestSimulator_Query_GestureRoundTrip(t *testing.T) {
 	s := newPixyProtocolState()
 
 	for _, enabled := range []bool{true, false} {
-		mode := byte(hidByteIdle)
-		if enabled {
-			mode = gestureEnabledByte
+		if err := s.handleGestureSet(pixy.GestureRecogSetReport(enabled)); err != nil {
+			t.Fatalf("gesture SET enabled=%v: %v", enabled, err)
 		}
-
-		_ = s.handleConfig(pixyConfig(hidInterfaceGesture, mode))
-		_ = s.handleCommit(pixyCommit(hidInterfaceGesture))
 
 		query := []byte{
 			cameraConfigPrefix, hidInterfaceGesture,
@@ -1041,38 +1037,33 @@ func TestSimulator_DaemonSetAudio_ProtocolBytesValid(t *testing.T) {
 	}
 }
 
+// TestSimulator_DaemonSetGesture_ProtocolBytesValid pins the exact gesture
+// write: ONE framed report per call, the bytes the wired PIXY honours
+// (hardware-verified 2026-12-29, NNTin/emeet-pixyd#8), no config+commit pair.
 func TestSimulator_DaemonSetGesture_ProtocolBytesValid(t *testing.T) {
 	t.Parallel()
 
-	d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
+	for _, tc := range []struct {
+		enabled bool
+		want    []byte
+	}{
+		{enabled: true, want: []byte{0x09, 0x04, 0x02, 0x00, 0x00, 0x02, 0x00, 0x02, 0x02, 0x01}},
+		{enabled: false, want: []byte{0x09, 0x04, 0x02, 0x00, 0x00, 0x02, 0x00, 0x02, 0x02, 0x00}},
+	} {
+		d, sim := newSimulatorDaemon(t, pixy.DesiredIdle)
 
-	_ = d.deps.setGesture(context.Background(), true)
+		if err := d.deps.setGesture(context.Background(), tc.enabled); err != nil {
+			t.Fatalf("setGesture(%v): %v", tc.enabled, err)
+		}
 
-	reports := sim.SentReports()
+		reports := sim.SentReports()
+		if len(reports) != 1 {
+			t.Fatalf("setGesture(%v): %d reports, want exactly 1 (no config+commit pair)", tc.enabled, len(reports))
+		}
 
-	if len(reports) < 2 {
-		t.Fatalf("expected 2 reports, got %d", len(reports))
-	}
-
-	configReport := reports[0]
-
-	if configReport[1] != hidInterfaceGesture {
-		t.Errorf("config[1]: got 0x%02x, want 0x%02x", configReport[1], hidInterfaceGesture)
-	}
-
-	if configReport[8] != gestureEnabledByte {
-		t.Errorf("config[8]: got 0x%02x, want 0x%02x (gestureEnabledByte)",
-			configReport[8], gestureEnabledByte)
-	}
-
-	commitReport := reports[1]
-
-	if commitReport[1] != hidInterfaceGesture {
-		t.Errorf("commit[1]: got 0x%02x, want 0x%02x", commitReport[1], hidInterfaceGesture)
-	}
-
-	if commitReport[3] != hidInterfaceGesture {
-		t.Errorf("commit[3]: got 0x%02x, want 0x%02x", commitReport[3], hidInterfaceGesture)
+		if !bytes.Equal(reports[0], tc.want) {
+			t.Errorf("setGesture(%v) report:\n got: % x\nwant: % x", tc.enabled, reports[0], tc.want)
+		}
 	}
 }
 
@@ -1355,8 +1346,9 @@ func TestSimulator_QueryHIDState_GenericWrapper(t *testing.T) {
 	}
 
 	// Gesture query through the wrapper.
-	_ = sim.Send(pixyConfig(hidInterfaceGesture, gestureEnabledByte))
-	_ = sim.Send(pixyCommit(hidInterfaceGesture))
+	if err := sim.Send(pixy.GestureRecogSetReport(true)); err != nil {
+		t.Fatal(err)
+	}
 
 	gestureResult, err := queryHIDState(
 		ctx, sim,
@@ -1530,8 +1522,10 @@ func TestSimulator_MultiInterfacePending(t *testing.T) {
 		t.Fatalf("commit gesture: %v", err)
 	}
 
-	if !s.gesture {
-		t.Error("gesture after commit: false, want true")
+	// Firmware-faithful (NNTin/emeet-pixyd#8): the legacy gesture pair names two
+	// GET heads, so its commit is accepted and changes nothing.
+	if s.gesture {
+		t.Error("gesture after legacy commit: true, want false (the firmware ignores that pair)")
 	}
 
 	// All pending entries must be cleared.
