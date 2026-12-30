@@ -509,6 +509,7 @@ func TestPackaging_ChangelogParsesAsYAML(t *testing.T) {
 	}
 
 	parsed := make([]string, 0, len(matches))
+
 	for _, entry := range entries {
 		if entry.Semver == "" {
 			t.Errorf("%s: an entry has no semver", packageLogPath)
