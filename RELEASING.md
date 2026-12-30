@@ -68,13 +68,15 @@ Run the local gates below as one command with `scripts/pre-tag-check.sh`: it exe
      packaging/io.github.larsartmann.emeet-pixyd.metainfo.xml
    nix shell nixpkgs#groff -c groff -man -ww -Tutf8 packaging/man/emeet-pixyd.1 > /dev/null
    ```
-   While `packaging/changelog.yaml` holds a single entry,
-   `packaging/debian/lintian-overrides` also carries the
-   `initial-upload-closes-no-bugs` line (the packages are never uploaded to
-   Debian, so there is no bug to close); drop that line with the second entry.
-   Keep every note short enough for a changelog line under 80 columns.
-   `TestPackaging_InitialUploadOverrideTracksTheEntries` and
-   `TestPackaging_ChangelogNotesFitLintianWidth` fail the build otherwise.
+   Keep every note under 80 columns and a plain YAML scalar: nfpm reads the
+   file when GoReleaser builds the packages, and a ": " inside an unquoted
+   note fails every package with `mapping values are not allowed in this
+   context` (the v0.8.0 prep hit it on 2026-12-30; only the snapshot build
+   saw it). `TestPackaging_ChangelogParsesAsYAML` reads the file as nfpm
+   does, `TestPackaging_ChangelogNotesFitLintianWidth` keeps the width, and
+   `TestPackaging_InitialUploadOverrideTracksTheEntries` keeps a lintian
+   override exactly as long as it applies (the
+   `initial-upload-closes-no-bugs` line left with the second entry, 0.8.0).
 2. **Read the notes the release page will show** —
    `scripts/release-notes.sh CHANGELOG.md X.Y.Z` prints exactly what
    `release.yml` hands to GoReleaser as `--release-notes`. A tag without a
@@ -86,7 +88,7 @@ Run the local gates below as one command with `scripts/pre-tag-check.sh`: it exe
    patch release, govulncheck against a fresh database, the fuzz loop.
 4. **Local snapshot build passes**, with the real notes:
    ```bash
-   scripts/release-notes.sh CHANGELOG.md 0.7.0 > "${TMPDIR:-/tmp}/release-notes.md"
+   scripts/release-notes.sh CHANGELOG.md 0.8.0 > "${TMPDIR:-/tmp}/release-notes.md"
    GOWORK=off goreleaser release --snapshot --clean --skip=publish --skip=sign \
      --release-notes="${TMPDIR:-/tmp}/release-notes.md"
    ```
@@ -113,7 +115,7 @@ Run the local gates below as one command with `scripts/pre-tag-check.sh`: it exe
 ## 3. Cut the release
 
 ```bash
-VERSION=0.7.0   # the version whose CHANGELOG.md section is curated
+VERSION=0.8.0   # the version whose CHANGELOG.md section is curated
 
 # 1. The curation is committed and the tree is clean
 git status --short
@@ -174,7 +176,7 @@ A tag push triggers, in order:
 
 ```bash
 gh run watch <release-run-id>   # or gh run list --workflow release.yml
-gh release view v0.7.0          # from the first release with native packages on: 3 tarballs, 9 packages, checksums.txt, .bundle.json; body = the CHANGELOG section
+gh release view v0.8.0          # 3 tarballs, 9 packages, checksums.txt, its cosign bundle and the two openapi-v0.8.0 documents; body = the CHANGELOG section
 ```
 
 End-to-end proof (the `smoke` job automates the first half; do the signature
@@ -182,10 +184,10 @@ and attestation parts once per release until the smoke job covers them):
 
 ```bash
 cd "$(mktemp -d)"
-base="https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.7.0"
+base="https://github.com/LarsArtmann/emeet-pixyd/releases/download/v0.8.0"
 curl -fsSL -O "${base}/checksums.txt" -O "${base}/emeet-pixyd_linux_amd64.tar.gz"
 sha256sum -c checksums.txt --ignore-missing
-tar -xzf emeet-pixyd_linux_amd64.tar.gz && ./emeet-pixyd --version   # want: emeet-pixyd v0.7.0
+tar -xzf emeet-pixyd_linux_amd64.tar.gz && ./emeet-pixyd --version   # want: emeet-pixyd v0.8.0
 
 # Signature of the checksums file (cosign, keyless via GitHub OIDC)
 nix shell nixpkgs#cosign -c cosign verify-blob checksums.txt \
@@ -196,17 +198,17 @@ nix shell nixpkgs#cosign -c cosign verify-blob checksums.txt \
 # Build provenance (SLSA): the subject is a TARBALL, never checksums.txt
 gh attestation verify emeet-pixyd_linux_amd64.tar.gz --repo LarsArtmann/emeet-pixyd \
   --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.7.0
+  --source-ref refs/tags/v0.8.0
 gh attestation verify emeet-pixyd_linux_arm64.tar.gz --repo LarsArtmann/emeet-pixyd \
   --signer-workflow LarsArtmann/emeet-pixyd/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.7.0
+  --source-ref refs/tags/v0.8.0
 
 # Native packages: one per format, version and architecture as expected
 # (the smoke job does the real apt install on its runner)
 curl -fsSL -O "${base}/emeet-pixyd_linux_amd64.deb" -O "${base}/emeet-pixyd_linux_armv7.rpm"
-nix shell nixpkgs#dpkg -c dpkg-deb --field emeet-pixyd_linux_amd64.deb Version          # want: 0.7.0
+nix shell nixpkgs#dpkg -c dpkg-deb --field emeet-pixyd_linux_amd64.deb Version          # want: 0.8.0
 nix shell nixpkgs#rpm -c rpm -qp --queryformat '%{version} %{arch}\n' \
-  emeet-pixyd_linux_armv7.rpm                                                       # want: 0.7.0 armv7hl
+  emeet-pixyd_linux_armv7.rpm                                                       # want: 0.8.0 armv7hl
 ```
 
 `gh attestation verify checksums.txt` answers 404 by design: the checksums file
@@ -241,6 +243,14 @@ changed release pipeline (notes path, `prerelease: auto`) with nothing at
 stake. Verify the release page shows the pre-release badge. When the rc is
 blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
 
+Measured on 2026-12-30 with a snapshot under
+`GORELEASER_CURRENT_TAG=v0.8.0-rc.1` (the rc channel itself is still
+unexercised: v0.6.0 to v0.8.0 all shipped as finals): GoReleaser stamps an rc
+into the packages as `0.8.0~rc.1-1` and into `--version` as `v0.8.0-rc.1`,
+while the Debian changelog keeps the `0.8.0-1` line of
+`packaging/changelog.yaml`, so the smoke job's `--version` compare and its
+changelog grep both pass for an rc tag.
+
 ## 7. Gotchas (each one bit a real session)
 
 - **`GOWORK=off` for every Go/goreleaser command** — a parent `go.work` exists
@@ -273,6 +283,19 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   while you work; its gate (go build + vet) holds broken builds, not a failing
   test or a lint finding, and nix/website breakage only surfaces at their own
   gates. Run a new test in the same step that writes it.
+- **A package changelog note is a plain YAML scalar** — nfpm parses
+  `packaging/changelog.yaml` when GoReleaser builds the packages; a ": "
+  inside an unquoted note fails every package with `mapping values are not
+  allowed in this context`, and a " #" would cut the note at the comment
+  sign. `TestPackaging_ChangelogParsesAsYAML` reads the file as nfpm does
+  (the v0.8.0 prep reached the snapshot build with one).
+- **The website suite runs after the release refresh** — the `Website build`
+  workflow rewrites `src/data/release.json` from the GitHub API in its build
+  job BEFORE `pnpm exec vitest run`, so on the first run after a release that
+  file carries the new release. A unit test must never assert its content:
+  `release-info.test.ts` asserted the committed file lacks the armv7 tarball,
+  the first post-release run of v0.8.0 (52648206400) failed there and the
+  deploy job was skipped until `d70839b` made the case fixture-only.
 - **The notes come from the changelog, not from commits** — the history is
   mostly `chore: auto-commit` sweeps, so commit-derived notes were uncurated;
   there is no top-level GoReleaser `changelog:` block to tune. The only
@@ -307,8 +330,9 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
   `lintian --fail-on warning`: symlinks are relative (`emeet-pixy ->
   emeet-pixyd`), the binary ships with a `changelog.Debian.gz`, and the
   overrides in `packaging/debian/lintian-overrides` are
-  `statically-linked-binary` (a static Go binary is the point) and, while the
-  package changelog has one entry, `initial-upload-closes-no-bugs`.
+  `statically-linked-binary` (a static Go binary is the point) and
+  `maintainer-script-calls-systemctl`; `initial-upload-closes-no-bugs` left
+  with the second changelog entry (0.8.0).
 - **Manual pages ship as `gzip -9n` archives** — lintian reports
   `uncompressed-manual-page` and `poor-compression-in-manual-page` as errors
   (Debian Policy 12.1). GoReleaser's `before` hook runs
@@ -373,7 +397,12 @@ blessed, cut the final `vX.Y.Z` tag (rc tags are never mutated into finals).
 - Wait for the `Website build` run that follows the `Release` run, then check
   that the landing page's download button, `/changelog/` and
   `/release-notes.xml` show the new version.
-- Re-read `.goreleaser.yaml` against the real output once — prune anything the
-  first three real releases prove unused (calendar note: after v0.8.0).
+- Re-read `.goreleaser.yaml` against the real output once per release — prune
+  anything the real output proves unused. Done after v0.8.0 (2026-12-30): every
+  block showed in the published packages (the man pages as `gzip -9n` archives,
+  the per-format contents and `recommends`, `deb.fields.Bugs`, `rpm.buildhost`,
+  the Arch `.INSTALL` with `post_upgrade`, the header and footer of the release
+  body, the cosign bundle), so nothing was pruned; `prerelease: auto` is the one
+  path no release has exercised (§6).
 - The `smoke` job green is the consumability proof — no manual download needed
   unless you want the signature and attestation checks of §4.
