@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	"go.yaml.in/yaml/v3"
 )
 
 const (
@@ -474,6 +475,51 @@ func TestPackaging_ChangelogNotesFitLintianWidth(t *testing.T) {
 			t.Errorf("%s: the changelog line %q is %d columns wide; wrap the note under %d",
 				packageLogPath, note[1], width, lintianChangelogWidth)
 		}
+	}
+}
+
+// TestPackaging_ChangelogParsesAsYAML reads the package changelog the way
+// nfpm does when GoReleaser builds the packages. Every other pin matches the
+// file line by line, so a note YAML cannot read reached the release build
+// until the snapshot failed on it (2026-12-30): a ": " inside an unquoted
+// note turns the line into a mapping ("mapping values are not allowed in this
+// context"), and a " #" would cut the note at the comment sign.
+func TestPackaging_ChangelogParsesAsYAML(t *testing.T) {
+	t.Parallel()
+
+	raw := readRegistryFile(t, packageLogPath)
+
+	var entries []struct {
+		Semver  string `yaml:"semver"`
+		Changes []struct {
+			Note string `yaml:"note"`
+		} `yaml:"changes"`
+	}
+	if err := yaml.Unmarshal([]byte(raw), &entries); err != nil {
+		t.Fatalf("%s does not parse as the YAML nfpm reads: %v", packageLogPath, err)
+	}
+	if len(entries) == 0 {
+		t.Fatalf("%s parses to no entry", packageLogPath)
+	}
+
+	var parsed, written []string
+	for _, entry := range entries {
+		if entry.Semver == "" {
+			t.Errorf("%s: an entry has no semver", packageLogPath)
+		}
+		for _, change := range entry.Changes {
+			parsed = append(parsed, change.Note)
+		}
+	}
+	for _, note := range packageLogNotePattern.FindAllStringSubmatch(raw, -1) {
+		written = append(written, note[1])
+	}
+	if len(written) == 0 {
+		t.Fatalf("%s carries no note of the form %q", packageLogPath, packageLogNotePattern)
+	}
+	if !slices.Equal(parsed, written) {
+		t.Errorf("%s: the notes nfpm reads differ from the note lines in the file\n parsed: %q\n written: %q",
+			packageLogPath, parsed, written)
 	}
 }
 
