@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
-- Nothing yet.
+- **The package changelog is read as YAML by a test**: `TestPackaging_ChangelogParsesAsYAML` parses `packaging/changelog.yaml` the way nfpm does when GoReleaser builds the packages, and fails when a note is not a plain scalar or reads differently from its line. A note carrying a `: ` had failed every package at the v0.8.0 pre-tag snapshot (`mapping values are not allowed in this context`), a defect no other pin saw; three planted mutants (a `: `, a ` #`, a leading `-`) prove the test.
 
 ### Changed
 
@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Nothing yet.
+- **The website's release-info unit test no longer depends on the committed release file**: the `Website build` workflow refreshes `src/data/release.json` from the GitHub API before its unit tests, so on the first run after v0.8.0 shipped the armv7 tarball a case that asserted the file still lacks that asset failed and the deploy job was skipped. The case models a release with and without the armv7 tarball as fixtures, and the site was rebuilt and redeployed.
 
 ## [0.8.0] - 2026-12-30
 
