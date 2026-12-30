@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import release from "../../src/data/release.json";
 
 // scripts/release-info.mjs fires main() at import time without awaiting it,
 // so every case re-imports the script with vi.resetModules and drives it
-// through mocked fs and fetch. The real src/data/release.json is never
-// touched: readFile and writeFile are mocked, the tests stay offline, and the
-// committed file is only ever read.
+// through mocked fs and fetch. The real src/data/release.json is never read
+// or touched: readFile and writeFile are mocked and the tests stay offline.
+// The on-disk file is no fixture: the website workflow refreshes it from the
+// GitHub API before this suite runs, so it carries the live release. v0.8.0
+// (2026-12-30) shipped the first armv7 tarball, and a case that asserted the
+// committed file lacks it failed the post-release website build.
 const { readFile, writeFile } = vi.hoisted(() => ({
   readFile: vi.fn<(path: unknown, encoding: unknown) => Promise<string>>(),
   writeFile: vi.fn<(path: unknown, data: unknown) => Promise<void>>(),
@@ -17,7 +19,10 @@ vi.mock("node:fs/promises", () => ({ readFile, writeFile }));
 const CONFIG_FIXTURE =
   'export const siteConfig = { github: "https://github.com/LarsArtmann/emeet-pixyd" } as const;\n';
 
-// The fixture mirrors today's latest release: no armv7 asset yet.
+const ARMV7_ASSET = "emeet-pixyd_linux_armv7.tar.gz";
+const ARMV7_SIZE = 3_000_000;
+
+// A release without the armv7 tarball: every release before 0.8.0.
 const RELEASE_FIXTURE = {
   tag_name: "v0.7.0",
   published_at: "2026-12-20T18:30:00Z",
@@ -27,8 +32,13 @@ const RELEASE_FIXTURE = {
     { name: "emeet-pixyd_linux_amd64.tar.gz", size: 5_000_000 },
   ],
 };
+// A release that ships the armv7 tarball: 0.8.0 on.
+const RELEASE_FIXTURE_WITH_ARMV7 = {
+  tag_name: "v0.8.0",
+  published_at: "2026-12-30T00:41:40Z",
+  assets: [...RELEASE_FIXTURE.assets, { name: ARMV7_ASSET, size: ARMV7_SIZE }],
+};
 const REPO_FIXTURE = { stargazers_count: 42 };
-const ARMV7_ASSET = "emeet-pixyd_linux_armv7.tar.gz";
 const API_BASE = "https://api.github.com/repos/LarsArtmann/emeet-pixyd";
 
 const fetchMock = vi.fn<(input: unknown, init?: unknown) => Promise<Response>>();
@@ -105,7 +115,7 @@ describe("release-info.mjs", () => {
     );
   });
 
-  it("leaves out the armv7 asset so the hero download button falls back to the build instructions", async () => {
+  it("lists exactly the assets of the release: without armv7 the hero keeps its fallback", async () => {
     await runScript();
 
     const payload = writeFile.mock.calls[0]?.[1];
@@ -113,13 +123,36 @@ describe("release-info.mjs", () => {
     const written = JSON.parse(String(payload)) as { assets: Record<string, number> };
 
     expect(ARMV7_ASSET in written.assets, "the written assets map has no armv7 key").toBe(false);
-    expect(ARMV7_ASSET in release.assets, "the committed release.json also lacks armv7").toBe(false);
     // HeroSection.astro probes the armv7 asset with `armv7Asset in
     // release.assets` and falls back to the build-from-source anchor; pin that
-    // the key it checks is exactly the key this script may omit.
+    // the key it checks is exactly the key a release may lack.
     const hero = readFileSync(new URL("../../src/components/HeroSection.astro", import.meta.url), "utf8");
     expect(hero).toContain(`const armv7Asset = '${ARMV7_ASSET}';`);
     expect(hero).toContain("armv7Asset in release.assets");
+  });
+
+  it("carries the armv7 tarball into the assets map once a release ships it", async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      return url === `${API_BASE}/releases/latest`
+        ? jsonResponse(RELEASE_FIXTURE_WITH_ARMV7)
+        : jsonResponse(REPO_FIXTURE);
+    });
+
+    await runScript();
+
+    const written = JSON.parse(String(writeFile.mock.calls[0]?.[1])) as {
+      tag: string;
+      assets: Record<string, number>;
+    };
+    expect(written.tag).toBe("0.8.0");
+    expect(written.assets[ARMV7_ASSET], "the hero links this key to the tarball").toBe(ARMV7_SIZE);
+    expect(Object.keys(written.assets), "sorted, like every release file").toEqual([
+      "checksums.txt",
+      "emeet-pixyd_linux_amd64.tar.gz",
+      "emeet-pixyd_linux_arm64.tar.gz",
+      ARMV7_ASSET,
+    ]);
   });
 
   it("keeps the previous file and exits zero when the API answers a failure status", async () => {
