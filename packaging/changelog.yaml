@@ -1,5 +1,5 @@
 - semver: 0.8.0-1
-  date: 2026-12-30T00:40:00+01:00
+  date: 2026-12-30T00:15:00Z
   packager: Lars Artmann <git@lars.software>
   deb:
     distributions: [unstable]
