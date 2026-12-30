@@ -21,14 +21,13 @@ minimumReleaseAgeExclude:
   - tailwindcss@4.3.5
   - "@astrojs/internal-helpers@0.14.0 || 0.14.1"
   - "@astrojs/markdown-satteri@0.5.0 || 0.5.1"
-  - '@astrojs/runtime@0.1.4 || 0.1.5 || 0.1.6 || 0.1.7'
+  - "@astrojs/runtime@0.1.4 || 0.1.5 || 0.1.6"
   - "@astrojs/vite-plugin-astro@0.1.5 || 0.1.6 || 0.1.8 || 0.1.9"
   - "@playwright/test@1.66.0"
-  - astro@7.5.0 || 7.5.1 || 7.5.2 || 7.5.3 || 7.5.4 || 7.5.5
+  - astro@7.5.0 || 7.5.1 || 7.5.2 || 7.5.3 || 7.5.4
   - playwright-core@1.66.0
   - playwright@1.66.0
   - "@astrojs/sitemap@3.7.8"
-  - canvaskit-wasm@0.43.1
 overrides:
   brace-expansion: 5.0.6
   fast-uri: 3.1.9
