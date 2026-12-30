@@ -498,25 +498,32 @@ func TestPackaging_ChangelogParsesAsYAML(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(raw), &entries); err != nil {
 		t.Fatalf("%s does not parse as the YAML nfpm reads: %v", packageLogPath, err)
 	}
+
 	if len(entries) == 0 {
 		t.Fatalf("%s parses to no entry", packageLogPath)
 	}
 
-	var parsed, written []string
+	matches := packageLogNotePattern.FindAllStringSubmatch(raw, -1)
+	if len(matches) == 0 {
+		t.Fatalf("%s carries no note of the form %q", packageLogPath, packageLogNotePattern)
+	}
+
+	parsed := make([]string, 0, len(matches))
 	for _, entry := range entries {
 		if entry.Semver == "" {
 			t.Errorf("%s: an entry has no semver", packageLogPath)
 		}
+
 		for _, change := range entry.Changes {
 			parsed = append(parsed, change.Note)
 		}
 	}
-	for _, note := range packageLogNotePattern.FindAllStringSubmatch(raw, -1) {
-		written = append(written, note[1])
+
+	written := make([]string, 0, len(matches))
+	for _, match := range matches {
+		written = append(written, match[1])
 	}
-	if len(written) == 0 {
-		t.Fatalf("%s carries no note of the form %q", packageLogPath, packageLogNotePattern)
-	}
+
 	if !slices.Equal(parsed, written) {
 		t.Errorf("%s: the notes nfpm reads differ from the note lines in the file\n parsed: %q\n written: %q",
 			packageLogPath, parsed, written)
