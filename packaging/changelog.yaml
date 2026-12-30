@@ -26,7 +26,7 @@
     - commit: 6318af94401844567c8300af04aa1eacedd391d9
       note: Add an opt-in camera firmware update check (EMEET_PIXYD_FIRMWARE_CHECK)
     - commit: 6318af94401844567c8300af04aa1eacedd391d9
-      note: Make the daily update check polite: Retry-After, jitter, kept verdict
+      note: Make the daily update check polite (Retry-After, jitter, kept verdict)
     - commit: 6318af94401844567c8300af04aa1eacedd391d9
       note: Show a degraded or pending camera state on every status surface
 
