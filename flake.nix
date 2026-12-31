@@ -23,6 +23,7 @@
       nixpkgs,
       flake-parts,
       treefmt-nix,
+      ...
     }:
     let
       version = self.rev or self.dirtyRev or "dev";
