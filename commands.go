@@ -67,7 +67,9 @@ func (d *Daemon) handleCommand(ctx context.Context, cmd string) CommandResult {
 
 	switch parts[0] {
 	case cmdStatus:
-		result = okResult(d.appendDegradedLines(d.appendFirmwareNoticeLine(d.getStatus(ctx))))
+		result = okResult(
+			d.appendDegradedLines(d.appendTrackingStreamNote(d.appendFirmwareNoticeLine(d.getStatus(ctx)))),
+		)
 
 	case cmdBattery:
 		result = d.handleBatteryCommand(ctx)

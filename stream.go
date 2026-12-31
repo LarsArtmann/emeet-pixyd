@@ -209,10 +209,21 @@ func (d *Daemon) frameHub() *frameHub {
 			// that arrive inside the window wait for the shared start.
 			cooldown:  streamCooldownWindow,
 			idleGrace: frameHubIdleGrace,
+			// The firmware tracks only while it streams (NNTin/emeet-pixyd#12): write
+			// the believed mode again once the capture delivers frames.
+			streaming: d.notifyStreamLive,
 		})
 	})
 
 	return d.hub
+}
+
+// notifyStreamLive runs the streamLive dependency, read at call time so a
+// test may set it after the hub was built.
+func (d *Daemon) notifyStreamLive() {
+	if hook := d.deps.streamLive; hook != nil {
+		hook()
+	}
 }
 
 // streamEvents subscribes the hub to daemon state changes.

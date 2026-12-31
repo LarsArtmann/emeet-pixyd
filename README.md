@@ -291,7 +291,7 @@ switches tracking/privacy on demand and grabs focused snapshots via FFmpeg:
 
 ```bash
 emeet-pixyd auto-off         # or: EMEET_PIXYD_AUTO=off / NixOS: auto = "off"
-emeet-pixyd track            # tracking stays on, no capture required
+emeet-pixyd track            # tracking stays selected; the head follows while video streams
 emeet-pixyd privacy          # physically block the lens when the assistant is idle
 ```
 

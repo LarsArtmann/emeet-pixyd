@@ -95,9 +95,16 @@ without the daemon reacting to each capture:
 
 ```bash
 emeet-pixyd auto-off         # or: EMEET_PIXYD_AUTO=off / NixOS: auto = "off"
-emeet-pixyd track            # tracking stays on, no capture required
+emeet-pixyd track            # tracking stays selected; the head follows while video streams
 emeet-pixyd privacy          # physically block the lens when idle
 ```
+
+The camera tracks only while it streams video. Reading frames from the
+daemon's `/api/stream` (the web preview does too) starts tracking by itself,
+because the daemon writes the camera mode again when its capture starts.
+`/api/snapshot` does not start a capture: it answers the latest frame of a
+running stream, or `503` when none runs. A program that opens the video device
+directly should send `emeet-pixyd track` once its stream runs.
 
 You can still control everything manually via CLI, web UI, or HTTP API — auto
 mode only affects the automatic call-start/call-end behavior.

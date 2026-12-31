@@ -107,6 +107,11 @@ type Daemon struct {
 	// shutdown (and tests) can wait for their HID writes to finish.
 	trapReasserts sync.WaitGroup
 
+	// streamReasserts tracks in-flight camera-mode writes made because a
+	// video stream went live (stream_mode.go, NNTin/emeet-pixyd#12), so shutdown and
+	// tests can wait for their HID writes to finish.
+	streamReasserts sync.WaitGroup
+
 	// persistedIntent is true once the daemon has established authoritative
 	// state on disk — either a valid file was loaded at startup or state was
 	// saved during this session. It distinguishes "the user has expressed
@@ -226,6 +231,7 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 	d.deps.v4l2Set = d.v4l2Set
 	d.deps.parsePTZ = d.parsePTZValues
 	d.deps.openStream = startFFmpegStreamSource
+	d.deps.streamLive = d.reassertCameraModeForStream
 
 	// Build the HTTP middleware stack at construction: a broken chain is a
 	// programming error, so it must fail startup via this error path, before
@@ -465,6 +471,13 @@ func (d *Daemon) handleShutdown(cancel context.CancelFunc, httpSrv *http.Server)
 	// End every MJPEG stream and reap the shared encoder, so the web server
 	// shutdown below is not held open by long-lived viewers.
 	d.frameHub().Close()
+
+	// A capture that went live just before Close may have started a
+	// camera-mode write; let it finish (bounded by
+	// streamModeReassertTimeout) before the final save, then drain any
+	// privacy-trap re-assert that write scheduled.
+	d.streamReasserts.Wait()
+	d.trapReasserts.Wait()
 
 	d.mu.Lock()
 	d.saveStateOrLog("failed to save state on shutdown")

@@ -48,6 +48,11 @@ type frameHubConfig struct {
 	cooldown time.Duration
 	// idleGrace is how long the capture outlives its last viewer.
 	idleGrace time.Duration
+	// streaming, when set, runs each time a source delivered its first frame
+	// (the first start and every restart): the camera's video stream is live
+	// then, which is when the PIXY firmware lets tracking run (NNTin/emeet-pixyd#12).
+	// It must not block; the daemon's hook hands the work to a goroutine.
+	streaming func()
 }
 
 // frameHub decouples camera capture from HTTP streaming: one capture (one
@@ -433,6 +438,7 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 	}
 
 	close(run.ready)
+	h.notifyStreaming()
 
 	for {
 		h.pumpSource(run, reader, cleanup)
@@ -449,6 +455,16 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 		if restartErr != nil {
 			return
 		}
+
+		h.notifyStreaming()
+	}
+}
+
+// notifyStreaming tells the daemon that a capture source is delivering
+// frames. It runs on the capture goroutine with no hub lock held.
+func (h *frameHub) notifyStreaming() {
+	if h.cfg.streaming != nil {
+		h.cfg.streaming()
 	}
 }
 

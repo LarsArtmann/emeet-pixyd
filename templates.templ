@@ -216,6 +216,9 @@ templ statusPanel(s webStatus) {
 				@trackingSegment("halfbody", "Half Body", s.TrackMode == pixy.TrackHalfBody.String())
 				@trackingSegment("fullbody", "Full Body", s.TrackMode == pixy.TrackFullBody.String())
 			</div>
+			<p id="tracking-stream-note" class="tracking-stream-note" role="note">
+				The camera follows you only while video streams: this preview, another stream viewer or a call.
+			</p>
 		}
 		<div class="controls-grid">
 			<div class="controls-col">

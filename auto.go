@@ -31,6 +31,25 @@ func (d *Daemon) handleCallStart(
 
 			errs = append(errs, errorfamily.Wrap(trackErr, errorfamily.Classify(trackErr), "auto.track", "tracking"))
 		}
+	} else if mode, ok := streamReassertMode(camera); ok {
+		// The call app streams video now, and the firmware tracks only
+		// while it streams (NNTin/emeet-pixyd#12): write the believed mode again so a
+		// tracking choice made without a stream takes effect.
+		reassertErr := d.deps.setTracking(ctx, mode)
+		if reassertErr != nil {
+			log.Warn("failed to re-assert the camera mode for the call", "mode", mode, "error", reassertErr)
+			recordAutoError(ctx, "track")
+
+			errs = append(
+				errs,
+				errorfamily.Wrap(
+					reassertErr,
+					errorfamily.Classify(reassertErr),
+					"auto.reassert_mode",
+					"re-assert camera mode",
+				),
+			)
+		}
 	}
 
 	if autoMode.ActivatesAudio() {

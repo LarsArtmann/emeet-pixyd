@@ -164,6 +164,8 @@ type hubFixture struct {
 	cache       *lastFrameCache
 	broadcaster *Broadcaster
 	privacy     atomic.Bool
+	// streamLive counts the hub's streaming hook calls.
+	streamLive atomic.Int64
 }
 
 func newHubFixture(t *testing.T) *hubFixture {
@@ -192,6 +194,7 @@ func newHubFixture(t *testing.T) *hubFixture {
 		},
 		cooldown:  hubTestCooldown,
 		idleGrace: hubTestIdleGrace,
+		streaming: func() { fixture.streamLive.Add(1) },
 	})
 
 	t.Cleanup(fixture.hub.Close)
@@ -770,5 +773,47 @@ func TestLastFrameCache_TouchKeepsAFrameFresh(t *testing.T) {
 
 	if _, fresh := cache.Fresh(10 * time.Millisecond); !fresh {
 		t.Error("Touch did not refresh the frame's timestamp")
+	}
+}
+
+// TestFrameHub_ReportsEachSourceGoingLive pins the streaming hook
+// (NNTin/emeet-pixyd#12): it runs once per source that delivered a first
+// frame, the first start and every restart, and never for a start that
+// failed. The daemon
+// writes the believed camera mode on it, because the PIXY firmware tracks
+// only while it streams.
+func TestFrameHub_ReportsEachSourceGoingLive(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+
+	sub := fixture.subscribe(t)
+	nextFrame(t, sub)
+
+	eventually(t, "the first source reports live", func() bool { return fixture.streamLive.Load() == 1 })
+
+	fixture.source.crash()
+
+	eventually(t, "the restarted source reports live", func() bool { return fixture.streamLive.Load() == 2 })
+
+	if opens := fixture.source.opens.Load(); opens != 2 {
+		t.Errorf("source opened %d times, want 2", opens)
+	}
+}
+
+func TestFrameHub_FailedStartDoesNotReportLive(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+	fixture.source.failOpens(errStreamSilent)
+
+	sub, err := fixture.hub.Subscribe(t.Context())
+	if err == nil {
+		fixture.hub.Unsubscribe(sub)
+		t.Fatal("Subscribe succeeded on a failing source")
+	}
+
+	if calls := fixture.streamLive.Load(); calls != 0 {
+		t.Errorf("streaming hook ran %d times for a start that delivered no frame, want 0", calls)
 	}
 }

@@ -28,6 +28,16 @@ emeet-pixyd --help       # Show usage
 | `emeet-pixyd toggle-privacy` | Toggle privacy mode                       |
 | `emeet-pixyd tracking <variant>` | Set the smart-composition variant (none, face, halfbody, fullbody) |
 
+The camera's firmware tracks only while the camera streams video (NNTin/emeet-pixyd#12). Without a
+stream, a `track` command is accepted and kept as the camera mode, but the head holds
+still and the camera's light stays green; it turns blue and the head follows once a
+stream runs. The daemon writes the camera mode again whenever its own capture
+(`/api/stream`, the web preview) starts and when call detection sees a call, so tracking
+starts by itself in those cases. A program that opens the video device directly while
+auto mode is `off` should send `emeet-pixyd track` after its stream has started.
+`emeet-pixyd status` adds a line saying so while tracking is selected and no stream is
+known.
+
 ### PTZ Control
 
 | Command                      | Description                             |
