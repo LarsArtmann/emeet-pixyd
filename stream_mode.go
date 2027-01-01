@@ -60,6 +60,9 @@ func (d *Daemon) reassertCameraModeForStream() {
 
 		if err := d.deps.setTracking(ctx, mode); err != nil {
 			slog.Warn("camera mode re-assert for the video stream failed", "mode", mode, "error", err)
+			// The hook runs again only when a source (re)starts, so hand the
+			// write to autoManage's retry, which a later success clears.
+			d.setCameraReassertPending(true)
 
 			return
 		}
@@ -71,7 +74,8 @@ func (d *Daemon) reassertCameraModeForStream() {
 // appendTrackingStreamNote appends trackingNeedsStreamNote to a status text
 // while the camera is set to tracking, is online and controllable (without a
 // HID node no mode reaches the camera, so a stream would not start tracking
-// either), and neither the daemon's capture nor a detected call is running;
+// either), and neither a daemon capture delivering frames nor a detected call
+// is running (a capture still waiting for its first frame keeps the note);
 // otherwise the output stays byte-identical (the rule appendDegradedLines
 // follows).
 func (d *Daemon) appendTrackingStreamNote(status string) string {
@@ -82,7 +86,7 @@ func (d *Daemon) appendTrackingStreamNote(status string) string {
 	inCall := d.state.InCall
 	d.mu.RUnlock()
 
-	if !tracking || !online || !controllable || inCall || d.frameHub().Capturing() {
+	if !tracking || !online || !controllable || inCall || d.frameHub().Streaming() {
 		return status
 	}
 

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"net/http"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	errorfamily "github.com/larsartmann/go-error-family"
 )
 
 // streamReassertDrainMargin is how long past streamModeReassertTimeout the
@@ -256,4 +258,90 @@ func TestAppendTrackingStreamNote_AbsentWhileCapturing(t *testing.T) {
 	if got := d.appendTrackingStreamNote("camera=tracking"); got != "camera=tracking" {
 		t.Errorf("note shown while the daemon captures: %q", got)
 	}
+}
+
+// errTestModeWrite is the failed camera-mode write the retry tests inject.
+var errTestModeWrite error = errorfamily.NewTransient("test.mode_write", "injected camera-mode write failure")
+
+func readReassertPending(d *Daemon) bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	return d.cameraReassertPending
+}
+
+// TestReassertCameraModeForStream_FailedWriteIsRetried: the streaming hook
+// runs again only when a source (re)starts, so a failed write hands the mode
+// to autoManage's retry, whose success writes it and clears the flag.
+func TestReassertCameraModeForStream_FailedWriteIsRetried(t *testing.T) {
+	t.Parallel()
+
+	sim, simOpt := withPixySimulator()
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, simOpt)
+	d.deps.setTracking = func(context.Context, pixy.CameraState) error { return errTestModeWrite }
+
+	d.reassertCameraModeForStream()
+	d.streamReasserts.Wait()
+
+	if !readReassertPending(d) {
+		t.Fatal("a failed stream re-assert left no retry pending")
+	}
+
+	d.hidMu.Lock()
+	d.retryPendingCameraReassert(context.Background())
+	d.hidMu.Unlock()
+
+	if got := sim.Tracking(); got != pixy.StateTracking {
+		t.Errorf("simulator mode after the retry = %s, want tracking", got)
+	}
+
+	if readReassertPending(d) {
+		t.Error("the retry succeeded but the flag is still set")
+	}
+}
+
+// TestHandleCallStart_FailedReassertIsRetried: InCall is set at call start,
+// so call start does not run again during the call; a failed re-assert must
+// leave the retry to autoManage instead of being dropped.
+func TestHandleCallStart_FailedReassertIsRetried(t *testing.T) {
+	t.Parallel()
+
+	d := testAutoDaemon(t, withNoopAudio(), withFindSource("42"))
+	d.deps.setTracking = func(context.Context, pixy.CameraState) error { return errTestModeWrite }
+
+	d.handleCallStart(context.Background(), pixy.DesiredTracking, pixy.AutoFull)
+
+	if !readReassertPending(d) {
+		t.Error("a failed call-start re-assert left no retry pending")
+	}
+}
+
+// TestAppendTrackingStreamNote_ShownWhileTheCaptureStarts: a capture that
+// has not delivered a frame is no stream yet, so the note stays.
+func TestAppendTrackingStreamNote_ShownWhileTheCaptureStarts(t *testing.T) {
+	t.Parallel()
+
+	gate := make(chan struct{})
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev)
+	d.deps.openStream = func(context.Context, string) (*bufio.Reader, func(), error) {
+		<-gate
+
+		return nil, nil, errTestModeWrite
+	}
+
+	errs := make(chan error, 1)
+
+	go func() {
+		_, err := d.frameHub().Subscribe(t.Context())
+		errs <- err
+	}()
+
+	eventually(t, "the capture starts", func() bool { return d.frameHub().Capturing() })
+
+	if got := d.appendTrackingStreamNote("camera=tracking"); got != "camera=tracking\n"+trackingNeedsStreamNote {
+		t.Errorf("note hidden while the capture still starts: %q", got)
+	}
+
+	close(gate)
+	<-errs
 }

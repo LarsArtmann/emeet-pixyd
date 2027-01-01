@@ -817,3 +817,48 @@ func TestFrameHub_FailedStartDoesNotReportLive(t *testing.T) {
 		t.Errorf("streaming hook ran %d times for a start that delivered no frame, want 0", calls)
 	}
 }
+
+// TestFrameHub_StreamingOnlyWhileFramesFlow: Streaming is false while a
+// capture still starts (Capturing is already true then), true once its source
+// delivers frames, and false again after a crash until the restarted source
+// delivers, and after the run stops. The tracking status note reads it.
+func TestFrameHub_StreamingOnlyWhileFramesFlow(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+	gate := fixture.source.holdOpens()
+
+	type subscribed struct {
+		sub *frameSubscriber
+		err error
+	}
+
+	result := make(chan subscribed, 1)
+
+	go func() {
+		sub, err := fixture.hub.Subscribe(t.Context())
+		result <- subscribed{sub: sub, err: err}
+	}()
+
+	eventually(t, "the capture starts", func() bool { return fixture.hub.Capturing() })
+
+	if fixture.hub.Streaming() {
+		t.Error("Streaming while the source open is still held")
+	}
+
+	close(gate)
+
+	got := <-result
+	if got.err != nil {
+		t.Fatalf("Subscribe: %v", got.err)
+	}
+
+	defer fixture.hub.Unsubscribe(got.sub)
+
+	if !fixture.hub.Streaming() {
+		t.Error("not Streaming after Subscribe let the viewer through")
+	}
+
+	fixture.setPrivacy(true)
+	eventually(t, "privacy ends the stream", func() bool { return !fixture.hub.Streaming() })
+}

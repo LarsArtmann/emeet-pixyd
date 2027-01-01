@@ -51,9 +51,9 @@ type Status struct {
 	Speeds    *MotorSpeeds       `json:"speeds,omitempty"  doc:"Configured motor speeds; absent while no speed was ever set."`
 	Presets   []string           `json:"presets,omitempty" doc:"Names of the saved presets, sorted; absent when none are saved."`
 	// CameraReassertPending is additive (TODO #361 / GitHub issue #54): it
-	// is true while a device-appear camera write is still being retried, so
+	// is true while a camera-mode write is still being retried, so
 	// a client knows the desired mode may not be on the hardware yet.
-	CameraReassertPending bool `json:"cameraReassertPending,omitzero" doc:"True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded."`
+	CameraReassertPending bool `json:"cameraReassertPending,omitzero" doc:"True while a camera-mode write is still being retried (after the device appeared, a video stream started or a call started; the daemon keeps re-asserting the desired mode); absent once the write succeeded."`
 }
 
 // MotorSpeeds are the persisted per-axis motor speeds. A speed that is absent
@@ -75,8 +75,8 @@ type Health struct {
 	Degraded bool             `json:"degraded"          doc:"True while an optional capability is unavailable; see reasons."`
 	Reasons  []string         `json:"reasons,omitempty" doc:"Why the daemon is degraded, one entry per unavailable capability; absent while everything is available."`
 	// CameraReassertPending is additive (TODO #361 / GitHub issue #54): it
-	// is true while a device-appear camera write is still being retried.
-	CameraReassertPending bool `json:"cameraReassertPending,omitzero" doc:"True while a device-appear camera write is still being retried (the daemon keeps re-asserting the desired mode); absent once the write succeeded."`
+	// is true while a camera-mode write is still being retried.
+	CameraReassertPending bool `json:"cameraReassertPending,omitzero" doc:"True while a camera-mode write is still being retried (after the device appeared, a video stream started or a call started; the daemon keeps re-asserting the desired mode); absent once the write succeeded."`
 }
 
 // PTZPosition is a camera position: pan and tilt in degrees, zoom in percent.

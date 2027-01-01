@@ -39,6 +39,9 @@ func (d *Daemon) handleCallStart(
 		if reassertErr != nil {
 			log.Warn("failed to re-assert the camera mode for the call", "mode", mode, "error", reassertErr)
 			recordAutoError(ctx, "track")
+			// InCall is set now, so call start does not run again during
+			// this call: autoManage's retry writes the believed mode instead.
+			d.setCameraReassertPending(true) //nolint:contextcheck // gauge-only write, nothing ctx-dependent
 
 			errs = append(
 				errs,

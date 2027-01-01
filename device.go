@@ -463,8 +463,9 @@ func (d *Daemon) reassertCameraModeLocked(
 	return nil
 }
 
-// setCameraReassertPending records whether a device-appear camera write must
-// be retried by autoManage (it can fail transiently while USB re-enumerates).
+// setCameraReassertPending records whether a camera-mode write must be
+// retried by autoManage: a device-appear write (it can fail transiently while
+// USB re-enumerates), or a re-assert for a video stream or a call start.
 // Guarded by d.mu; a successful camera write clears it in writeTracking.
 func (d *Daemon) setCameraReassertPending(pending bool) {
 	d.mu.Lock()

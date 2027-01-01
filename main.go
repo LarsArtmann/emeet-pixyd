@@ -98,8 +98,8 @@ type Daemon struct {
 	// d.mu.
 	trapArmedUntil time.Time
 
-	// cameraReassertPending is true when a device-appear camera-mode write
-	// failed and must be retried by autoManage. Guarded by d.mu; cleared by
+	// cameraReassertPending is true when a camera-mode write (device appear,
+	// video stream, call start) failed and must be retried by autoManage. Guarded by d.mu; cleared by
 	// a successful camera write (writeTracking).
 	cameraReassertPending bool
 

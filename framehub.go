@@ -84,6 +84,7 @@ type frameHub struct {
 	subs      map[*frameSubscriber]struct{}
 	run       *captureRun // the current capture, nil while none runs
 	prev      *captureRun // the last retired capture, possibly still being reaped
+	live      *captureRun // the run whose current source is delivering frames, nil otherwise
 	latest    []byte      // the last distributed frame of the current capture
 	nextSpawn time.Time   // earliest time the next encoder spawn may happen
 	idleTimer *time.Timer
@@ -124,6 +125,7 @@ func newFrameHub(cfg frameHubConfig) *frameHub {
 		subs:       make(map[*frameSubscriber]struct{}),
 		run:        nil,
 		prev:       nil,
+		live:       nil,
 		latest:     nil,
 		nextSpawn:  time.Time{},
 		idleTimer:  nil,
@@ -265,6 +267,30 @@ func (h *frameHub) Capturing() bool {
 	return h.run != nil
 }
 
+// Streaming reports whether the current capture's source is delivering
+// frames: true from its first frame until that source ends or the run stops,
+// false while a capture is still starting or restarting (Capturing is true
+// then already).
+func (h *frameHub) Streaming() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.live != nil && h.live == h.run
+}
+
+// setLive records whether run's current source delivers frames.
+func (h *frameHub) setLive(run *captureRun, live bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	switch {
+	case live && h.run == run:
+		h.live = run
+	case !live && h.live == run:
+		h.live = nil
+	}
+}
+
 // Spawns reports how many capture sources the hub opened so far.
 func (h *frameHub) Spawns() int {
 	h.mu.Lock()
@@ -345,6 +371,10 @@ func (h *frameHub) retireLocked(run *captureRun) {
 	if h.run == run {
 		h.run = nil
 		h.latest = nil
+	}
+
+	if h.live == run {
+		h.live = nil
 	}
 
 	h.prev = run
@@ -437,11 +467,14 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 		return
 	}
 
+	// Live before ready: a viewer that Subscribe let through sees Streaming.
+	h.setLive(run, true)
 	close(run.ready)
 	h.notifyStreaming()
 
 	for {
 		h.pumpSource(run, reader, cleanup)
+		h.setLive(run, false)
 
 		if !h.shouldRestart(run) {
 			return
@@ -456,6 +489,7 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 			return
 		}
 
+		h.setLive(run, true)
 		h.notifyStreaming()
 	}
 }
