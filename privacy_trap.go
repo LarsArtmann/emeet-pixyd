@@ -87,6 +87,12 @@ func (d *Daemon) schedulePrivacyTrapReassert(ctx context.Context, mode pixy.Came
 		case <-timer.C:
 		}
 
+		d.hidMu.Lock()
+		defer d.hidMu.Unlock()
+
+		// Read the belief only under hidMu: a privacy command holds hidMu for
+		// its write and its state update, so a check before the lock could
+		// pass, then wait out that command and open the lens it just covered.
 		d.mu.RLock()
 		believed := d.state.Camera.CameraState()
 		d.mu.RUnlock()
@@ -97,9 +103,6 @@ func (d *Daemon) schedulePrivacyTrapReassert(ctx context.Context, mode pixy.Came
 
 			return
 		}
-
-		d.hidMu.Lock()
-		defer d.hidMu.Unlock()
 
 		// Tracking re-enters via an idle bounce: a tracking write eaten by
 		// the trap transition poisons the mode interface (later tracking
