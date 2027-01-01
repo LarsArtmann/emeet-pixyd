@@ -125,7 +125,7 @@ The still frame, the live stream and the metrics; not JSON.
 | Method | Path | Operation | Description | Answers |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/snapshot` | `getSnapshot` | Capture a still frame. One JPEG frame of the current view. Answers 503 with `stream.privacy` while privacy is the intent and `stream.no_frame` while the camera is offline or before the first frame was captured. | `200`, `503` |
-| `GET` | `/api/stream` | `getStream` | Stream the live view. A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.ffmpeg_missing` when ffmpeg is not installed. | `200`, `503` |
+| `GET` | `/api/stream` | `getStream` | Stream the live view. A Motion-JPEG stream of the live view. Any number of viewers share one capture (one ffmpeg process): viewers come and go without interrupting the others, a slow viewer skips frames instead of holding the others back, and a frame identical to the previous one is not sent again. While nothing new arrives, the last frame is re-sent once a second with the part header `X-Frame-Repeat: 1`, so a consumer that counts captures can skip it. Privacy ends every stream. Answers 503 with `stream.no_device` while the camera is offline, `stream.privacy` while privacy is the intent, `stream.ffmpeg_missing` when ffmpeg is not installed, `stream.start_error` when ffmpeg cannot be started, `stream.pipe_error` when the ffmpeg output cannot be opened, `stream.no_first_frame` when ffmpeg delivered no frame within 5 s, `stream.not_supported` when the connection cannot stream and `stream.shutdown` while the daemon shuts down. | `200`, `503` |
 | `GET` | `/metrics` | `getMetrics` | Read the Prometheus metrics. Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics. | `200` |
 
 {/* emeet-pixyd:api-endpoints:end */}
@@ -337,7 +337,7 @@ the hardware range:
 | `405`  | The operation exists for another method       | `api.method_not_allowed`                                                              |
 | `415`  | The body's content type is not supported      | `api.unsupported_media_type`                                                          |
 | `422`  | The request violates the operation's schema   | `api.validation_failed`                                                               |
-| `503`  | The device is missing or cannot be reached    | `device.not_found`, `pixy.not_connected`, `stream.no_frame`, `stream.no_device`, `stream.in_use`, `stream.privacy` |
+| `503`  | The device is missing or cannot be reached    | `device.not_found`, `pixy.not_connected`, `stream.no_frame`, `stream.no_device`, `stream.privacy`, `stream.ffmpeg_missing`, `stream.start_error`, `stream.pipe_error`, `stream.no_first_frame`, `stream.not_supported`, `stream.shutdown` |
 | `500`  | The daemon failed unexpectedly                | `api.internal`                                                                        |
 
 `pixy.not_connected` means the device is present but stopped answering: the
@@ -360,7 +360,7 @@ same Problem body when they refuse:
 | Endpoint         | Answers                                           | Refuses with                                             |
 | ---------------- | ------------------------------------------------- | -------------------------------------------------------- |
 | `GET /api/snapshot` | One JPEG frame (`image/jpeg`)                  | `503` `stream.no_frame`, `stream.privacy`                 |
-| `GET /api/stream`   | Motion-JPEG (`multipart/x-mixed-replace`), one viewer at a time | `503` `stream.in_use`, `stream.privacy`, `stream.no_device`, `stream.ffmpeg_missing` |
+| `GET /api/stream`   | Motion-JPEG (`multipart/x-mixed-replace`), any number of viewers on one capture | `503` `stream.no_device`, `stream.privacy`, `stream.ffmpeg_missing`, `stream.start_error`, `stream.pipe_error`, `stream.no_first_frame`, `stream.not_supported`, `stream.shutdown` |
 | `GET /metrics`      | Prometheus text format                          | never (always `200`)                                     |
 
 While privacy is the intent, both frame endpoints refuse with `503` and the
@@ -371,6 +371,23 @@ privacy. The snapshot keeps answering no frame available while the camera is
 offline, privacy or not: without a device nothing was captured, so
 `stream.no_frame` is its only offline answer. The metric catalogue is
 documented in [Prometheus Metrics](/guides/metrics/).
+
+Every viewer of `GET /api/stream` shares one capture, so one ffmpeg process
+reads the camera however many viewers are connected. Viewers come and go
+without interrupting the others; a viewer that reads slowly skips frames
+instead of holding the others back, and one that stops reading for 30 s is
+dropped. A frame byte-identical to the previous one is not sent again, so
+every part of the stream is a new capture; while nothing new arrives, the
+last frame is re-sent once a second with the part header `X-Frame-Repeat: 1`,
+so a browser keeps showing a static scene and a consumer that counts
+captures can skip the repeat. Each part ends with the next boundary, so a
+part is complete as soon as it arrives. Viewers that arrive while the
+capture starts (several clients reconnecting after privacy, say) share that
+one start and its outcome: the daemon spawns ffmpeg at most once per second
+and makes a request inside that window wait for it instead of refusing it. If
+ffmpeg dies mid-stream, the capture restarts while the viewers stay
+connected; after three failed restarts in a row the streams end.
+`GET /api/snapshot` answers from the same capture.
 
 ## The web panel's transport is not this API
 

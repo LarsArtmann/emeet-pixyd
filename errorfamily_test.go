@@ -130,7 +130,6 @@ func TestErrorFamilies_StreamErrorsAreInfrastructure(t *testing.T) {
 
 	streamErrs := []error{
 		errStreamNoFrame,
-		errStreamInUse,
 		errStreamNoDevice,
 		errStreamFFmpeg,
 		errStreamNotSupported,

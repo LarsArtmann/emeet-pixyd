@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,19 +42,94 @@ func getStream(t *testing.T, url string) *http.Response {
 	return doGet(t, ctx, url)
 }
 
-func TestHandleStream_SemaphoreFull(t *testing.T) {
+// openStreamRequest opens /api/stream with a context of its own: the body is
+// read past the response headers, so it must outlive the helper.
+func openStreamRequest(t *testing.T, server *httptest.Server) *http.Response {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	t.Cleanup(cancel)
+
+	request, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/stream", http.NoBody)
+	if reqErr != nil {
+		t.Fatalf("new stream request: %v", reqErr)
+	}
+
+	resp, doErr := server.Client().Do(request)
+	if doErr != nil {
+		t.Fatalf("GET /api/stream: %v", doErr)
+	}
+
+	t.Cleanup(func() { _ = resp.Body.Close() })
+
+	return resp
+}
+
+// readUntilContains reads body until it has seen want, bounded by the request context.
+func readUntilContains(t *testing.T, body io.Reader, want []byte) {
+	t.Helper()
+
+	var seen []byte
+
+	chunk := make([]byte, 512)
+
+	for !bytes.Contains(seen, want) {
+		n, err := body.Read(chunk)
+		seen = append(seen, chunk[:n]...)
+
+		if err != nil {
+			t.Fatalf("stream ended before %x arrived: %v", want, err)
+		}
+	}
+}
+
+// withScriptedStreamSource puts a scriptedSource behind the openStream seam.
+func withScriptedStreamSource(source *scriptedSource) testDaemonOption {
+	return func(d *Daemon) {
+		d.deps.openStream = source.open
+	}
+}
+
+// TestHandleStream_ConcurrentViewersShareOneCapture pins issue #4 through the
+// real handler: three viewers stream at once, all get 200 and frames, and the
+// capture source was opened once. A viewer leaving does not end the others.
+func TestHandleStream_ConcurrentViewersShareOneCapture(t *testing.T) {
 	t.Parallel()
 
-	d, server := newStreamDaemon(t)
+	source := &scriptedSource{}
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withScriptedStreamSource(source))
+	server := newTestWebServer(t, d)
 
-	// Fill the semaphore
-	d.streamSema <- struct{}{}
-	defer func() { <-d.streamSema }()
+	// openStreamRequest closes each body in its t.Cleanup.
+	viewers := make([]*http.Response, 0, 3)
+	for range 3 {
+		viewers = append(viewers, openStreamRequest(t, server)) //nolint:bodyclose // closed in its cleanup
+	}
 
-	resp := getStream(t, server.URL+"/api/stream")
-	defer resp.Body.Close()
+	for _, resp := range viewers {
+		assertStatusCode(t, resp, http.StatusOK)
+		readUntilContains(t, resp.Body, []byte("Content-Type: image/jpeg"))
+	}
 
-	assertStatusCode(t, resp, http.StatusServiceUnavailable)
+	if opens := source.opens.Load(); opens != 1 {
+		t.Errorf("source opened %d times for three viewers, want 1", opens)
+	}
+
+	_ = viewers[0].Body.Close()
+
+	eventually(t, "the hub drops the closed viewer", func() bool {
+		return d.frameHub().SubscriberCount() == len(viewers)-1
+	})
+
+	readUntilContains(t, viewers[1].Body, countedFrame(source.emitted.Load()+1))
+
+	if opens := source.opens.Load(); opens != 1 {
+		t.Errorf("a leaving viewer restarted the capture (%d opens)", opens)
+	}
+
+	if maxLive := source.maxLive.Load(); maxLive != 1 {
+		t.Errorf("sources alive at once = %d, want 1", maxLive)
+	}
 }
 
 func TestHandleStream_NoDevice(t *testing.T) {
@@ -140,14 +216,17 @@ func TestHandleStream_FramesFromStreamSource(t *testing.T) {
 		t.Errorf("Cache-Control = %q, want no-store", cc)
 	}
 
-	received := make([]byte, 1024)
-	if _, readErr := io.ReadFull(resp.Body, received); readErr != nil {
-		t.Fatalf("read streamed bytes: %v", readErr)
-	}
-
-	if !bytes.Contains(received, testJPEGFrame) {
-		t.Error("streamed body did not carry the fixture frame")
-	}
+	// The source loops one frame; the hub sends it once and holds repeats
+	// back. The part must arrive closed by the next boundary: a browser
+	// renders a multipart part only once that boundary is there, so a part
+	// left open would never show while the source repeats.
+	partHeader := "Content-Type: image/jpeg\r\nContent-Length: " + strconv.Itoa(len(testJPEGFrame)) + "\r\n\r\n"
+	wantPart := slices.Concat(
+		[]byte(mjpegOpeningBoundary+partHeader),
+		testJPEGFrame,
+		[]byte(mjpegPartEnd),
+	)
+	readUntilContains(t, resp.Body, wantPart)
 
 	snapshot := getStream(t, server.URL+"/api/snapshot")
 	defer snapshot.Body.Close()
@@ -161,6 +240,35 @@ func TestHandleStream_FramesFromStreamSource(t *testing.T) {
 
 	if string(frame) != string(testJPEGFrame) {
 		t.Errorf("snapshot body = %x, want the latest pumped frame %x", frame, testJPEGFrame)
+	}
+}
+
+// TestHandleStream_StaticSourceRepeatsTheLastFrameMarked pins the keepalive:
+// the hub sends only new frames, so a static source would leave a viewer with
+// one part and then silence, which a browser never finishes loading. The last
+// frame is re-sent every streamRepeatInterval, marked with mjpegRepeatHeader.
+func TestHandleStream_StaticSourceRepeatsTheLastFrameMarked(t *testing.T) {
+	t.Parallel()
+
+	d := newTestDaemon(t, pixy.DesiredTracking, testVideoDev, testHIDDev, withLoopingStreamSource())
+	server := newTestWebServer(t, d)
+
+	resp := openStreamRequest(t, server) //nolint:bodyclose // closed in its cleanup
+	assertStatusCode(t, resp, http.StatusOK)
+
+	repeatPart := slices.Concat(
+		[]byte("Content-Type: image/jpeg\r\n"+mjpegRepeatHeader+": 1\r\nContent-Length: "+
+			strconv.Itoa(len(testJPEGFrame))+"\r\n\r\n"),
+		testJPEGFrame,
+		[]byte(mjpegPartEnd),
+	)
+
+	start := time.Now()
+
+	readUntilContains(t, resp.Body, repeatPart)
+
+	if elapsed := time.Since(start); elapsed > streamRepeatInterval+2*time.Second {
+		t.Errorf("the marked repeat took %v, want about %v", elapsed, streamRepeatInterval)
 	}
 }
 
@@ -179,10 +287,8 @@ func TestHandleStream_RefusedInPrivacyMode(t *testing.T) {
 		t.Errorf("stream refusal body = %q, want privacy explanation", body)
 	}
 
-	select {
-	case <-d.streamSema:
-		t.Error("stream semaphore held after privacy refusal")
-	default:
+	if d.frameHub().Capturing() || d.frameHub().SubscriberCount() != 0 {
+		t.Error("the hub captures or holds a viewer after the privacy refusal")
 	}
 }
 
@@ -380,7 +486,7 @@ func withPidfileFakeFFmpeg(t *testing.T, pidFile string) {
 // for a stream wedged on a slow client: with the server-wide WriteTimeout
 // disabled, a mid-stream privacy flip must set a past write deadline that
 // aborts the stalled write in place, return the handler with the stream
-// semaphore released, and reap the ffmpeg behind the stream.
+// viewer detached, and reap the ffmpeg behind the shared capture.
 func TestHandleStream_PrivacyChangeUnblocksStalledWriter(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
 	pidFile := filepath.Join(t.TempDir(), "fake-ffmpeg.pid")
 	withPidfileFakeFFmpeg(t, pidFile)
@@ -428,10 +534,12 @@ func TestHandleStream_PrivacyChangeUnblocksStalledWriter(t *testing.T) { //nolin
 		t.Errorf("write deadline = %v, want the past deadline the privacy abort set", deadline)
 	}
 
-	select {
-	case <-d.streamSema:
-		t.Error("stream semaphore held after the privacy abort")
-	default:
+	if d.frameHub().Capturing() || d.frameHub().SubscriberCount() != 0 {
+		t.Error("the hub captures or holds a viewer after the privacy abort")
+	}
+
+	if !awaitCaptureReaped(d.frameHub()) {
+		t.Fatal("the capture behind the stream was not reaped after the privacy abort")
 	}
 
 	pidData, readErr := os.ReadFile(pidFile)

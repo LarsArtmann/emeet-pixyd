@@ -160,23 +160,27 @@ func frameWithDanglingMarker(index int) []byte {
 }
 
 // mjpegPart renders the part header a viewer expects ahead of a frame: the
-// boundary line, the JPEG content type, the frame's byte length, and the blank
-// line that ends the header.
+// JPEG content type, the frame's byte length, and the blank line that ends
+// the header. The boundary that opens the part closed the part before it (or
+// opened the body).
 func mjpegPart(frame []byte) string {
-	return "--" + mjpegBoundary + mjpegSeparator +
-		"Content-Type: " + mjpegContentType + mjpegSeparator +
+	return "Content-Type: " + mjpegContentType + mjpegSeparator +
 		"Content-Length: " + strconv.Itoa(len(frame)) + mjpegHeaderEnd
 }
 
-// mjpegStream renders the bytes a viewer expects for frames: one part per
-// frame, each closed by the separator that precedes the next boundary.
+// mjpegClosingBoundary ends every part: the separator and the next boundary,
+// so the viewer knows the part is complete as soon as it is flushed.
+const mjpegClosingBoundary = mjpegSeparator + "--" + mjpegBoundary + mjpegSeparator
+
+// mjpegStream renders the bytes a viewer expects for frames after the opening
+// boundary: one part per frame, each closed by the next boundary.
 func mjpegStream(frames [][]byte) []byte {
 	var stream []byte
 
 	for _, frame := range frames {
 		stream = append(stream, mjpegPart(frame)...)
 		stream = append(stream, frame...)
-		stream = append(stream, mjpegSeparator...)
+		stream = append(stream, mjpegClosingBoundary...)
 	}
 
 	return stream
@@ -198,7 +202,7 @@ func mjpegFlushOffsets(frames [][]byte) []int {
 	received := 0
 
 	for _, frame := range frames {
-		received += len(mjpegPart(frame)) + len(frame) + len(mjpegSeparator)
+		received += len(mjpegPart(frame)) + len(frame) + len(mjpegClosingBoundary)
 		offsets = append(offsets, received)
 	}
 
@@ -207,8 +211,8 @@ func mjpegFlushOffsets(frames [][]byte) []int {
 
 // mjpegCut returns the stream offset one byte into the given stretch of the
 // given frame's part: a connection that breaks there fails exactly that write.
-// The separator counts as the stretch after the frame, so a cut there lands
-// on the first of its two bytes.
+// The closing boundary counts as the stretch after the frame, so a cut there
+// lands on its first byte.
 func mjpegCut(frames [][]byte, frameIndex int, segment int) int {
 	frame := frames[frameIndex]
 	cut := len(mjpegStream(frames[:frameIndex])) + len(mjpegPart(frame))
@@ -326,7 +330,18 @@ func newViewerPump(input []byte) *framePump {
 func (pump *framePump) run(ctx context.Context) {
 	GinkgoHelper()
 
-	pump.server.writeFrames(pump.viewer, pump.reader, pump.viewer, ctx)
+	// The two production halves of the stream, composed synchronously: the
+	// capture pump publishes each frame through the hub (which caches it),
+	// and the viewer's writer sends it as a multipart part.
+	hub := pump.daemon.frameHub()
+
+	pumpFrames(ctx, pump.reader, func(frame []byte) bool {
+		if !hub.publish(nil, frame) {
+			return false
+		}
+
+		return writeMJPEGPart(pump.viewer, pump.viewer, frame, false)
+	})
 }
 
 // expectDelivered asserts that the viewer received exactly frames, each once

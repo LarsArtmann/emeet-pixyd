@@ -37,6 +37,17 @@ func (f *lastFrameCache) Set(data []byte) {
 	f.mu.Unlock()
 }
 
+// Touch marks the cached frame as current again without replacing it: the
+// capture produced a byte-identical repeat, so the frame is still the live
+// view. An empty cache stays empty and not fresh.
+func (f *lastFrameCache) Touch() {
+	f.mu.Lock()
+	if len(f.data) > 0 {
+		f.capturedAt = time.Now()
+	}
+	f.mu.Unlock()
+}
+
 // Fresh returns a copy of the cached frame only when one exists and its age
 // is within maxAge; the zero value reports not-fresh.
 func (f *lastFrameCache) Fresh(maxAge time.Duration) ([]byte, bool) {

@@ -1484,7 +1484,7 @@ paths:
         - Status
   /api/stream:
     get:
-      description: A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, `stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and `stream.ffmpeg_missing` when ffmpeg is not installed.
+      description: "A Motion-JPEG stream of the live view. Any number of viewers share one capture (one ffmpeg process): viewers come and go without interrupting the others, a slow viewer skips frames instead of holding the others back, and a frame identical to the previous one is not sent again. While nothing new arrives, the last frame is re-sent once a second with the part header `X-Frame-Repeat: 1`, so a consumer that counts captures can skip it. Privacy ends every stream. Answers 503 with `stream.no_device` while the camera is offline, `stream.privacy` while privacy is the intent, `stream.ffmpeg_missing` when ffmpeg is not installed, `stream.start_error` when ffmpeg cannot be started, `stream.pipe_error` when the ffmpeg output cannot be opened, `stream.no_first_frame` when ffmpeg delivered no frame within 5 s, `stream.not_supported` when the connection cannot stream and `stream.shutdown` while the daemon shuts down."
       operationId: getStream
       responses:
         "200":

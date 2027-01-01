@@ -185,6 +185,9 @@ func TestWebUIE2E(t *testing.T) {
 		}
 
 		streamOnline.Store(payload.Online)
+		// The shared capture outlives a request, so end the one running from
+		// the previous source: the next viewer starts on the new one.
+		stopCaptureForTest(d.frameHub())
 
 		if writeErr := writeJSON(responseWriter, http.StatusOK, "application/json", payload); writeErr != nil {
 			slog.Debug("stream hook response write failed", "err", writeErr)
