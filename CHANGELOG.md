@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **A stream start cut short by privacy answers `stream.privacy` ([NNTin/emeet-pixyd#10](https://github.com/NNTin/emeet-pixyd/issues/10), follow-up to NNTin/emeet-pixyd#4)**: a `/api/stream` viewer waiting on a shared capture that the camera's privacy (or a vanished video node) stopped before its first frame was answered `503 stream.shutdown` ("the daemon is shutting down"). The capture run now records why it was stopped (`context.WithCancelCause`) and a cut-short start answers that reason; only `Close()` and the idle stop still answer `stream.shutdown`. No API change: both codes were already documented answers.
 - **The website's release-info unit test no longer depends on the committed release file**: the `Website build` workflow refreshes `src/data/release.json` from the GitHub API before its unit tests, so on the first run after v0.8.0 shipped the armv7 tarball a case that asserted the file still lacks that asset failed and the deploy job was skipped. The case models a release with and without the armv7 tarball as fixtures, and the site was rebuilt and redeployed.
 
 ## [0.8.0] - 2026-12-30

@@ -602,6 +602,77 @@ func TestFrameHub_FailedStartIsSharedByItsWaiters(t *testing.T) {
 	}
 }
 
+// TestFrameHub_StartCutShortByPrivacyAnswersPrivacy is issue #10: a viewer
+// waiting on a start that the admission watcher stops (privacy lands before
+// the first frame) is answered with the admission reason, never with
+// stream.shutdown, which only Close() may answer.
+func TestFrameHub_StartCutShortByPrivacyAnswersPrivacy(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+	gate := fixture.source.holdOpens()
+
+	errs := make(chan error, 1)
+
+	go func() {
+		_, err := fixture.hub.Subscribe(t.Context())
+		errs <- err
+	}()
+
+	eventually(t, "the viewer waits on the start", func() bool {
+		return fixture.hub.SubscriberCount() == 1 && fixture.source.opens.Load() == 1
+	})
+
+	fixture.setPrivacy(true)
+	eventually(t, "privacy stops the starting capture", func() bool { return !fixture.hub.Capturing() })
+	close(gate)
+
+	err := <-errs
+	if !errors.Is(err, errStreamPrivacy) {
+		t.Fatalf("viewer of a start cut short by privacy got %v, want %v", err, errStreamPrivacy)
+	}
+
+	if errors.Is(err, errStreamShutdown) {
+		t.Errorf("viewer got stream.shutdown while the hub is open: %v", err)
+	}
+}
+
+// TestFrameHub_StartCutShortByCloseAnswersShutdown keeps the other half:
+// a start ended by Close() still answers stream.shutdown.
+func TestFrameHub_StartCutShortByCloseAnswersShutdown(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+	gate := fixture.source.holdOpens()
+
+	errs := make(chan error, 1)
+
+	go func() {
+		_, err := fixture.hub.Subscribe(t.Context())
+		errs <- err
+	}()
+
+	eventually(t, "the viewer waits on the start", func() bool {
+		return fixture.hub.SubscriberCount() == 1 && fixture.source.opens.Load() == 1
+	})
+
+	closed := make(chan struct{})
+
+	go func() {
+		defer close(closed)
+
+		fixture.hub.Close()
+	}()
+
+	eventually(t, "Close stops the starting capture", func() bool { return !fixture.hub.Capturing() })
+	close(gate)
+	<-closed
+
+	if err := <-errs; !errors.Is(err, errStreamShutdown) {
+		t.Fatalf("viewer of a start ended by Close got %v, want %v", err, errStreamShutdown)
+	}
+}
+
 func TestFrameHub_IdleCaptureStopsAfterTheGrace(t *testing.T) {
 	t.Parallel()
 

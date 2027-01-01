@@ -93,6 +93,9 @@ type captureRun struct {
 	err     error           // the first start's failure, valid once ready is closed
 	stopCtx context.Context //nolint:containedctx // the run's stop signal, shared by its goroutines
 	stop    context.CancelFunc
+	// stopFor stops the run and records why (stopRun's admission reason), so
+	// a start cut short answers that reason instead of stream.shutdown.
+	stopFor context.CancelCauseFunc
 	done    chan struct{} // closed once the run's goroutines exited and its source was reaped
 }
 
@@ -297,12 +300,13 @@ func (h *frameHub) Close() {
 
 // startLocked creates a run and starts its goroutine. Caller holds h.mu.
 func (h *frameHub) startLocked() *captureRun {
-	stopCtx, stop := context.WithCancel(h.baseCtx)
+	stopCtx, stopFor := context.WithCancelCause(h.baseCtx)
 	run := &captureRun{
 		ready:   make(chan struct{}),
 		err:     nil,
 		stopCtx: stopCtx,
-		stop:    stop,
+		stop:    func() { stopFor(nil) },
+		stopFor: stopFor,
 		done:    make(chan struct{}),
 	}
 
@@ -372,7 +376,7 @@ func (h *frameHub) stopRun(run *captureRun, reason error) {
 		slog.Info("stream capture stopped", "reason", reason)
 	}
 
-	run.stop()
+	run.stopFor(reason)
 }
 
 // finishRun detaches a run whose goroutine ends on its own (a failed start,
@@ -408,7 +412,7 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 		select {
 		case <-previous.done:
 		case <-run.stopCtx.Done():
-			h.failStart(run, errStreamShutdown)
+			h.failStart(run, run.stopReason())
 
 			return
 		}
@@ -451,7 +455,7 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 // startSource waits for the booked spawn slot, then opens the source.
 func (h *frameHub) startSource(run *captureRun, wait time.Duration) (*bufio.Reader, func(), error) {
 	if !sleepCtx(run.stopCtx, wait) {
-		return nil, nil, errStreamShutdown
+		return nil, nil, run.stopReason()
 	}
 
 	return h.openSource(run)
@@ -530,7 +534,7 @@ func (h *frameHub) openSource(run *captureRun) (*bufio.Reader, func(), error) {
 	if run.stopCtx.Err() != nil {
 		cleanup()
 
-		return nil, nil, errStreamShutdown
+		return nil, nil, run.stopReason()
 	}
 
 	return reader, cleanup, nil
@@ -625,6 +629,19 @@ func (h *frameHub) publish(run *captureRun, frame []byte) bool {
 	}
 
 	return true
+}
+
+// stopReason is why a stopped run stopped: the admission reason stopRun
+// recorded (stream.privacy, stream.no_device, a failed restart), or
+// stream.shutdown for a plain stop (Close, the idle stop), whose cause is
+// context.Canceled (issue #10).
+func (run *captureRun) stopReason() error {
+	cause := context.Cause(run.stopCtx)
+	if cause == nil || errors.Is(cause, context.Canceled) {
+		return errStreamShutdown
+	}
+
+	return cause //nolint:wrapcheck // stopRun's own reason, as recorded
 }
 
 func (h *frameHub) failStart(run *captureRun, err error) {
