@@ -79,8 +79,9 @@ The delay applies to privacy mode too: with the defaults, the lens can stay open
 
 `off` is the manual mode: the `/proc` call-detection monitor is disabled
 entirely — the daemon never scans for processes using the camera, so whatever
-mode you set (tracking, idle, privacy) persists until you change it. No app
-needs to hold the camera open for tracking to stay active.
+mode you set (tracking, idle, privacy) stays selected until you change it. No
+app needs to hold the camera open to keep the mode selected; the head follows
+you only while the camera streams video (below).
 
 Your mode even survives reboots, replugs, and camera power cycles: the camera
 resets itself to its boot default when it loses power, and the daemon detects
@@ -95,16 +96,22 @@ without the daemon reacting to each capture:
 
 ```bash
 emeet-pixyd auto-off         # or: EMEET_PIXYD_AUTO=off / NixOS: auto = "off"
-emeet-pixyd track            # tracking stays selected; the head follows while video streams
+emeet-pixyd track            # select tracking; the head follows while video streams
 emeet-pixyd privacy          # physically block the lens when idle
 ```
 
-The camera tracks only while it streams video. Reading frames from the
-daemon's `/api/stream` (the web preview does too) starts tracking by itself,
-because the daemon writes the camera mode again when its capture starts.
-`/api/snapshot` does not start a capture: it answers the latest frame of a
-running stream, or `503` when none runs. A program that opens the video device
-directly should send `emeet-pixyd track` once its stream runs.
+The camera tracks only while it streams video. Select tracking first
+(`emeet-pixyd track`): in privacy `/api/stream` is refused, and in idle the
+daemon writes idle again when its capture starts. With tracking selected,
+reading frames from the daemon's `/api/stream` (the web preview does too)
+starts tracking by itself, because the daemon writes the selected mode again
+when its capture delivers its first frame. `/api/snapshot` does not start a
+capture: it answers the cached frame of the daemon's capture while that frame
+is at most two seconds old, so it answers `503` before the first frame is
+cached or once frames stop arriving, and it can still answer a just-captured
+frame for up to two seconds after a capture stops (privacy is the exception:
+it answers `503` `stream.privacy` at once). A program that opens the
+video device directly should send `emeet-pixyd track` once its stream runs.
 
 You can still control everything manually via CLI, web UI, or HTTP API — auto
 mode only affects the automatic call-start/call-end behavior.
