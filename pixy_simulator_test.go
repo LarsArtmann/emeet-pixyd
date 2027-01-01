@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
+	errorfamily "github.com/larsartmann/go-error-family"
 )
 
 // pixyProtocolState is the device-side PIXY HID protocol state machine.
@@ -239,18 +240,20 @@ func (s *pixyProtocolState) handleGestureSet(report []byte) error {
 
 	off := pixy.V2ResponsePayloadOffset
 	if len(report) < off+payloadLen {
-		return fmt.Errorf("SetGestureRecogSta: report too short (%d bytes, need %d)", len(report), off+payloadLen)
+		return errorfamily.Newf(errorfamily.Rejection, "sim.gesture_set_short",
+			"SetGestureRecogSta: report too short (%d bytes, need %d)", len(report), off+payloadLen)
 	}
 
 	if report[4] != 0 || report[5] != payloadLen || report[6] != 0 || report[7] != payloadLen {
-		return fmt.Errorf(
+		return errorfamily.Newf(errorfamily.Rejection, "sim.gesture_set_unframed",
 			"SetGestureRecogSta: length words % x, want 00 02 00 02 (unframed writes are ignored by the firmware)",
 			report[4:8],
 		)
 	}
 
 	if report[off] != pixy.GestureTypePalm {
-		return fmt.Errorf("SetGestureRecogSta: gesture type 0x%02x, want 0x%02x", report[off], pixy.GestureTypePalm)
+		return errorfamily.Newf(errorfamily.Rejection, "sim.gesture_set_type",
+			"SetGestureRecogSta: gesture type 0x%02x, want 0x%02x", report[off], pixy.GestureTypePalm)
 	}
 
 	switch report[off+1] {
@@ -259,7 +262,8 @@ func (s *pixyProtocolState) handleGestureSet(report []byte) error {
 	case 1:
 		s.gesture = true
 	default:
-		return fmt.Errorf("SetGestureRecogSta: enabled byte 0x%02x, want 0 or 1", report[off+1])
+		return errorfamily.Newf(errorfamily.Rejection, "sim.gesture_set_enabled",
+			"SetGestureRecogSta: enabled byte 0x%02x, want 0 or 1", report[off+1])
 	}
 
 	return nil
