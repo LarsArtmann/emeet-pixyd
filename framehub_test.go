@@ -40,7 +40,7 @@ func countedFrame(index uint64) []byte {
 
 // countedIndex reports the index of a counted frame; ok is false for any
 // other bytes.
-func countedIndex(frame []byte) (index uint64, ok bool) {
+func countedIndex(frame []byte) (uint64, bool) {
 	if len(frame) != countedFrameLen || frame[0] != jpegMarker || frame[1] != jpegSOI ||
 		frame[countedFrameLen-2] != jpegMarker || frame[countedFrameLen-1] != jpegEOI {
 		return 0, false
@@ -1053,6 +1053,7 @@ func TestFrameHub_SourceGoingLiveForARetiredRunIsNotReported(t *testing.T) {
 
 	// The crash's restart waits on a held open.
 	gate := fixture.source.holdOpens()
+
 	releaseOpen := sync.OnceFunc(func() { close(gate) })
 	defer releaseOpen()
 

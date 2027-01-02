@@ -357,6 +357,7 @@ func (h *frameHub) startLocked() *captureRun {
 		stopCtx: stopCtx,
 		stop:    func() { stopFor(nil) },
 		stopFor: stopFor,
+		ownsSource: false,
 		done:    make(chan struct{}),
 	}
 
@@ -622,6 +623,7 @@ func (h *frameHub) openSource(run *captureRun) (*bufio.Reader, func(), error) {
 	// waits for. A run already retired at this point opens nothing at all.
 	h.mu.Lock()
 	run.ownsSource = true
+
 	retired := h.run != run
 	if !retired {
 		h.spawns++
