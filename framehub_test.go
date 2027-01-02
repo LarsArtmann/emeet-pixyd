@@ -793,29 +793,39 @@ func TestFrameHub_RunRetiredBeforeOpeningIsNotTheReapToWaitFor(t *testing.T) {
 	eventually(t, "the idle grace retires the first run", func() bool { return !hub.Capturing() })
 
 	// B joins while A is still being reaped, and waits for it.
+	viewerCtx, cancelViewer := context.WithCancel(t.Context())
+	defer cancelViewer()
+
 	second := make(chan error, 1)
 
 	go func() {
-		_, err := hub.Subscribe(t.Context())
+		_, err := hub.Subscribe(viewerCtx)
 		second <- err
 	}()
 
 	eventually(t, "the second run waits on the first reap", func() bool {
-		return hub.Capturing() && hub.SubscriberCount() == 1
+		return hub.Capturing() && hub.SubscriberCount() == 1 && fixture.source.opens.Load() == 1
 	})
 
-	// B is retired before it opened anything: privacy stops the starting capture.
-	fixture.setPrivacy(true)
+	hub.mu.Lock()
+	secondRun := hub.run
+	hub.mu.Unlock()
 
-	if err := <-second; !errors.Is(err, errStreamPrivacy) {
-		t.Fatalf("second viewer got %v, want %v", err, errStreamPrivacy)
+	// The viewer leaves again and the idle grace retires B, before it opened
+	// anything: B's done closes at once.
+	cancelViewer()
+
+	if err := <-second; !errors.Is(err, context.Canceled) {
+		t.Fatalf("leaving viewer got %v, want %v", err, context.Canceled)
 	}
 
-	if opens := fixture.source.opens.Load(); opens != 1 {
-		t.Fatalf("source opened %d times, want 1: the retired run must not have opened one", opens)
-	}
+	eventually(t, "the idle grace retires the second run", func() bool { return !hub.Capturing() })
 
-	fixture.setPrivacy(false)
+	select {
+	case <-secondRun.done:
+	case <-time.After(hubTestWait):
+		t.Fatal("the second run, retired before opening a source, did not finish")
+	}
 
 	hub.mu.Lock()
 	waitFor := hub.prev
