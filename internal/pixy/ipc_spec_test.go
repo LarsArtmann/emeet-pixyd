@@ -17,7 +17,7 @@ import (
 const (
 	// chanCapacity lets server handlers record observations without blocking.
 	chanCapacity = 4
-	// longReplyLength overflows one client buffer so the reply must truncate.
+	// longReplyLength overflows one client chunk so the reply spans reads.
 	longReplyLength = 2 * pixy.ConnBufSize
 	// paddedReply is the untrimmed answer of the trimming scenario.
 	paddedReply = "  tracking \n"
@@ -69,7 +69,7 @@ var _ = Describe("Control-socket command client", func() {
 			Expect(reply).To(Equal("tracking"))
 		})
 
-		It("truncates a reply longer than one buffer to the buffer size", func() {
+		It("delivers a reply longer than one buffer in full", func() {
 			received := make(chan string, chanCapacity)
 
 			socketPath := startListener(readerServer(received, strings.Repeat("x", longReplyLength)))
@@ -77,8 +77,8 @@ var _ = Describe("Control-socket command client", func() {
 			reply, sendErr := pixy.SendCommand(GinkgoT().Context(), socketPath, "status")
 
 			Expect(sendErr).NotTo(HaveOccurred())
-			Expect(reply).To(HaveLen(pixy.ConnBufSize))
-			Expect(reply).To(Equal(strings.Repeat("x", pixy.ConnBufSize)))
+			Expect(reply).To(HaveLen(longReplyLength))
+			Expect(reply).To(Equal(strings.Repeat("x", longReplyLength)))
 		})
 
 		It("opens a fresh connection for every command on the same socket path", func() {
