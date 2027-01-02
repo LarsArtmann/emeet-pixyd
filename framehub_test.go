@@ -1043,7 +1043,8 @@ func TestFrameHub_SourceGoingLiveForARetiredRunIsNotReported(t *testing.T) {
 
 	// The crash's restart waits on a held open.
 	gate := fixture.source.holdOpens()
-	defer close(gate)
+	releaseOpen := sync.OnceFunc(func() { close(gate) })
+	defer releaseOpen()
 
 	fixture.source.crash()
 
@@ -1053,7 +1054,7 @@ func TestFrameHub_SourceGoingLiveForARetiredRunIsNotReported(t *testing.T) {
 	hub.retireLocked(run)
 	hub.mu.Unlock()
 
-	close(gate)
+	releaseOpen()
 
 	// done closes once the run's goroutine exited, past the point where it
 	// would have reported its source live.
