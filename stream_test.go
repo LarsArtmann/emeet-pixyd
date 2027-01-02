@@ -83,6 +83,40 @@ func readUntilContains(t *testing.T, body io.Reader, want []byte) {
 	}
 }
 
+// readUntilFrameAfter reads body until it carried a counted frame with an
+// index above after, and reports that index. The hub drops frames by design
+// (one frame per viewer, overwritten), so an exact index may never arrive:
+// a frame captured after the caller's mark is what proves the viewer is
+// still served.
+func readUntilFrameAfter(t *testing.T, body io.Reader, after uint64) uint64 {
+	t.Helper()
+
+	var (
+		seen    []byte
+		scanned int
+	)
+
+	chunk := make([]byte, 512)
+
+	for {
+		for offset := scanned; offset+countedFrameLen <= len(seen); offset++ {
+			if index, ok := countedIndex(seen[offset : offset+countedFrameLen]); ok && index > after {
+				return index
+			}
+		}
+
+		// A frame cut in half at the end of seen is completed by the next read.
+		scanned = max(0, len(seen)-countedFrameLen+1)
+
+		n, err := body.Read(chunk)
+		seen = append(seen, chunk[:n]...)
+
+		if err != nil {
+			t.Fatalf("stream ended before a frame after %d arrived: %v", after, err)
+		}
+	}
+}
+
 // withScriptedStreamSource puts a scriptedSource behind the openStream seam.
 func withScriptedStreamSource(source *scriptedSource) testDaemonOption {
 	return func(d *Daemon) {
@@ -121,7 +155,12 @@ func TestHandleStream_ConcurrentViewersShareOneCapture(t *testing.T) {
 		return d.frameHub().SubscriberCount() == len(viewers)-1
 	})
 
-	readUntilContains(t, viewers[1].Body, countedFrame(source.emitted.Load()+1))
+	// The hub drops frames by design, so the next index may be replaced by
+	// a newer one: any frame captured after the leaving viewer was dropped
+	// proves the remaining viewer is still served.
+	before := source.emitted.Load()
+
+	readUntilFrameAfter(t, viewers[1].Body, before)
 
 	if opens := source.opens.Load(); opens != 1 {
 		t.Errorf("a leaving viewer restarted the capture (%d opens)", opens)
