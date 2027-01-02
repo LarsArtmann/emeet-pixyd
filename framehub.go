@@ -60,7 +60,8 @@ type frameHubConfig struct {
 //
 // Rules it keeps:
 //   - at most one capture source is alive at a time: a new capture waits until
-//     the previous one is reaped, so two encoders never compete for the camera;
+//     the previous one is reaped (the last run that opened a source), so two
+//     encoders never compete for the camera;
 //   - viewers that arrive while a capture is starting share that start, and a
 //     start inside the spawn cooldown waits for the window instead of failing;
 //   - each viewer has a one-frame buffer that the hub overwrites, so a slow
@@ -77,13 +78,13 @@ type frameHubConfig struct {
 type frameHub struct {
 	cfg frameHubConfig
 
-	baseCtx    context.Context //nolint:containedctx // lifetime of every capture source, cancelled by Close
+	baseCtx    context.Context //nolint:containedctx // parent of every run's stop context, cancelled by Close
 	baseCancel context.CancelFunc
 
 	mu        sync.Mutex
 	subs      map[*frameSubscriber]struct{}
 	run       *captureRun // the current capture, nil while none runs
-	prev      *captureRun // the last retired capture, possibly still being reaped
+	prev      *captureRun // the last retired capture that set out to open a source, possibly still being reaped
 	live      *captureRun // the run whose current source is delivering frames, nil otherwise
 	latest    []byte      // the last distributed frame of the current capture
 	nextSpawn time.Time   // earliest time the next encoder spawn may happen
@@ -102,7 +103,13 @@ type captureRun struct {
 	// stopFor stops the run and records why (stopRun's admission reason), so
 	// a start cut short answers that reason instead of stream.shutdown.
 	stopFor context.CancelCauseFunc
-	done    chan struct{} // closed once the run's goroutines exited and its source was reaped
+	// ownsSource is set, under the hub lock, once the run set out to open its
+	// source (openSource). Only such a run becomes the hub's prev when retired:
+	// it is the one whose reap the next run must wait for. A run retired while
+	// it still waited for its own predecessor or for its spawn slot never had
+	// a source and never reaped one.
+	ownsSource bool
+	done        chan struct{} // closed once the run's goroutines exited and its source was reaped
 }
 
 // frameSubscriber is one viewer. frames holds at most the newest frame not
@@ -167,7 +174,7 @@ func (s *frameSubscriber) end(reason error) {
 // Subscribe registers a viewer and returns once frames flow: it joins the
 // running capture (and gets its latest frame at once), or starts one and
 // waits for its first frame. The error is the refusal to answer the viewer.
-func (h *frameHub) Subscribe(ctx context.Context) (*frameSubscriber, error) {
+func (h *frameHub) Subscribe(ctx context.Context) (*frameSubscriber, error) { //nolint:erraudit // returns admission/stop reasons
 	if _, admitErr := h.cfg.admit(); admitErr != nil {
 		return nil, admitErr
 	}
@@ -278,17 +285,29 @@ func (h *frameHub) Streaming() bool {
 	return h.live != nil && h.live == h.run
 }
 
-// setLive records whether run's current source delivers frames.
-func (h *frameHub) setLive(run *captureRun, live bool) {
+// setLive records whether run's current source delivers frames. It reports
+// whether run became the live capture: false when run is not the current one
+// any more (Close, privacy or the idle stop retired it), whose source going
+// live is reported to nobody.
+func (h *frameHub) setLive(run *captureRun, live bool) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	switch {
-	case live && h.run == run:
+	if live {
+		if h.run != run {
+			return false
+		}
+
 		h.live = run
-	case !live && h.live == run:
+
+		return true
+	}
+
+	if h.live == run {
 		h.live = nil
 	}
+
+	return false
 }
 
 // Spawns reports how many capture sources the hub opened so far.
@@ -367,6 +386,12 @@ func (h *frameHub) reserveSpawnLocked() time.Duration {
 
 // retireLocked detaches run from the hub; its goroutine still reaps the
 // source, and the next run waits for that. Caller holds h.mu.
+//
+// Only a run that set out to open a source becomes prev. A run retired before
+// that point (a viewer that joined during a slow reap and left again) has
+// nothing to reap and its done closes at once; as prev it would let the next
+// start skip the wait for the real reap, and two encoders would be alive at
+// once for the length of the SIGTERM grace.
 func (h *frameHub) retireLocked(run *captureRun) {
 	if h.run == run {
 		h.run = nil
@@ -377,7 +402,10 @@ func (h *frameHub) retireLocked(run *captureRun) {
 		h.live = nil
 	}
 
-	h.prev = run
+	if run.ownsSource {
+		h.prev = run
+	}
+
 	h.stopIdleTimerLocked()
 }
 
@@ -396,7 +424,13 @@ func (h *frameHub) stopIdleTimerLocked() {
 }
 
 // stopRun stops run with reason if it is still the current one.
+//
+// The stop is recorded before the retire: a start that runs into the retire
+// answers the stop's reason (openSource), so the cause must exist by then. A
+// privacy stop answers stream.privacy, never stream.shutdown.
 func (h *frameHub) stopRun(run *captureRun, reason error) {
+	run.stopFor(reason)
+
 	h.mu.Lock()
 
 	current := h.run == run
@@ -410,8 +444,6 @@ func (h *frameHub) stopRun(run *captureRun, reason error) {
 		h.cfg.cache.Clear()
 		slog.Info("stream capture stopped", "reason", reason)
 	}
-
-	run.stopFor(reason)
 }
 
 // finishRun detaches a run whose goroutine ends on its own (a failed start,
@@ -468,9 +500,14 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 	}
 
 	// Live before ready: a viewer that Subscribe let through sees Streaming.
-	h.setLive(run, true)
+	// A run retired meanwhile reports nothing: the daemon's shutdown may have
+	// stopped waiting for the camera-mode write the hook starts.
+	wentLive := h.setLive(run, true)
 	close(run.ready)
-	h.notifyStreaming()
+
+	if wentLive {
+		h.notifyStreaming()
+	}
 
 	for {
 		h.pumpSource(run, reader, cleanup)
@@ -489,8 +526,12 @@ func (h *frameHub) capture(run *captureRun, previous *captureRun, wait time.Dura
 			return
 		}
 
-		h.setLive(run, true)
-		h.notifyStreaming()
+		// Only a run that is still the current one reports its source live:
+		// Close, privacy or the idle stop may have retired it while the
+		// restart was opening.
+		if h.setLive(run, true) {
+			h.notifyStreaming()
+		}
 	}
 }
 
@@ -565,26 +606,43 @@ func (h *frameHub) reserveSpawn() time.Duration {
 	return h.reserveSpawnLocked()
 }
 
-// openSource checks admission and opens the capture source.
+// openSource checks admission and opens the capture source on the run's stop
+// context: a stop that lands while the source starts (privacy selected during
+// the encoder's first-frame wait) cuts the start short instead of holding the
+// viewer until a frame or the first-frame timeout, and the stop reason is
+// answered before whatever the cut-short open returned.
 func (h *frameHub) openSource(run *captureRun) (*bufio.Reader, func(), error) {
 	device, admitErr := h.cfg.admit()
 	if admitErr != nil {
 		return nil, nil, admitErr
 	}
 
+	// From here on the run counts as owning a source, even before open
+	// returns: a stop retiring it meanwhile makes it the run the next start
+	// waits for. A run already retired at this point opens nothing at all.
 	h.mu.Lock()
-	h.spawns++
+	run.ownsSource = true
+	retired := h.run != run
+	if !retired {
+		h.spawns++
+	}
 	h.mu.Unlock()
 
-	reader, cleanup, openErr := h.cfg.open(h.baseCtx, device)
-	if openErr != nil {
-		return nil, nil, openErr
+	if retired {
+		return nil, nil, run.stopReason()
 	}
 
+	reader, cleanup, openErr := h.cfg.open(run.stopCtx, device)
 	if run.stopCtx.Err() != nil {
-		cleanup()
+		if openErr == nil {
+			cleanup()
+		}
 
 		return nil, nil, run.stopReason()
+	}
+
+	if openErr != nil {
+		return nil, nil, openErr
 	}
 
 	return reader, cleanup, nil
