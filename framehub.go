@@ -109,7 +109,7 @@ type captureRun struct {
 	// it still waited for its own predecessor or for its spawn slot never had
 	// a source and never reaped one.
 	ownsSource bool
-	done        chan struct{} // closed once the run's goroutines exited and its source was reaped
+	done       chan struct{} // closed once the run's goroutines exited and its source was reaped
 }
 
 // frameSubscriber is one viewer. frames holds at most the newest frame not
