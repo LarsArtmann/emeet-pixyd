@@ -174,7 +174,9 @@ func (s *frameSubscriber) end(reason error) {
 // Subscribe registers a viewer and returns once frames flow: it joins the
 // running capture (and gets its latest frame at once), or starts one and
 // waits for its first frame. The error is the refusal to answer the viewer.
-func (h *frameHub) Subscribe(ctx context.Context) (*frameSubscriber, error) { //nolint:erraudit // returns admission/stop reasons
+func (h *frameHub) Subscribe(
+	ctx context.Context,
+) (*frameSubscriber, error) { //nolint:erraudit // returns admission/stop reasons
 	if _, admitErr := h.cfg.admit(); admitErr != nil {
 		return nil, admitErr
 	}
@@ -352,13 +354,13 @@ func (h *frameHub) Close() {
 func (h *frameHub) startLocked() *captureRun {
 	stopCtx, stopFor := context.WithCancelCause(h.baseCtx)
 	run := &captureRun{
-		ready:   make(chan struct{}),
-		err:     nil,
-		stopCtx: stopCtx,
-		stop:    func() { stopFor(nil) },
-		stopFor: stopFor,
+		ready:      make(chan struct{}),
+		err:        nil,
+		stopCtx:    stopCtx,
+		stop:       func() { stopFor(nil) },
+		stopFor:    stopFor,
 		ownsSource: false,
-		done:    make(chan struct{}),
+		done:       make(chan struct{}),
 	}
 
 	previous := h.prev

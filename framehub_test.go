@@ -832,7 +832,11 @@ func TestFrameHub_RunRetiredBeforeOpeningIsNotTheReapToWaitFor(t *testing.T) {
 	hub.mu.Unlock()
 
 	if waitFor != first {
-		t.Fatalf("the next start waits for run %p, want the first run %p, the one whose reap is pending", waitFor, first)
+		t.Fatalf(
+			"the next start waits for run %p, want the first run %p, the one whose reap is pending",
+			waitFor,
+			first,
+		)
 	}
 
 	type subscribed struct {
@@ -1074,7 +1078,10 @@ func TestFrameHub_SourceGoingLiveForARetiredRunIsNotReported(t *testing.T) {
 	}
 
 	if calls := fixture.streamLive.Load(); calls != 1 {
-		t.Errorf("streaming hook ran %d times, want 1 (the first source only): a retired run must not report live", calls)
+		t.Errorf(
+			"streaming hook ran %d times, want 1 (the first source only): a retired run must not report live",
+			calls,
+		)
 	}
 
 	if hub.Streaming() {
