@@ -31,8 +31,11 @@ const (
 	DefaultWriteTimeout = 2 * time.Second
 	// SocketBufSize is the read buffer size for the Unix control socket.
 	SocketBufSize = 256
-	// ConnBufSize is the read buffer size for the Unix control socket client.
+	// ConnBufSize is the read chunk size for the Unix control socket client.
 	ConnBufSize = 4096
+	// MaxConnResponseSize caps a Unix control socket reply. A reply past the
+	// cap is an error, never a silently truncated answer.
+	MaxConnResponseSize = 1 << 20
 
 	// PermissionStateDir is the os.FileMode for the state directory.
 	PermissionStateDir = 0o750
@@ -59,6 +62,10 @@ var (
 	)
 	// ErrPIXYNotConnected is returned when the V4L2 device path is empty.
 	ErrPIXYNotConnected error = errorfamily.NewInfrastructure("pixy.not_connected", "PIXY not connected")
+	// ErrConnResponseTooLarge is returned when a control socket reply
+	// exceeds MaxConnResponseSize.
+	ErrConnResponseTooLarge error = errorfamily.NewInfrastructure(
+		"ipc.response_too_large", "control socket reply too large")
 )
 
 // CameraState represents the current operating mode of the PIXY camera.
