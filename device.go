@@ -122,8 +122,8 @@ func (d *Daemon) setAudio(ctx context.Context, mode pixy.AudioMode) error {
 // It does NOT ride setDeviceState: the legacy config+commit pair on iface
 // 0x04 (`09 04 01 00 ...` then `09 04 01 04`) names two GET heads
 // (CMD_GET_WB_FINE_TUNE, CMD_GET_OBJECT_TRACK), so the camera answered it and
-// changed nothing, and the next sync read gesture back as on (GitHub issue
-// #8, hardware-verified 2026-12-29). The camera persists the bit across mode
+// changed nothing, and the next sync read gesture back as on (fork issue
+// NNTin/emeet-pixyd#8, hardware-verified 2026-12-29). The camera persists the bit across mode
 // writes and a power cycle, so sync keeps adopting the read.
 //
 // LOCK CONTRACT: caller holds d.hidMu (sendV2Set).
