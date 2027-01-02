@@ -25,6 +25,9 @@ const (
 	hubTestIdleGrace = 100 * time.Millisecond
 )
 
+// countedFrameLen is the length of every counted frame.
+const countedFrameLen = 8
+
 // countedFrame is the index-th distinct test JPEG: its payload carries index
 // in 7-bit groups, so it never contains a marker byte.
 func countedFrame(index uint64) []byte {
@@ -35,10 +38,22 @@ func countedFrame(index uint64) []byte {
 	}
 }
 
+// countedIndex reports the index of a counted frame; ok is false for any
+// other bytes.
+func countedIndex(frame []byte) (index uint64, ok bool) {
+	if len(frame) != countedFrameLen || frame[0] != jpegMarker || frame[1] != jpegSOI ||
+		frame[countedFrameLen-2] != jpegMarker || frame[countedFrameLen-1] != jpegEOI {
+		return 0, false
+	}
+
+	return uint64(frame[2])<<21 | uint64(frame[3])<<14 | uint64(frame[4])<<7 | uint64(frame[5]), true
+}
+
 // scriptedSource stands in for ffmpeg behind the openStream seam. It counts
 // opens and the sources alive at once (the "one ffmpeg" property), emits a
 // distinct frame every hubTestFrameInterval unless paused or repeating, and
-// can crash its live source or fail the next opens.
+// can crash its live source, hold its opens and cleanups, or fail the next
+// opens.
 type scriptedSource struct {
 	opens   atomic.Int64
 	live    atomic.Int64
@@ -47,10 +62,11 @@ type scriptedSource struct {
 	paused  atomic.Bool
 	repeat  atomic.Bool
 
-	mu      sync.Mutex
-	openErr error
-	gate    chan struct{} // when set, open blocks until it is closed
-	writers []*io.PipeWriter
+	mu       sync.Mutex
+	openErr  error
+	gate     chan struct{} // when set, open blocks until it is closed or ctx ends
+	reapGate chan struct{} // when set, cleanup blocks until it is closed
+	writers  []*io.PipeWriter
 }
 
 func (s *scriptedSource) failOpens(err error) {
@@ -60,6 +76,9 @@ func (s *scriptedSource) failOpens(err error) {
 	s.openErr = err
 }
 
+// holdOpens makes every open from now on block until the returned channel is
+// closed or the open's context ends: an encoder that has not produced its
+// first frame yet.
 func (s *scriptedSource) holdOpens() chan struct{} {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -67,6 +86,18 @@ func (s *scriptedSource) holdOpens() chan struct{} {
 	s.gate = make(chan struct{})
 
 	return s.gate
+}
+
+// holdCleanups makes every cleanup from now on block until the returned
+// channel is closed: an encoder whose reap is still running (the SIGTERM
+// grace), so the source stays alive.
+func (s *scriptedSource) holdCleanups() chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.reapGate = make(chan struct{})
+
+	return s.reapGate
 }
 
 // crash ends every live source the way a dying ffmpeg closes its pipe.
@@ -89,7 +120,12 @@ func (s *scriptedSource) open(ctx context.Context, _ string) (*bufio.Reader, fun
 	s.mu.Unlock()
 
 	if gate != nil {
-		<-gate
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			// The way a killed encoder ends its first-frame probe: no source.
+			return nil, nil, errStreamSilent
+		}
 	}
 
 	if openErr != nil {
@@ -143,6 +179,15 @@ func (s *scriptedSource) open(ctx context.Context, _ string) (*bufio.Reader, fun
 
 	cleanup := func() {
 		once.Do(func() {
+			s.mu.Lock()
+			reapGate := s.reapGate
+			s.mu.Unlock()
+
+			// A held reap keeps the source alive until it is released.
+			if reapGate != nil {
+				<-reapGate
+			}
+
 			close(quit)
 
 			_ = writer.Close()
@@ -676,6 +721,163 @@ func TestFrameHub_StartCutShortByCloseAnswersShutdown(t *testing.T) {
 	}
 }
 
+// TestFrameHub_PrivacyDuringTheOpenAnswersPrivacyAtOnce: privacy selected
+// while the source is still opening (the encoder's first-frame wait) answers
+// the waiting viewer at once with stream.privacy. The open runs on the run's
+// stop context, so the stop ends it, and the stop reason is answered before
+// whatever the cut-short open returned (stream.no_first_frame).
+func TestFrameHub_PrivacyDuringTheOpenAnswersPrivacyAtOnce(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+
+	// The open stays held for the whole test: nothing but the stop ends it.
+	gate := fixture.source.holdOpens()
+	defer close(gate)
+
+	errs := make(chan error, 1)
+
+	go func() {
+		_, err := fixture.hub.Subscribe(t.Context())
+		errs <- err
+	}()
+
+	eventually(t, "the viewer waits on the open", func() bool {
+		return fixture.hub.SubscriberCount() == 1 && fixture.source.opens.Load() == 1
+	})
+
+	fixture.setPrivacy(true)
+
+	select {
+	case err := <-errs:
+		if !errors.Is(err, errStreamPrivacy) {
+			t.Fatalf("viewer got %v, want %v", err, errStreamPrivacy)
+		}
+	case <-time.After(hubTestWait):
+		t.Fatal("the viewer kept waiting on the open after privacy was selected")
+	}
+
+	eventually(t, "privacy stops the starting capture", func() bool { return !fixture.hub.Capturing() })
+
+	if live := fixture.source.live.Load(); live != 0 {
+		t.Errorf("%d sources alive after the privacy stop, want 0", live)
+	}
+}
+
+// TestFrameHub_RunRetiredBeforeOpeningIsNotTheReapToWaitFor pins the
+// one-capture invariant when a viewer comes and goes during a slow reap: run B
+// joins the wait for run A's reap and is retired before it opened anything,
+// so it must not replace A as the run the next start waits for. As prev, B's
+// instantly closed done would let run C open a second source while A's is
+// still being reaped.
+func TestFrameHub_RunRetiredBeforeOpeningIsNotTheReapToWaitFor(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+	hub := fixture.hub
+
+	sub := fixture.subscribe(t)
+	nextFrame(t, sub)
+
+	hub.mu.Lock()
+	first := hub.run
+	hub.mu.Unlock()
+
+	// From here on a cleanup blocks until released: A's reap stays pending.
+	reapGate := fixture.source.holdCleanups()
+	releaseReap := sync.OnceFunc(func() { close(reapGate) })
+	t.Cleanup(releaseReap)
+
+	hub.Unsubscribe(sub)
+
+	eventually(t, "the idle grace retires the first run", func() bool { return !hub.Capturing() })
+
+	// B joins while A is still being reaped, and waits for it.
+	second := make(chan error, 1)
+
+	go func() {
+		_, err := hub.Subscribe(t.Context())
+		second <- err
+	}()
+
+	eventually(t, "the second run waits on the first reap", func() bool {
+		return hub.Capturing() && hub.SubscriberCount() == 1
+	})
+
+	// B is retired before it opened anything: privacy stops the starting capture.
+	fixture.setPrivacy(true)
+
+	if err := <-second; !errors.Is(err, errStreamPrivacy) {
+		t.Fatalf("second viewer got %v, want %v", err, errStreamPrivacy)
+	}
+
+	if opens := fixture.source.opens.Load(); opens != 1 {
+		t.Fatalf("source opened %d times, want 1: the retired run must not have opened one", opens)
+	}
+
+	fixture.setPrivacy(false)
+
+	hub.mu.Lock()
+	waitFor := hub.prev
+	hub.mu.Unlock()
+
+	if waitFor != first {
+		t.Fatalf("the next start waits for run %p, want the first run %p, the one whose reap is pending", waitFor, first)
+	}
+
+	type subscribed struct {
+		sub *frameSubscriber
+		err error
+	}
+
+	third := make(chan subscribed, 1)
+
+	go func() {
+		sub, err := hub.Subscribe(t.Context())
+		third <- subscribed{sub: sub, err: err}
+	}()
+
+	eventually(t, "the third run starts", func() bool { return hub.Capturing() })
+
+	// Longer than a spawn slot: C must still be waiting for A's reap, not for
+	// B's closed one.
+	time.Sleep(2 * hubTestCooldown)
+
+	if opens := fixture.source.opens.Load(); opens != 1 {
+		t.Errorf("source opened %d times while the first reap was still pending, want 1", opens)
+	}
+
+	select {
+	case got := <-third:
+		t.Fatalf("the third viewer was answered (%v) before the first reap completed", got.err)
+	default:
+	}
+
+	releaseReap()
+
+	var got subscribed
+
+	select {
+	case got = <-third:
+	case <-time.After(hubTestWait):
+		t.Fatal("the third viewer was never answered after the first reap completed")
+	}
+
+	if got.err != nil {
+		t.Fatalf("third viewer: %v", got.err)
+	}
+
+	nextFrame(t, got.sub)
+
+	if opens := fixture.source.opens.Load(); opens != 2 {
+		t.Errorf("source opened %d times, want 2 (the first capture and the third run's)", opens)
+	}
+
+	if maxLive := fixture.source.maxLive.Load(); maxLive != 1 {
+		t.Errorf("sources alive at once = %d, want 1", maxLive)
+	}
+}
+
 func TestFrameHub_IdleCaptureStopsAfterTheGrace(t *testing.T) {
 	t.Parallel()
 
@@ -815,6 +1017,56 @@ func TestFrameHub_FailedStartDoesNotReportLive(t *testing.T) {
 
 	if calls := fixture.streamLive.Load(); calls != 0 {
 		t.Errorf("streaming hook ran %d times for a start that delivered no frame, want 0", calls)
+	}
+}
+
+// TestFrameHub_SourceGoingLiveForARetiredRunIsNotReported pins the restart
+// path: a run retired (Close, privacy, the idle stop) before its restarted
+// source finished opening reports that source to nobody. The hook would start
+// a camera-mode write the daemon's shutdown no longer waits for. The retire is
+// applied the way Close applies it, minus the stop that follows at once, so
+// the held open completes on a retired run that is still running.
+func TestFrameHub_SourceGoingLiveForARetiredRunIsNotReported(t *testing.T) {
+	t.Parallel()
+
+	fixture := newHubFixture(t)
+	hub := fixture.hub
+
+	sub := fixture.subscribe(t)
+	nextFrame(t, sub)
+
+	eventually(t, "the first source reports live", func() bool { return fixture.streamLive.Load() == 1 })
+
+	hub.mu.Lock()
+	run := hub.run
+	hub.mu.Unlock()
+
+	// The crash's restart waits on a held open.
+	gate := fixture.source.holdOpens()
+	defer close(gate)
+
+	fixture.source.crash()
+
+	eventually(t, "the restart waits on the open", func() bool { return fixture.source.opens.Load() == 2 })
+
+	hub.mu.Lock()
+	hub.retireLocked(run)
+	hub.mu.Unlock()
+
+	close(gate)
+
+	// done closes once the run's goroutine exited, past the point where it
+	// would have reported its source live.
+	if !awaitCaptureReaped(hub) {
+		t.Fatal("the retired run never finished")
+	}
+
+	if calls := fixture.streamLive.Load(); calls != 1 {
+		t.Errorf("streaming hook ran %d times, want 1 (the first source only): a retired run must not report live", calls)
+	}
+
+	if hub.Streaming() {
+		t.Error("a retired run reports streaming")
 	}
 }
 
