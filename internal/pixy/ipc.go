@@ -2,6 +2,7 @@ package pixy
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net"
 	"strings"
@@ -51,12 +52,22 @@ func SendCommand(ctx context.Context, socketPath, cmd string) (resp string, err 
 		return "", Wrapf(writeErr, "ipc.write", "sendCommand %s write", socketPath)
 	}
 
-	buf := make([]byte, ConnBufSize)
-
-	n, readErr := conn.Read(buf)
+	// The socket is a stream with no message boundary, and the daemon
+	// closes after its one reply, so read to EOF: a single Read returns
+	// at most one chunk and silently truncates a longer reply.
+	data, readErr := io.ReadAll(io.LimitReader(conn, MaxConnResponseSize+1))
 	if readErr != nil {
 		return "", Wrapf(readErr, "ipc.read", "sendCommand %s read", socketPath)
 	}
 
-	return strings.TrimSpace(string(buf[:n])), nil
+	if len(data) > MaxConnResponseSize {
+		return "", Wrapf(ErrConnResponseTooLarge, "ipc.read",
+			"sendCommand %s reply exceeds %d bytes", socketPath, MaxConnResponseSize)
+	}
+
+	if len(data) == 0 {
+		return "", Wrapf(io.EOF, "ipc.read", "sendCommand %s read", socketPath)
+	}
+
+	return strings.TrimSpace(string(data)), nil
 }
