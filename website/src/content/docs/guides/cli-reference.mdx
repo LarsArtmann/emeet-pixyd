@@ -35,8 +35,9 @@ stream runs. The daemon writes the camera mode again whenever its own capture
 (`/api/stream`, the web preview) starts and when call detection sees a call, so tracking
 starts by itself in those cases. A program that opens the video device directly while
 auto mode is `off` should send `emeet-pixyd track` after its stream has started.
-`emeet-pixyd status` adds a line saying so while tracking is selected and no stream is
-known.
+`emeet-pixyd status` adds a line saying so while tracking is selected, the camera is
+online and controllable, no call is detected and the daemon's own capture is not
+delivering frames.
 
 ### PTZ Control
 
