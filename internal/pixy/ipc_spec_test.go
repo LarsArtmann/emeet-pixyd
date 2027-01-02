@@ -136,6 +136,20 @@ var _ = Describe("Control-socket command client", func() {
 
 			Expect(sendErr).To(MatchError(ContainSubstring("ipc.read")))
 		})
+
+		It("fails instead of truncating when the reply exceeds the size cap", func() {
+			received := make(chan string, chanCapacity)
+
+			oversizedReply := strings.Repeat("x", pixy.MaxConnResponseSize+1)
+
+			socketPath := startListener(readerServer(received, oversizedReply))
+
+			reply, sendErr := pixy.SendCommand(GinkgoT().Context(), socketPath, "status")
+
+			Expect(sendErr).To(MatchError(pixy.ErrConnResponseTooLarge))
+			Expect(sendErr).To(MatchError(ContainSubstring("ipc.read")))
+			Expect(reply).To(BeEmpty())
+		})
 	})
 
 	Context("when a deadline is set", func() {
