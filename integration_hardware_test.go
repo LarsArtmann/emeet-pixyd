@@ -7,6 +7,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -154,13 +155,13 @@ func TestIntegration_AudioCycle(t *testing.T) {
 // which one the wired PIXY firmware answers is exactly what this probe
 // answers.
 //
-// Response FRAMING is statically evidenced from the Beta.25 x64 parser
-// disassembly (see pixy.V2ResponsePayloadOffset): responses echo the 4-byte
-// request head, carry a reserved dword at bytes 4..7, and put the payload at
-// offset 8 (min length 9); ChargeSta {1,2}=charging, battery level = raw byte
-// at offset 8. Every response is STILL logged as raw hex so the #166 hardware
-// session can confirm the static evidence against the wired firmware (and
-// decode the reserved bytes 4..7).
+// Response FRAMING is hardware-verified (2026-12-22, map doc §3.5a, see
+// pixy.V2ResponsePayloadOffset): responses echo the 4-byte request head, carry
+// the payload length twice as a big-endian u16 at bytes 4..7, and put the
+// payload at offset 8 (min length 9); ChargeSta {1,2}=charging, battery level
+// = raw byte at offset 8. Every response is STILL logged as raw hex so the
+// #166 hardware session can read what the wired firmware answers (on the
+// 0x2004 word the dev-0x00 battery and charge heads do not answer at all).
 func TestIntegration_BatteryProbe(t *testing.T) {
 	probeResult := probeDevices(nil, nil)
 
