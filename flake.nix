@@ -23,7 +23,7 @@
       nixpkgs,
       flake-parts,
       treefmt-nix,
-      ...
+      home-manager,
     }:
     let
       version = self.rev or self.dirtyRev or "dev";
