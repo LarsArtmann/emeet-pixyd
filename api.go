@@ -714,9 +714,7 @@ func describeMediaOperations(api huma.API) {
 		"getStream",
 		"/api/stream",
 		"Stream the live view",
-		"A Motion-JPEG stream of the live view, one connection at a time. Answers 503 with `stream.in_use` while another client streams, "+
-			"`stream.privacy` while privacy is the intent, `stream.no_device` while the camera is offline and "+
-			"`stream.ffmpeg_missing` when ffmpeg is not installed.",
+		streamDescription(),
 		"multipart/x-mixed-replace",
 		"A multipart/x-mixed-replace stream of JPEG frames.",
 		errStreamNoDevice,
@@ -725,6 +723,35 @@ func describeMediaOperations(api huma.API) {
 	describeMediaOperation(api, "getMetrics", "/metrics", "Read the Prometheus metrics",
 		"Prometheus exposition text with the daemon's command, HID, stream and HTTP metrics.",
 		"text/plain", "Prometheus exposition text.", nil)
+}
+
+// streamDescription is the getStream description: the sharing rules and
+// every refusal of streamRefusals, so the document lists exactly the codes
+// the handler answers.
+func streamDescription() string {
+	var text strings.Builder
+
+	text.WriteString("A Motion-JPEG stream of the live view. Any number of viewers share one capture (one ffmpeg " +
+		"process): viewers come and go without interrupting the others, a slow viewer skips frames instead of " +
+		"holding the others back, and a frame identical to the previous one is not sent again. While nothing " +
+		"new arrives, the last frame is re-sent once a second with the part header `X-Frame-Repeat: 1`, so a " +
+		"consumer that counts captures can skip it. Privacy ends every stream. Answers 503 with ")
+
+	for index, refusal := range streamRefusals {
+		switch {
+		case index == 0:
+		case index == len(streamRefusals)-1:
+			text.WriteString(" and ")
+		default:
+			text.WriteString(", ")
+		}
+
+		text.WriteString("`" + problemFor(refusal.err).Code + "` " + refusal.when)
+	}
+
+	text.WriteString(".")
+
+	return text.String()
 }
 
 // describeMediaOperation documents an endpoint a plain handler serves because

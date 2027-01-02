@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	errorfamily "github.com/larsartmann/go-error-family"
+	"github.com/larsartmann/httputil"
 )
 
 const (
@@ -40,7 +40,6 @@ var errJPEGMaxIterations error = errorfamily.NewTransient(
 // errorfamily.HTTPStatus() derives 503 for all of these.
 var (
 	errStreamNoFrame      error = errorfamily.NewInfrastructure("stream.no_frame", "no frame available")
-	errStreamInUse        error = errorfamily.NewInfrastructure("stream.in_use", "stream already in use")
 	errStreamNoDevice     error = errorfamily.NewInfrastructure("stream.no_device", "no camera device")
 	errStreamFFmpeg       error = errorfamily.NewInfrastructure("stream.ffmpeg_missing", "ffmpeg not available")
 	errStreamNotSupported error = errorfamily.NewInfrastructure("stream.not_supported", "streaming not supported")
@@ -48,10 +47,6 @@ var (
 	errStreamStart        error = errorfamily.NewInfrastructure("stream.start_error", "stream start error")
 	errStreamPrivacy      error = errorfamily.NewInfrastructure("stream.privacy", "camera in privacy mode")
 	errStreamSilent       error = errorfamily.NewTransient("stream.no_first_frame", "ffmpeg produced no frame in time")
-	errStreamCooldown     error = errorfamily.NewTransient(
-		"stream.retry_cooldown",
-		"stream request inside the 1s retry cooldown; wait 1s (Retry-After) before reconnecting",
-	)
 )
 
 // writeStreamError answers a refused media request with the HTTP API's
@@ -144,86 +139,125 @@ func cleanupFFmpegTimeouts(cmd *exec.Cmd, shutdownTimeout, killGrace time.Durati
 	}
 }
 
-// allowStreamSpawn is the server half of the stream retry cooldown: it
-// admits at most one ffmpeg spawn per streamCooldownWindow, so a reload or
-// several open panels cannot multiply the client backoff into a spawn burst
-// of encoders that each die after the first-frame timeout. It reports
-// whether a spawn may start and stamps it as the new anchor.
-func (d *Daemon) allowStreamSpawn() bool {
-	d.streamSpawnMu.Lock()
-	defer d.streamSpawnMu.Unlock()
+// streamWriteTimeout is how long one part write may block before the viewer
+// is dropped. A viewer that stays connected but stops reading blocks its
+// Write for good (the server WriteTimeout is disabled for streams, and a
+// cancelled context does not end a blocked Write); only a past write deadline
+// does. The kernel resumes a blocked write only after much of the send buffer
+// has drained, so a shorter limit would also cut off viewers on slow links.
+// A stalled viewer never blocks the capture or other viewers either way: the
+// hub only overwrites its one-frame buffer.
+const streamWriteTimeout = 30 * time.Second
 
-	if time.Since(d.lastStreamSpawn) < streamCooldownWindow {
-		return false
-	}
-
-	d.lastStreamSpawn = time.Now()
-
-	return true
+// streamRefusal is one 503 answer of /api/stream and when it is given.
+type streamRefusal struct {
+	err  error
+	when string
 }
 
+// streamRefusals lists every refusal /api/stream answers. The getStream
+// description is generated from it, so the document names exactly the codes
+// the handler answers (pinned by TestStreamRefusals_AreTheHandlerAnswers).
+//
+//nolint:gochecknoglobals // fixed table, read-only
+var streamRefusals = []streamRefusal{
+	{errStreamNoDevice, "while the camera is offline"},
+	{errStreamPrivacy, "while privacy is the intent"},
+	{errStreamFFmpeg, "when ffmpeg is not installed"},
+	{errStreamStart, "when ffmpeg cannot be started"},
+	{errStreamPipe, "when the ffmpeg output cannot be opened"},
+	{errStreamSilent, "when ffmpeg delivered no frame within 5 s"},
+	{errStreamNotSupported, "when the connection cannot stream"},
+	{errStreamShutdown, "while the daemon shuts down"},
+}
+
+// streamAdmission names the video device a capture may open, or the refusal
+// that forbids streaming now.
+func (d *Daemon) streamAdmission() (string, error) {
+	device := d.videoDevice()
+	if device == "" {
+		return "", errStreamNoDevice
+	}
+
+	if d.cameraIsPrivacy() {
+		return "", errStreamPrivacy
+	}
+
+	return device, nil
+}
+
+// openStreamSource starts the MJPEG byte source through the openStream seam.
+func (d *Daemon) openStreamSource(ctx context.Context, device string) (*bufio.Reader, func(), error) {
+	openStream := d.deps.openStream
+	if openStream == nil {
+		// Test daemons may leave the seam unset; production wiring is explicit.
+		openStream = startFFmpegStreamSource
+	}
+
+	return openStream(ctx, device)
+}
+
+// frameHub returns the daemon's shared MJPEG capture, building it on first use.
+func (d *Daemon) frameHub() *frameHub {
+	d.hubOnce.Do(func() {
+		d.hub = newFrameHub(frameHubConfig{
+			cache:  &d.lastFrame,
+			admit:  d.streamAdmission,
+			open:   d.openStreamSource,
+			events: d.streamEvents,
+			// One encoder spawn per window bounds a reconnect burst; viewers
+			// that arrive inside the window wait for the shared start.
+			cooldown:  streamCooldownWindow,
+			idleGrace: frameHubIdleGrace,
+		})
+	})
+
+	return d.hub
+}
+
+// streamEvents subscribes the hub to daemon state changes.
+func (d *Daemon) streamEvents() (<-chan struct{}, func()) {
+	if d.broadcaster == nil {
+		return nil, func() {}
+	}
+
+	events := d.broadcaster.Subscribe()
+
+	return events, func() { d.broadcaster.Unsubscribe(events) }
+}
+
+// handleStream serves /api/stream: one viewer of the shared capture. Viewers
+// come and go independently; the capture (one ffmpeg) is shared by all.
 func (s *webServer) handleStream(
 	responseWriter http.ResponseWriter,
 	request *http.Request,
 ) {
 	ctx := request.Context()
 
-	select {
-	case s.daemon.streamSema <- struct{}{}:
-	default:
-		writeStreamError(responseWriter, errStreamInUse)
+	flusher, flushOk := responseWriter.(http.Flusher)
+	if !flushOk {
+		writeStreamError(responseWriter, errStreamNotSupported)
 
 		return
 	}
 
-	defer func() { <-s.daemon.streamSema }()
+	hub := s.daemon.frameHub()
 
-	streamCtx, cancelStream := context.WithCancel(ctx)
-
-	controller := http.NewResponseController(responseWriter)
-
-	events := s.daemon.broadcaster.Subscribe()
-
-	watcherDone := make(chan struct{})
-
-	go func() {
-		defer close(watcherDone)
-
-		for {
-			select {
-			case <-streamCtx.Done():
-				return
-			case <-events:
-				if s.daemon.cameraIsPrivacy() {
-					// A write wedged on a slow client never observes the
-					// context or the privacy flag: with WriteTimeout disabled
-					// server-wide, only a past deadline aborts it in place.
-					if deadlineErr := controller.SetWriteDeadline(time.Now()); deadlineErr != nil {
-						// The wedged write then ends with the client only.
-						slog.Debug("stream privacy abort: set write deadline failed", "err", deadlineErr)
-					}
-
-					cancelStream()
-
-					return
-				}
-			}
+	sub, subErr := hub.Subscribe(ctx)
+	if subErr != nil {
+		if ctx.Err() == nil {
+			writeStreamError(responseWriter, subErr)
 		}
-	}()
 
-	defer func() {
-		cancelStream()
-		<-watcherDone
-
-		s.daemon.broadcaster.Unsubscribe(events)
-	}()
-
-	result := s.setupStream(responseWriter, streamCtx)
-	if !result.ok {
 		return
 	}
 
-	defer result.cleanup()
+	defer hub.Unsubscribe(sub)
+
+	responseWriter.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+	responseWriter.Header().Set("Cache-Control", "no-store")
+	responseWriter.WriteHeader(http.StatusOK)
+	flusher.Flush()
 
 	streamStart := time.Now()
 
@@ -231,31 +265,167 @@ func (s *webServer) handleStream(
 		recordStreamDuration(ctx, time.Since(streamStart).Seconds())
 	}()
 
-	s.writeFrames(responseWriter, result.reader, result.flusher, streamCtx)
+	serveFrames(ctx, responseWriter, flusher, sub)
 }
 
-type streamResult struct {
-	reader  *bufio.Reader
-	cleanup func()
-	flusher http.Flusher
-	ok      bool
+// serveFrames writes the subscriber's frames as multipart parts until the
+// viewer leaves, a write fails, or the hub ends the stream (privacy, the
+// camera gone, shutdown). A write wedged on a viewer that stopped reading is
+// aborted in place by a past write deadline, both when the hub ends the
+// stream and after streamWriteTimeout.
+func serveFrames(ctx context.Context, viewer io.Writer, flusher http.Flusher, sub *frameSubscriber) {
+	controller := viewerController(viewer)
+
+	watchDone := make(chan struct{})
+	defer close(watchDone)
+
+	go func() {
+		select {
+		case <-sub.ended:
+			abortViewerWrite(controller, "stream ended")
+		case <-ctx.Done():
+		case <-watchDone:
+		}
+	}()
+
+	stalled := time.AfterFunc(streamWriteTimeout, func() {
+		abortViewerWrite(controller, "viewer stalled")
+	})
+	// The opening boundary is the first body write: it sits under the same
+	// watchdog as every part, so a viewer stalled from the first byte is
+	// aborted too.
+	_, openErr := io.WriteString(viewer, mjpegOpeningBoundary)
+	if !stalled.Stop() || openErr != nil {
+		return
+	}
+
+	flusher.Flush()
+
+	// last is the newest frame this viewer got; it is re-sent, marked as a
+	// repeat, whenever nothing new arrived for streamRepeatInterval.
+	var last []byte
+
+	keepalive := time.NewTicker(streamRepeatInterval)
+	defer keepalive.Stop()
+
+	for {
+		var (
+			frame  []byte
+			repeat bool
+		)
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-sub.ended:
+			return
+		case frame = <-sub.frames:
+			last = frame
+		case <-keepalive.C:
+			if last == nil {
+				continue
+			}
+
+			frame, repeat = last, true
+		}
+
+		stalled.Reset(streamWriteTimeout)
+
+		written := writeMJPEGPart(viewer, flusher, frame, repeat)
+
+		// A fired timer has set a past deadline: the connection is done.
+		if !stalled.Stop() || !written {
+			return
+		}
+
+		if !repeat {
+			keepalive.Reset(streamRepeatInterval)
+		}
+	}
 }
 
-func (s *webServer) checkDevice(ctx context.Context, responseWriter http.ResponseWriter) (webStatus, bool) {
-	status := s.getWebStatus(ctx)
-	if status.Device == "" {
-		writeStreamError(responseWriter, errStreamNoDevice)
+// abortViewerWrite ends a wedged write with a past deadline. With the
+// server-wide WriteTimeout disabled, nothing else can end it.
+func abortViewerWrite(controller *http.ResponseController, why string) {
+	if deadlineErr := controller.SetWriteDeadline(time.Now()); deadlineErr != nil {
+		// The wedged write then ends with the client only.
+		slog.Debug("stream write abort: set write deadline failed", "why", why, "err", deadlineErr)
+	}
+}
 
-		return status, false
+// viewerController returns the controller of the connection behind viewer.
+// The logging middleware's httputil.ResponseRecorder has no Unwrap method, so
+// a controller of the recorder itself could not set deadlines.
+func viewerController(viewer io.Writer) *http.ResponseController {
+	for {
+		recorder, ok := viewer.(*httputil.ResponseRecorder)
+		if !ok {
+			break
+		}
+
+		viewer = recorder.ResponseWriter
 	}
 
-	if s.daemon.cameraIsPrivacy() {
-		writeStreamError(responseWriter, errStreamPrivacy)
-
-		return status, false
+	responseWriter, ok := viewer.(http.ResponseWriter)
+	if !ok {
+		responseWriter = nil
 	}
 
-	return status, true
+	return http.NewResponseController(responseWriter)
+}
+
+// mjpegOpeningBoundary starts the multipart body. Every part ends with the
+// next boundary (mjpegPartEnd), so a viewer knows a part is complete the
+// moment it is flushed: a browser renders a multipart part only once the
+// boundary after it arrives, and with repeats held back that boundary could
+// otherwise wait for the next new frame (with a static source, for ever).
+const (
+	mjpegOpeningBoundary = "--frame\r\n"
+	mjpegPartEnd         = "\r\n--frame\r\n"
+	// mjpegRepeatHeader marks a part that re-sends a frame the viewer
+	// already has.
+	mjpegRepeatHeader = "X-Frame-Repeat"
+)
+
+// streamRepeatInterval is how long a viewer may go without a part: the hub
+// sends only new frames, so on a static scene nothing would flow at all. A
+// browser shows a multipart image (and fires its load event) only once the
+// part after it starts, so a viewer that got one frame and then silence would
+// show nothing; re-sending the last frame, marked as a repeat, keeps every
+// viewer current without counting a repeat as a capture.
+const streamRepeatInterval = time.Second
+
+// writeMJPEGPart writes one frame as a multipart part, closed by the next
+// boundary, and flushes it. A repeat (the keepalive re-send of a frame the
+// viewer already has) carries the part header mjpegRepeatHeader, so a
+// consumer that counts captures can skip it. It reports false once the
+// viewer's connection failed.
+func writeMJPEGPart(viewer io.Writer, flusher http.Flusher, frame []byte, repeat bool) bool {
+	marker := ""
+	if repeat {
+		marker = mjpegRepeatHeader + ": 1\r\n"
+	}
+
+	if _, headerErr := fmt.Fprintf(
+		viewer,
+		"Content-Type: image/jpeg\r\n%sContent-Length: %d\r\n\r\n",
+		marker,
+		len(frame),
+	); headerErr != nil {
+		return false
+	}
+
+	if _, writeErr := viewer.Write(frame); writeErr != nil {
+		return false
+	}
+
+	if _, endErr := io.WriteString(viewer, mjpegPartEnd); endErr != nil {
+		return false
+	}
+
+	flusher.Flush()
+
+	return true
 }
 
 // startFFmpegStreamSource is the production openStream implementation: it
@@ -324,112 +494,6 @@ func startFFmpegStreamSource(ctx context.Context, device string) (*bufio.Reader,
 	}
 
 	return reader, cleanup, nil
-}
-
-func (s *webServer) setupStream(
-	responseWriter http.ResponseWriter,
-	ctx context.Context,
-) streamResult {
-	status, ok := s.checkDevice(ctx, responseWriter)
-	if !ok {
-		return streamResult{}
-	}
-
-	flusher, flushOk := responseWriter.(http.Flusher)
-	if !flushOk {
-		writeStreamError(responseWriter, errStreamNotSupported)
-
-		return streamResult{}
-	}
-
-	if !s.daemon.allowStreamSpawn() {
-		writeStreamError(responseWriter, errStreamCooldown)
-
-		return streamResult{}
-	}
-
-	// The server has no global WriteTimeout (httpWriteTimeoutDisabled), so the stream needs no per-handler deadline reset.
-
-	openStream := s.daemon.deps.openStream
-	if openStream == nil {
-		// Test daemons may leave the seam unset; production wiring is explicit.
-		openStream = startFFmpegStreamSource
-	}
-
-	reader, cleanup, openErr := openStream(ctx, status.Device)
-	if openErr != nil {
-		writeStreamError(responseWriter, openErr)
-
-		return streamResult{}
-	}
-
-	responseWriter.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-	responseWriter.Header().Set("Cache-Control", "no-store")
-	responseWriter.WriteHeader(http.StatusOK)
-	flusher.Flush()
-
-	return streamResult{
-		reader:  reader,
-		cleanup: cleanup,
-		flusher: flusher,
-		ok:      true,
-	}
-}
-
-func (s *webServer) writeFrames(
-	responseWriter io.Writer,
-	br *bufio.Reader,
-	flusher http.Flusher,
-	ctx context.Context,
-) {
-	var buf bytes.Buffer
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		default:
-		}
-
-		if s.daemon.cameraIsPrivacy() {
-			return
-		}
-
-		frame, frameErr := extractJPEGFrame(br, &buf)
-		if frameErr != nil {
-			if errors.Is(frameErr, errJPEGMaxIterations) {
-				slog.Warn("frame extract exceeded iteration limit", "error", frameErr)
-			} else {
-				slog.Debug("frame extract error", "error", frameErr)
-			}
-
-			return
-		}
-
-		s.daemon.lastFrame.Set(frame)
-		recordFrame(ctx)
-
-		_, headerErr := fmt.Fprintf(
-			responseWriter,
-			"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n",
-			len(frame),
-		)
-		if headerErr != nil {
-			return
-		}
-
-		_, writeErr := responseWriter.Write(frame)
-		if writeErr != nil {
-			return
-		}
-
-		_, sepErr := fmt.Fprint(responseWriter, "\r\n")
-		if sepErr != nil {
-			return
-		}
-
-		flusher.Flush()
-	}
 }
 
 // scanForSOI consumes bytes until a JPEG Start-of-Image marker pair is found.

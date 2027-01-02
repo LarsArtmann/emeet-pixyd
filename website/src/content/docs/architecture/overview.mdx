@@ -59,7 +59,7 @@ main() -> NewDaemon() -> Run()
 | `Daemon.mu` (`sync.RWMutex`)      | Protects `state`, `videoDev`, `hidrawDev`, debounce counters |
 | `Daemon.hidMu` (`sync.Mutex`)     | Serializes HID device access (tracking, audio, gesture)      |
 | `Daemon.v4l2Mu` (`sync.Mutex`)    | Serializes V4L2 subprocess access (PTZ, center, presets)     |
-| `Daemon.streamSema` (chan, cap 1) | Limits to one MJPEG stream                                   |
+| `frameHub.mu` (Mutex, leaf)       | Shared MJPEG capture: one ffmpeg, every viewer, the snapshot cache (`framehub.go`) |
 | `Daemon.lastFrame`                | Has its own `sync.RWMutex`                                   |
 | `Daemon.ptzCache`                 | Has its own `sync.RWMutex`, 2-second TTL                     |
 | `Daemon.broadcaster`              | Thread-safe SSE fan-out, non-blocking sends                  |

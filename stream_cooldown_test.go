@@ -3,16 +3,19 @@
 package main
 
 import (
+	"context"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
 
-// dyingFFmpegScript starts and exits without writing a frame, so the spawn
-// cooldown gate stamps its anchor while the stream semaphore frees at once.
+// dyingFFmpegScript starts and exits without writing a frame, so every start
+// fails at once with stream.no_first_frame.
 const dyingFFmpegScript = `#!/bin/sh
 exit 0
 `
@@ -32,22 +35,15 @@ func withDyingFFmpeg(t *testing.T) {
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
-// stampStreamSpawn sets the cooldown anchor to age ago, so a test controls
-// the gate without waiting out the real window.
-func stampStreamSpawn(d *Daemon, age time.Duration) {
-	d.streamSpawnMu.Lock()
-	defer d.streamSpawnMu.Unlock()
-
-	d.lastStreamSpawn = time.Now().Add(-age)
-}
-
-func TestHandleStream_RetryCooldownBoundsSpawnBurst(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
+// TestHandleStream_SpawnCooldownBoundsAReconnectBurst pins the spawn bound of
+// the shared capture: a burst of requests inside the cooldown window after a
+// failed start waits for the window and shares ONE new encoder start, so the
+// burst neither multiplies spawns nor fails in turn with a cooldown refusal.
+func TestHandleStream_SpawnCooldownBoundsAReconnectBurst(t *testing.T) { //nolint:paralleltest // t.Setenv PATH
 	withDyingFFmpeg(t)
 
 	d, server := newStreamDaemon(t)
 
-	// The first request passes the zero-value anchor and spawns, then dies
-	// with the no-first-frame answer.
 	resp := getStream(t, server.URL+"/api/stream")
 	defer resp.Body.Close()
 
@@ -57,27 +53,67 @@ func TestHandleStream_RetryCooldownBoundsSpawnBurst(t *testing.T) { //nolint:par
 		t.Errorf("first stream answer body = %q, want the no_first_frame code", body)
 	}
 
-	// A request inside the cooldown window is refused without another spawn.
-	stampStreamSpawn(d, 0)
-
-	refused := getStream(t, server.URL+"/api/stream")
-	defer refused.Body.Close()
-
-	assertStatusCode(t, refused, http.StatusServiceUnavailable)
-
-	if body := getBody(t, refused); !strings.Contains(body, "stream.retry_cooldown") {
-		t.Errorf("cooled-down stream answer body = %q, want the retry_cooldown code", body)
+	if spawns := d.frameHub().Spawns(); spawns != 1 {
+		t.Fatalf("spawns after the first request = %d, want 1", spawns)
 	}
 
-	// Once the window has passed, the gate opens and a spawn is attempted again.
-	stampStreamSpawn(d, 2*streamCooldownWindow)
+	const burst = 4
 
-	retried := getStream(t, server.URL+"/api/stream")
-	defer retried.Body.Close()
+	bodies := make(chan string, burst)
+	start := time.Now()
 
-	assertStatusCode(t, retried, http.StatusServiceUnavailable)
+	var waitGroup sync.WaitGroup
 
-	if body := getBody(t, retried); !strings.Contains(body, "stream.no_first_frame") {
-		t.Errorf("post-cooldown stream answer body = %q, want a fresh spawn attempt (no_first_frame)", body)
+	for range burst {
+		waitGroup.Go(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+
+			request, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/stream", http.NoBody)
+			if reqErr != nil {
+				bodies <- reqErr.Error()
+
+				return
+			}
+
+			answer, doErr := server.Client().Do(request)
+			if doErr != nil {
+				bodies <- doErr.Error()
+
+				return
+			}
+
+			defer answer.Body.Close()
+
+			body, readErr := io.ReadAll(answer.Body)
+			if readErr != nil {
+				bodies <- readErr.Error()
+
+				return
+			}
+
+			bodies <- string(body)
+		})
+	}
+
+	waitGroup.Wait()
+	close(bodies)
+
+	for body := range bodies {
+		if strings.Contains(body, "stream.retry_cooldown") {
+			t.Errorf("a burst request failed with the cooldown: %q", body)
+		}
+
+		if !strings.Contains(body, "stream.no_first_frame") {
+			t.Errorf("burst answer body = %q, want the shared start's no_first_frame", body)
+		}
+	}
+
+	if spawns := d.frameHub().Spawns(); spawns > 2 {
+		t.Errorf("spawns after a burst of %d = %d, want at most one more", burst, spawns)
+	}
+
+	if elapsed := time.Since(start); elapsed > streamCooldownWindow+ffmpegFirstFrameTimeout+2*time.Second {
+		t.Errorf("the burst took %v", elapsed)
 	}
 }

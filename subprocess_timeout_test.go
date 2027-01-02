@@ -4,9 +4,11 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -132,9 +134,9 @@ func writeFakeFFmpeg(t *testing.T, dir, body string) {
 }
 
 // TestStream_SilentFFmpegBoundedAndHealthyStarts pins the #190 stream bound:
-// an ffmpeg that starts but never writes a byte must fail setup within the
-// first-frame timeout (instead of blocking writeFrames and holding the
-// stream semaphore forever), while a fast first frame must pass setup.
+// an ffmpeg that starts but never writes a byte must fail the capture start
+// within the first-frame timeout (instead of holding every waiting viewer
+// forever), while a fast first frame must start the shared capture.
 func TestStream_SilentFFmpegBoundedAndHealthyStarts(t *testing.T) {
 	dir := t.TempDir()
 	writeFakeFFmpeg(t, dir, "#!/bin/sh\nexec sleep 60\n")
@@ -147,14 +149,11 @@ func TestStream_SilentFFmpegBoundedAndHealthyStarts(t *testing.T) {
 	silent := httptest.NewRecorder()
 	start := time.Now()
 
-	result := webSrv.setupStream(silent, context.Background())
+	webSrv.handleStream(silent, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/stream", http.NoBody))
 
-	if result.ok {
-		t.Fatal("expected setup to fail for an ffmpeg that never writes")
-	}
-
-	if silent.Code != errorfamily.HTTPStatus(errStreamSilent) {
-		t.Errorf("expected %d for silent ffmpeg, got %d (body %q)",
+	if silent.Code != errorfamily.HTTPStatus(errStreamSilent) ||
+		!strings.Contains(silent.Body.String(), "stream.no_first_frame") {
+		t.Errorf("expected %d stream.no_first_frame for silent ffmpeg, got %d (body %q)",
 			errorfamily.HTTPStatus(errStreamSilent), silent.Code, silent.Body.String())
 	}
 
@@ -164,13 +163,13 @@ func TestStream_SilentFFmpegBoundedAndHealthyStarts(t *testing.T) {
 
 	writeFakeFFmpeg(t, dir, "#!/bin/sh\nprintf '\\377\\330\\101\\102\\103\\377\\331'\nexec sleep 60\n")
 
-	healthy := httptest.NewRecorder()
+	hub := d.frameHub()
+	t.Cleanup(hub.Close)
 
-	okResult := webSrv.setupStream(healthy, context.Background())
-	if !okResult.ok {
-		t.Fatalf("expected setup to succeed for a fast first frame, got code %d body %q",
-			healthy.Code, healthy.Body.String())
+	sub, subErr := hub.Subscribe(t.Context())
+	if subErr != nil {
+		t.Fatalf("expected the capture to start for a fast first frame, got %v", subErr)
 	}
 
-	okResult.cleanup()
+	hub.Unsubscribe(sub)
 }

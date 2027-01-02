@@ -140,16 +140,11 @@ type Daemon struct {
 	// TTL, so status/waybar surfaces cost at most one HID query per window.
 	powerCache powerCache
 
-	streamSema chan struct{}
-
-	// streamSpawnMu guards lastStreamSpawn, the gate that bounds a burst of
-	// stream requests (reload, several open panels) to one ffmpeg spawn per
-	// streamCooldownWindow; see allowStreamSpawn in stream.go.
-	streamSpawnMu sync.Mutex
-
-	// lastStreamSpawn is when the last ffmpeg spawn was allowed. The zero
-	// value lets the first request pass without waiting.
-	lastStreamSpawn time.Time
+	// hub is the shared MJPEG capture behind /api/stream and the snapshot
+	// cache: one ffmpeg for every viewer (framehub.go). It is built on first
+	// use, so daemons constructed directly in tests get one too.
+	hub     *frameHub
+	hubOnce sync.Once
 
 	// broadcaster distributes state-change events to all connected SSE
 	// clients via a thread-safe fan-out hub.
@@ -202,7 +197,6 @@ func NewDaemon(cfg pixy.Config) (*Daemon, error) {
 		firmwareHTTPClient: newFirmwareHTTPClient(),
 		trapReassertDelay:  defaultTrapReassertDelay,
 		ueventWarnLimiter:  newWarnLimiter(ueventWarnInterval),
-		streamSema:         make(chan struct{}, 1),
 		broadcaster:        NewBroadcaster(),
 	}
 	d.deps = Dependencies{
@@ -467,6 +461,10 @@ func (d *Daemon) handleShutdown(cancel context.CancelFunc, httpSrv *http.Server)
 	// take d.mu briefly — waiting here (with no lock held) both prevents
 	// exiting mid-HID-write and lets the save see a settled belief.
 	d.trapReasserts.Wait()
+
+	// End every MJPEG stream and reap the shared encoder, so the web server
+	// shutdown below is not held open by long-lived viewers.
+	d.frameHub().Close()
 
 	d.mu.Lock()
 	d.saveStateOrLog("failed to save state on shutdown")

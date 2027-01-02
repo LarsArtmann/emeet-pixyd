@@ -14,9 +14,13 @@ import (
 // reach the harness through this reference instead.
 var suiteTB *testing.T
 
-// TestMainSuite runs the daemon's user-facing behavior specs.
-func TestMainSuite(t *testing.T) {
-	t.Parallel()
+// TestMainSuite runs the daemon's user-facing behavior specs. It runs
+// serially: specs swap package-level seams (the hidraw opener of the uevent
+// re-probe and HID-pair specs), and Go starts parallel tests only after every
+// serial test has finished, so no parallel plain test that reaches the real
+// HID path can read a seam a spec is swapping (the race CI reported in
+// TestAutoManage_PartialEnumeration).
+func TestMainSuite(t *testing.T) { //nolint:paralleltest // specs swap package-level seams
 	suiteTB = t
 
 	RegisterFailHandler(Fail)
