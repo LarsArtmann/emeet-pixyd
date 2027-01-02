@@ -19,6 +19,7 @@ import (
 	"context"
 	"image"
 	"image/jpeg"
+	"os"
 	"os/exec"
 	"strconv"
 	"testing"
@@ -355,7 +356,7 @@ func TestIntegration_PrivacyTrapRecovery(t *testing.T) {
 		// Let this round's scheduled re-assert (fix) fire before the next
 		// round starts, so its idle bounce doesn't bleed into the next
 		// measurement.
-		time.Sleep(privacyTrapReassertDelay + 500*time.Millisecond)
+		time.Sleep(defaultTrapReassertDelay + 500*time.Millisecond)
 
 		switch {
 		case lensOpen(recovered, baseline):
