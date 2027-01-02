@@ -197,6 +197,8 @@ Ranked within groups; items 1–8 are ungated verification, 9–12 are owner dec
 2. **Reference deployment.** Which daemon build actually faces your real PIXY day-to-day — a local master build, a `v*` release tag, or NNTin's fork (with its multi-client stream)? The repo cannot tell me what you run; it determines what the contract pin and the `check` probe measure, and how urgent the fork-delta reconciliation is.
 3. **CI complexity appetite for contract reception.** Committed consumer pacts need the Pact FFI (cgo) in daemon CI; the zero-dep alternative is golden-consumer HTTP tests that prove less. Do you accept the cgo/FFI dependency in `go-test.yml`, or keep the daemon's CI toolchain pure-Go?
 
+> **Annotation (2027-01-02, non-destructive):** all three are answered. (1) Upstream-first: Tin opened PRs #63 (FrameHub + stop-reason) and #64 (tracking re-assert + framed gesture write) on 2027-01-01; the owner decided to merge FrameHub and land the gesture fix with credit (TODO #398). (2) Moot: the multi-client stream arrives upstream, so no fork build needs to be the reference. (3) Pact FFI (cgo) accepted by the owner on 2027-01-01 — TODO #400 takes the committed-consumer-pact route. Execution plan: `docs/planning/2027-01-02_03-54_SUPERB-merge-nntin-prs-release-sdk-pareto-plan.md`.
+
 ## Status
 
 Report written; no code changed this session; tree clean at `9b9ff49` besides this report (auto-commit daemon will sweep it — no manual commit, per harness contract). **WAITING FOR INSTRUCTIONS** and the three answers above.
