@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/LarsArtmann/emeet-pixyd/internal/pixy"
@@ -219,21 +220,28 @@ func TestBehavior_TrackingOnlyAutoMode(t *testing.T) {
 func TestBehavior_PrivacyOnlyAutoMode(t *testing.T) {
 	t.Parallel()
 
-	var notifyMessages []string
+	var (
+		notifyMessages []string
+		written        []pixy.CameraState
+	)
 
-	d := testAutoDaemon(t, withNotifyMessages(&notifyMessages), func(d *Daemon) {
+	d := testAutoDaemon(t, withNotifyMessages(&notifyMessages), withCaptureTrackingSlice(&written), func(d *Daemon) {
 		d.state.AutoMode = pixy.AutoPrivacyOnly
 		d.state.Camera = pixy.DesiredIdle
 		d.deps.isCameraInUse = cameraInUseFn
 		d.config.DebounceCount = 1
 	})
 
-	// When camera is used (call start) — privacy-only should NOT activate tracking
+	// When camera is used (call start) — privacy-only should NOT activate
+	// tracking; the believed idle mode is written again for the call's
+	// stream (NNTin/emeet-pixyd#12).
 	d.autoManage(context.Background())
 
 	assertInCall(t, d, true)
-	// Tracking activation is NOT called because privacy-only mode doesn't activate tracking
-	// The camera state stays as-is (or gets set to offline because HID fails, but that's fine)
+
+	if !slices.Equal(written, []pixy.CameraState{pixy.StateIdle}) {
+		t.Errorf("call start wrote %v, want only the idle re-assert", written)
+	}
 
 	// When camera is released (call end) — privacy should activate
 	notifyMessages = nil
@@ -247,4 +255,8 @@ func TestBehavior_PrivacyOnlyAutoMode(t *testing.T) {
 	}
 
 	assertNotifyContains(t, notifyMessages, "privacy")
+
+	if !slices.Equal(written, []pixy.CameraState{pixy.StateIdle, pixy.StatePrivacy}) {
+		t.Errorf("camera writes = %v, want idle at call start, privacy at call end", written)
+	}
 }

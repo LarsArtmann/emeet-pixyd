@@ -503,6 +503,21 @@ var _ = Describe("Web control panel", func() {
 			Expect(html).To(ContainSubstring(`>Full Body</button>`))
 		})
 
+		// NNTin/emeet-pixyd#12: the PIXY firmware tracks only while it streams video.
+		It("says that tracking needs a video stream while a controllable camera tracks", func() {
+			html := renderPanel(onlineStatus())
+
+			Expect(html).To(ContainSubstring(`id="tracking-stream-note"`))
+			Expect(html).To(ContainSubstring("follows you only while video streams"))
+		})
+
+		It("leaves the stream note out while the camera does not track", func() {
+			status := onlineStatus()
+			status.Camera = pixy.StateIdle
+
+			Expect(renderPanel(status)).NotTo(ContainSubstring("tracking-stream-note"))
+		})
+
 		DescribeTable(
 			"marks the active tracking variant",
 			func(variant pixy.TargetTrackMode, want string) {

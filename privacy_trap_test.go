@@ -227,6 +227,47 @@ func TestSetTracking_ReassertSkippedAfterIntentChange(t *testing.T) {
 	}
 }
 
+// TestSetTracking_ReassertRechecksIntentUnderHIDLock: a privacy command that
+// holds hidMu while the re-assert timer fires must win. The re-assert reads
+// the belief only after it got hidMu, so it sees privacy and writes nothing;
+// a check before the lock would bounce to idle and write tracking, opening
+// the lens the user just covered (review on LarsArtmann/emeet-pixyd#64).
+func TestSetTracking_ReassertRechecksIntentUnderHIDLock(t *testing.T) {
+	t.Parallel()
+
+	d, sim := newArmedTrapDaemon(t, 50*time.Millisecond)
+
+	if err := d.setTracking(context.Background(), pixy.StateTracking); err != nil {
+		t.Fatalf("setTracking(tracking): %v", err)
+	}
+
+	// Stand in for a privacy command that holds hidMu across the moment the
+	// re-assert timer fires and records privacy before releasing it.
+	d.hidMu.Lock()
+	time.Sleep(200 * time.Millisecond)
+
+	privacyErr := d.setTracking(context.Background(), pixy.StatePrivacy)
+	d.hidMu.Unlock()
+
+	if privacyErr != nil {
+		t.Fatalf("setTracking(privacy): %v", privacyErr)
+	}
+
+	waitForTrapReasserts(t, d)
+
+	if got := countTrackingConfigs(sim, hidByteIdle); got != 0 {
+		t.Errorf("idle bounce writes = %d, want 0 (re-assert must see privacy)", got)
+	}
+
+	if got := countTrackingConfigs(sim, hidByteTracking); got != 1 {
+		t.Errorf("tracking config writes = %d, want 1 (only the original command)", got)
+	}
+
+	if got := sim.Tracking(); got != pixy.StatePrivacy {
+		t.Errorf("simulator mode = %s, want privacy", got)
+	}
+}
+
 // TestSetTracking_PrivacyWriteNeverReasserts: entering privacy is never
 // racing the trap cover — the deferred re-assert applies to uncovering
 // writes only.

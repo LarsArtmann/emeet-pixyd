@@ -43,4 +43,10 @@ type Dependencies struct {
 	// to reap. An error means no stream and is answered as the endpoint's
 	// Problem body.
 	openStream func(ctx context.Context, device string) (*bufio.Reader, func(), error)
+	// streamLive runs each time the daemon's own capture delivers frames
+	// (frameHubConfig.streaming). Production writes the believed camera
+	// mode again (reassertCameraModeForStream, NNTin/emeet-pixyd#12); nil does nothing,
+	// which is the test default, because the write reaches HID and a failed
+	// send re-probes the real sysfs.
+	streamLive func()
 }

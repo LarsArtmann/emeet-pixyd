@@ -276,8 +276,12 @@ The daemon supports four auto-management strategies (full reference:
 
 `auto = off` disables the `/proc` call-detection monitor entirely: the daemon
 never scans for processes using the camera, so whatever mode you set —
-tracking, idle, or privacy — persists until you change it. No app needs to
-hold the camera open for tracking to stay active.
+tracking, idle, or privacy — stays selected until you change it. No app needs
+to hold the camera open to keep the mode selected, but the camera only follows
+you while it streams video: the daemon's `/api/stream` (the web preview uses
+it) starts following by itself when tracking is selected, and a program that
+opens `/dev/video*` directly should send `emeet-pixyd track` once its stream
+runs.
 
 Your mode even survives reboots, replugs, and camera power cycles: the camera
 resets itself to its boot default when it loses power, and the daemon detects
@@ -291,7 +295,7 @@ switches tracking/privacy on demand and grabs focused snapshots via FFmpeg:
 
 ```bash
 emeet-pixyd auto-off         # or: EMEET_PIXYD_AUTO=off / NixOS: auto = "off"
-emeet-pixyd track            # tracking stays on, no capture required
+emeet-pixyd track            # select tracking; the head follows while video streams
 emeet-pixyd privacy          # physically block the lens when the assistant is idle
 ```
 

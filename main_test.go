@@ -409,7 +409,16 @@ func newTestDaemon(
 	// opener against fixtures this test already tore down. Drain before the
 	// test ends; a goroutine still pending past delay+margin fails here by
 	// name instead of writing into the next test's teardown window.
-	tb.Cleanup(func() { waitForTrapReasserts(tb, d) })
+	//
+	// The same holds for a camera-mode write a live capture started
+	// (stream_mode.go): close the hub if the test built one, so no new
+	// capture goes live, then drain those writes before the trap ones they
+	// may have scheduled.
+	tb.Cleanup(func() {
+		closeTestFrameHub(d)
+		waitForStreamReasserts(tb, d)
+		waitForTrapReasserts(tb, d)
+	})
 
 	return d
 }

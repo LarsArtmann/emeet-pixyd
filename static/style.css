@@ -1198,6 +1198,13 @@ a.update-available:focus-visible {
   gap: 0.5rem;
 }
 
+/* Tracking runs only while the camera streams video (NNTin/emeet-pixyd#12). */
+.tracking-stream-note {
+  margin: 0.5rem 0 1rem;
+  font-size: 0.8rem;
+  color: var(--text-muted, rgba(255, 255, 255, 0.65));
+}
+
 /* Unsupported-device note (ADR 2026-09-28): muted informational styling —
    the device is recognized, it just is not a PIXY. Not an error. */
 .unsupported-hint {
